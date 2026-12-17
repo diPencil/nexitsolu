@@ -50,13 +50,67 @@ export const authOptions: NextAuthOptions = {
                     throw new Error("ACCOUNT_BLOCKED");
                 }
 
-                return user;
+                // Never hand the password hash to NextAuth session plumbing.
+                return {
+                    id: user.id,
+                    email: user.email,
+                    name: user.name,
+                    role: user.role,
+                    username: user.username,
+                    phone: user.phone,
+                    whatsapp: user.whatsapp,
+                    position: user.position,
+                    governorate: user.governorate,
+                    status: user.status,
+                } as any;
             },
         }),
     ],
     callbacks: {
         async jwt({ token, user }) {
+            // Refresh role/status/profile from the database at most every
+            // 5 minutes so blocking or demotion takes effect promptly
+            // instead of at token expiry (risk R-11). One indexed lookup
+            // per session check inside the refresh window only.
+            const REFRESH_MS = 5 * 60 * 1000;
+            const lastRefresh = (token as any).refreshedAt as number | undefined;
+            if (!user && token.id && (!lastRefresh || Date.now() - lastRefresh > REFRESH_MS)) {
+                try {
+                    const fresh = await prisma.user.findUnique({
+                        where: { id: token.id as string },
+                        select: {
+                            role: true,
+                            status: true,
+                            email: true,
+                            name: true,
+                            username: true,
+                            phone: true,
+                            whatsapp: true,
+                            position: true,
+                            governorate: true,
+                        },
+                    });
+                    if (!fresh || fresh.status === "BLOCKED") {
+                        token.role = undefined;
+                        token.status = fresh?.status ?? "BLOCKED";
+                    } else {
+                        token.role = fresh.role;
+                        token.status = fresh.status;
+                        token.email = fresh.email;
+                        token.name = fresh.name;
+                        token.username = fresh.username;
+                        token.phone = fresh.phone;
+                        token.whatsapp = fresh.whatsapp;
+                        token.position = fresh.position;
+                        token.governorate = fresh.governorate;
+                    }
+                    (token as any).refreshedAt = Date.now();
+                } catch (e) {
+                    console.error("[auth] jwt refresh failed:", e);
+                }
+            }
             if (user) {
+                (token as any).refreshedAt = Date.now();
                 token.role = (user as any).role;
                 token.id = user.id;
                 token.email = (user as any).email;

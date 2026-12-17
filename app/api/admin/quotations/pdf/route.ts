@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
 
         const q = await prisma.quotation.findUnique({
             where: { id },
-            include: { user: true },
+            include: { user: { select: { id: true, name: true, email: true, phone: true, governorate: true } } },
         });
 
         if (!q) {

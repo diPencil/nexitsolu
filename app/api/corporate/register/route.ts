@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import bcrypt from "bcryptjs";
 import { notifyAdmins } from "@/lib/messaging/notifications";
 import { logBusinessActivity } from "@/lib/activity/log-business-activity";
+import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
 
 export async function POST(req: Request) {
     try {
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
                 password: hashedPassword,
                 role: "COMPANY", // Assign distinct role for corporate registrations
             },
+            select: SAFE_USER_SELECT,
         });
 
         await notifyAdmins(

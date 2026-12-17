@@ -1,0 +1,70 @@
+Security hardening verification evidence (2026-12-17)
+Executed on the project machine (Windows) unless marked staged.
+No secret values are recorded in this log.
+
+== Job 1 baseline commit ==
+Staged before commit: 273 files (96 renames, 160 modified, 17 added),
+0 .env files, 0 .agents files, AGENTS.md/README.md/docs/.gitignore included.
+Git identity config was unset (local and global); commit authored with the
+repository's established author identity from commit history.
+Commit: 23c66df3a8f86f20427ffd8362e57df424c7b3a7
+Subject: chore: reorganize project folders and establish governance foundation
+Status after commit: 0 lines (clean). main ahead of origin/main by 1.
+No push performed (origin/main still 592cb13).
+
+== Type check baseline (before security changes) ==
+node node_modules/typescript/bin/tsc --noEmit --incremental false --pretty false
+TSC_ERROR_LINES: 3
+components/profile/profile-dashboard-client.tsx(101,28): error TS2367
+components/sections/tools.tsx(72,10): error TS2304
+lib/activity/activity-log.ts(40,17): error TS2322
+
+== Type check after (first run) ==
+11 error lines: the 3 baseline plus 8 TS2307 from stale generated
+.next/types/app/api/{clean-db,init-db,setup-admin,test-db} referencing the
+deleted routes. Those generated folders (gitignored build output) were
+removed.
+
+== Type check after (rerun) ==
+TSC_ERROR_LINES_AFTER: 3
+BASELINE_ERRORS: 3 NEW: 0 REMOVED: 0
+
+== Grep evidence (project machine, app/components/lib/scripts + root code) ==
+deleted-route references (setup-admin|init-db|clean-db|test-db): 0
+public pusher subscribe/trigger: 0
+private pusher channels: 26
+rejectUnauthorized false: 0
+include user true: 0
+bcrypt hash of literal: 0
+password fallback literal: 0
+pusher auth route exists: True
+safe-user exists: True
+Staged scan also: hardcoded-password pattern hits 0;
+credential-bearing connection-string hits 0.
+
+== Governance verify ==
+python docs/scripts/verify-project.py -> PASS (final run after report added;
+output appended below by the delivery step)
+python docs/scripts/check-ui-controls.py -> PASS with legacy warnings:
+TOTAL: 181 raw controls in 34 files (input=132, select=31, textarea=18),
+unchanged from baseline.
+
+== Diff ==
+37 tracked files changed (290 insertions, 344 deletions) plus new
+app/api/pusher/auth/route.ts, lib/auth/safe-user.ts,
+docs/tasks/2026-12-17-security-hardening/. Status lines: 40.
+.env untouched. No build/dev-server/prisma/DB command run.
+
+== verify-project final output ==
+verify-project: root=D:\Development\Nexit\Nexitweb
+[PASS] required governance files exist -- 14 files
+[PASS] required governance directories exist -- 5 dirs
+[PASS] internal markdown links resolve -- 90 links checked
+[PASS] governance docs are English (no Arabic script) -- clean
+[PASS] skills.lock.json parses -- 5 skills pinned
+[PASS] skill 21st-ai HEAD matches lock -- head=d5a739a8848d lock=d5a739a8848d
+[PASS] skill agent-skills HEAD matches lock -- head=57d90c8b288b lock=57d90c8b288b
+[PASS] skill rea HEAD matches lock -- head=2a5d7e5ba063 lock=2a5d7e5ba063
+[PASS] skill ui-ux-pro-max HEAD matches lock -- head=b8120d26abb9 lock=b8120d26abb9
+[PASS] skill security-audit HEAD matches lock -- head=ff8913ca9000 lock=ff8913ca9000
+RESULT: PASS (0 failures, 0 warnings)

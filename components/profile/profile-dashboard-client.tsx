@@ -400,7 +400,7 @@ export function ProfileDashboardClient({
         }, 10000);
 
         // Listen for new conversations (tickets)
-        const userChannel = pusherClient.subscribe(`user-${userId}`);
+        const userChannel = pusherClient.subscribe(`private-user-${userId}`);
         userChannel.bind("new-conversation", (data: any) => {
             setConversations(prev => {
                 const exists = prev.find(c => c.id === data.conversation.id);
@@ -420,7 +420,7 @@ export function ProfileDashboardClient({
 
         return () => {
             clearInterval(convInterval);
-            pusherClient.unsubscribe(`user-${userId}`);
+            pusherClient.unsubscribe(`private-user-${userId}`);
         };
     }, [session, selectedConversation]);
 
@@ -432,7 +432,7 @@ export function ProfileDashboardClient({
             fetchMessages(selectedConversation.id);
         }, 5000);
 
-        const convChannel = pusherClient.subscribe(`conversation-${selectedConversation.id}`);
+        const convChannel = pusherClient.subscribe(`private-conversation-${selectedConversation.id}`);
         convChannel.bind("new-message", (message: any) => {
             setMessages(prev => {
                 const exists = prev.find(m => m.id === message.id);
@@ -449,7 +449,7 @@ export function ProfileDashboardClient({
 
         return () => {
             clearInterval(msgInterval);
-            pusherClient.unsubscribe(`conversation-${selectedConversation.id}`);
+            pusherClient.unsubscribe(`private-conversation-${selectedConversation.id}`);
         };
     }, [selectedConversation]);
 

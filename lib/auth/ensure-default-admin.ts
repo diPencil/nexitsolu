@@ -2,10 +2,12 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db/prisma";
 
 /**
- * Production: if the database has no ADMIN users, create or promote the reserved default ADMIN.
- * This keeps fresh and imported deployments sign-in capable even when setup-admin was never called.
+ * Production: if the database has no ADMIN users, create or promote the
+ * reserved bootstrap ADMIN. Runs only when BOOTSTRAP_ADMIN_PASSWORD is
+ * explicitly set in the environment; there is no fallback password
+ * (constitution section 3, risk R-05).
  *
- * Set SKIP_AUTO_ADMIN_BOOTSTRAP=1 to disable. Prefer BOOTSTRAP_ADMIN_PASSWORD in production.
+ * Set SKIP_AUTO_ADMIN_BOOTSTRAP=1 to disable.
  */
 export async function ensureDefaultAdminIfNeeded(): Promise<void> {
     if (process.env["NODE_ENV"] !== "production") return;
@@ -16,8 +18,13 @@ export async function ensureDefaultAdminIfNeeded(): Promise<void> {
             process.env["BOOTSTRAP_ADMIN_EMAIL"]?.trim() || "admin@nexitsolu.com";
         const username =
             process.env["BOOTSTRAP_ADMIN_USERNAME"]?.trim() || "admin";
-        const plain =
-            process.env["BOOTSTRAP_ADMIN_PASSWORD"]?.trim() || "Admin@123";
+        const plain = process.env["BOOTSTRAP_ADMIN_PASSWORD"]?.trim();
+        if (!plain) {
+            console.warn(
+                "[nexit] BOOTSTRAP_ADMIN_PASSWORD is not set; skipping admin bootstrap."
+            );
+            return;
+        }
 
         const adminCount = await prisma.user.count({
             where: { role: "ADMIN" },

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db/prisma"
 import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth/auth"
+import { SAFE_USER_SELECT } from "@/lib/auth/safe-user"
 import {
     logBusinessActivity,
     sessionUser,
@@ -15,7 +16,7 @@ export async function GET() {
         }
 
         const quotations = await prisma.quotation.findMany({
-            include: { user: true },
+            include: { user: { select: SAFE_USER_SELECT } },
             orderBy: { createdAt: 'desc' }
         })
         return NextResponse.json(quotations)

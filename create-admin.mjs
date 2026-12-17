@@ -13,12 +13,17 @@ const adapter = new PrismaLibSql({ url: `file:${dbPath}` });
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-    const hashedPassword = await bcrypt.hash('admin123', 10);
+    const plainPassword = process.env.ADMIN_PASSWORD;
+    if (!plainPassword) {
+        console.error('ADMIN_PASSWORD environment variable is required. Refusing to create an admin with a default password.');
+        process.exit(1);
+    }
+    const hashedPassword = await bcrypt.hash(plainPassword, 10);
     const user = await prisma.user.upsert({
-        where: { email: 'admin@nexitsolu.com' },
+        where: { email: process.env.ADMIN_EMAIL || 'admin@nexitsolu.com' },
         update: {},
         create: {
-            email: 'admin@nexitsolu.com',
+            email: process.env.ADMIN_EMAIL || 'admin@nexitsolu.com',
             name: 'Admin',
             password: hashedPassword,
             role: 'ADMIN',

@@ -24,7 +24,7 @@ export async function POST(req: Request) {
         const { id } = await req.json()
         const inv = await prisma.invoice.findUnique({
             where: { id },
-            include: { user: true }
+            include: { user: { select: { id: true, name: true, email: true, phone: true, governorate: true } } }
         })
 
         if (!inv || !inv.user) {

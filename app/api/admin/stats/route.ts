@@ -1,8 +1,16 @@
 import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth/auth";
+import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
 
 export async function GET() {
     try {
+        const session = await getServerSession(authOptions);
+        if (!session || (session.user as any).role !== "ADMIN") {
+            return new NextResponse("Unauthorized", { status: 401 });
+        }
+
         const [
             userCount,
             productCount,
@@ -54,7 +62,7 @@ export async function GET() {
                 where: { role: "CUSTOMER" },
                 take: 5,
                 orderBy: { orders: { _count: "desc" } },
-                include: { _count: { select: { orders: true } } },
+                select: { ...SAFE_USER_SELECT, _count: { select: { orders: true } } },
             }),
             prisma.order.aggregate({
                 _sum: { total: true },

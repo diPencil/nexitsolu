@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n/i18n-context"
 import { PageHero } from "@/components/sections/page-hero"
 import { PageSection } from "@/components/sections/page-section"
 import { motion, AnimatePresence } from "framer-motion"
-import { useSession, signIn } from "next-auth/react"
+import { useSession } from "next-auth/react"
 import Link from "next/link"
 import {
     Building2, Clock, Calendar, ShieldCheck,
@@ -81,17 +81,13 @@ export default function ManagedITClient() {
             if (res.ok) {
                 const data = await res.json()
                 setRequestId(data.id)
-                // If it was a guest submission, log them in automatically
-                if (status !== 'authenticated') {
-                    await signIn('credentials', {
-                        email: formData.email,
-                        password: "NexitGuest123!",
-                        redirect: false
-                    });
-                }
+                // Guests are not auto-logged-in: the account created for a
+                // guest request has a random unknown password (risk R-10).
+                // The team contacts the guest using the submitted details.
                 setIsSuccess(true)
             } else {
-                alert(t("services_pages.managed_it.error_login"))
+                const err = await res.json().catch(() => null)
+                alert(err?.error || t("services_pages.managed_it.error_login"))
             }
         } catch (error) {
             console.error("Submission error:", error)

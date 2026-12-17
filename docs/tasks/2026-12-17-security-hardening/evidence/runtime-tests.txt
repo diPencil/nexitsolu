@@ -1,0 +1,50 @@
+Runtime test of security hardening - 2026-12-17 (owner-approved)
+Machine: owner Windows PC, project D:\Development\Nexit\Nexitweb
+Baseline: commit 23c66df + uncommitted security fixes (40 status entries)
+Database category: LOCAL (host classification only; no URL/credentials printed)
+BOOTSTRAP_ADMIN_PASSWORD set in .env: False
+Server: node node_modules/next/dist/bin/next dev -p 3000 (port 3000 was free)
+Note: first harness run used paths without trailing slash and received 308
+redirects (trailingSlash config); harness fixed, rerun below is authoritative.
+No test user was created by the failed harness run.
+
+TEST| server readiness GET / | PASS | ready=True
+TEST| GET / 200 + branding | PASS | status=200 branding=True
+TEST| GET /store | PASS | status=200
+TEST| GET /login | PASS | status=200
+TEST| GET /api/products no password key | PASS | status=200 bytes=594004
+TEST| GET /api/categories | PASS | status=200
+TEST| GET /api/setup-admin deleted | PASS | status=404
+TEST| GET /api/init-db deleted | PASS | status=404
+TEST| GET /api/clean-db deleted | PASS | status=404
+TEST| GET /api/test-db deleted | PASS | status=404
+TEST| GET /api/admin/stats unauth | PASS | status=401
+TEST| POST /api/pusher/auth unauth | PASS | status=401
+TEST| GET order track unauth | PASS | status=401
+TEST| GET /api/profile unauth | PASS | status=401
+TEST_USER_EMAIL: security-test-20261217230516@example.invalid
+TEST| POST /api/register test customer, no hash | PASS | status=200 userIdPresent=True
+TEST| GET /api/auth/csrf | PASS | status=200
+TEST| POST credentials login | PASS | status=200
+TEST| GET /api/auth/session CUSTOMER no password | PASS | status=200 role=CUSTOMER
+TEST| GET /api/admin/stats as customer | PASS | status=401
+TEST| pusher auth own user channel | PASS | status=200 authPresent=True
+TEST| pusher auth other user channel denied | PASS | status=403
+TEST| pusher auth admin channel denied for customer | PASS | status=403
+TEST| pusher auth foreign conversation denied | PASS | status=403
+TEST| order track as non-owner customer | PASS | status=404
+TEST| guest managed-IT existing email 409 no session | PASS | status=409 sessionCookie=False
+TEST| duplicate register rejected no hash | PASS | status=400
+SUMMARY: PASS=26 FAIL=0 TOTAL=26
+
+Server stopped after tests; port 3000 listeners after: 0.
+Dev log: Ready in 6.3s; 63 log lines, 0 error-log lines; no bootstrap,
+placeholder-Pusher, or Prisma error lines. Admin bootstrap is
+production-only in code and BOOTSTRAP_ADMIN_PASSWORD is unset, so no
+bootstrap could occur in this dev run.
+Git status after: 40 entries (unchanged security set; .next ignored).
+Test data left in local DB: one CUSTOMER account
+security-test-20261217230516@example.invalid (plus its activity/notification
+rows from registration). No managed-IT request was created (409 path).
+Not tested: admin login, SMTP sending, real Pusher message delivery,
+checkout/order creation, password change.

@@ -69,20 +69,20 @@ credentials when closing them.
 
 | ID | Severity | Risk | Evidence (path) | Status |
 | --- | --- | --- | --- | --- |
-| R-01 | Critical | Public `GET /api/setup-admin` resets the reserved admin password to a hardcoded value and returns credentials | `app/api/setup-admin/route.ts` | Open |
-| R-02 | Critical | Public `GET /api/init-db` creates/promotes an arbitrary email to ADMIN with caller-chosen password; runs destructive db push | `app/api/init-db/route.ts` | Open |
-| R-03 | Critical | Public `GET /api/clean-db` gated only by a hardcoded query secret deletes most data | `app/api/clean-db/route.ts` | Open |
-| R-04 | Critical | `GET /api/admin/stats` has no auth: leaks revenue, customer data, password hashes | `app/api/admin/stats/route.ts` | Open |
-| R-05 | Critical | Hardcoded default passwords: production admin bootstrap fallback, local create-admin script, admin-created users, guest managed-IT accounts (also present in client bundle) | `lib/auth/ensure-default-admin.ts`, `create-admin.mjs`, `app/api/admin/customers/route.ts`, `app/services/managed-it/` | Open |
-| R-06 | Critical | Fallback MySQL connection string with embedded credentials | `prisma.config.ts` | Open |
-| R-07 | Critical | Pusher public channels including fixed `admin-messages`: anyone with the public key can eavesdrop support messages | `lib/messaging/pusher.ts`, `app/api/messages/route.ts` | Open |
-| R-08 | High | Password hashes returned in API responses (register, corporate register, profile update, admin customers/quotations) | `app/api/register/`, `app/api/corporate/register/`, `app/api/profile/update/`, `app/api/admin/customers/`, `app/api/admin/quotations/` | Open |
-| R-09 | High | Public order tracking by enumerable sequential order number leaks name/phone/address/payment data | `app/api/orders/track/[id]/route.ts`, `app/api/orders/route.ts` | Open |
-| R-10 | High | Guest managed-IT submission creates accounts with a shared known password / attaches to existing accounts by email (pre-hijacking) | `app/api/managed-it/route.ts` | Open |
-| R-11 | High | Stale JWT authorization: blocked or demoted users keep access until token expiry (up to 30 days) | `lib/auth/auth.ts` | Open |
+| R-01 | Critical | Public `GET /api/setup-admin` resets the reserved admin password to a hardcoded value and returns credentials | `app/api/setup-admin/route.ts` | Closed 2026-12-17 (route deleted; see tasks/2026-12-17-security-hardening) |
+| R-02 | Critical | Public `GET /api/init-db` creates/promotes an arbitrary email to ADMIN with caller-chosen password; runs destructive db push | `app/api/init-db/route.ts` | Closed 2026-12-17 (route deleted) |
+| R-03 | Critical | Public `GET /api/clean-db` gated only by a hardcoded query secret deletes most data | `app/api/clean-db/route.ts` | Closed 2026-12-17 (route deleted) |
+| R-04 | Critical | `GET /api/admin/stats` has no auth: leaks revenue, customer data, password hashes | `app/api/admin/stats/route.ts` | Closed 2026-12-17 (ADMIN session check + safe selects) |
+| R-05 | Critical | Hardcoded default passwords: production admin bootstrap fallback, local create-admin script, admin-created users, guest managed-IT accounts (also present in client bundle) | `lib/auth/ensure-default-admin.ts`, `create-admin.mjs`, `app/api/admin/customers/route.ts`, `app/services/managed-it/` | Closed 2026-12-17 (no hardcoded/default passwords in code; rotation still required, see task report) |
+| R-06 | Critical | Fallback MySQL connection string with embedded credentials | `prisma.config.ts` | Closed 2026-12-17 (env-only DATABASE_URL; rotation still required if fallback was real) |
+| R-07 | Critical | Pusher public channels including fixed `admin-messages`: anyone with the public key can eavesdrop support messages | `lib/messaging/pusher.ts`, `app/api/messages/route.ts` | Closed 2026-12-17 (private channels + /api/pusher/auth) |
+| R-08 | High | Password hashes returned in API responses (register, corporate register, profile update, admin customers/quotations) | `app/api/register/`, `app/api/corporate/register/`, `app/api/profile/update/`, `app/api/admin/customers/`, `app/api/admin/quotations/` | Closed 2026-12-17 (SAFE_USER_SELECT everywhere user objects return) |
+| R-09 | High | Public order tracking by enumerable sequential order number leaks name/phone/address/payment data | `app/api/orders/track/[id]/route.ts`, `app/api/orders/route.ts` | Closed 2026-12-17 (session + ownership required, 404 for non-owners) |
+| R-10 | High | Guest managed-IT submission creates accounts with a shared known password / attaches to existing accounts by email (pre-hijacking) | `app/api/managed-it/route.ts` | Closed 2026-12-17 (no attach-by-email; random unknown guest password; no auto-login) |
+| R-11 | High | Stale JWT authorization: blocked or demoted users keep access until token expiry (up to 30 days) | `lib/auth/auth.ts` | Mitigated 2026-12-17 (JWT role/status refresh every 5 min; blocked users lose role, full session revocation still open) |
 | R-12 | High | No rate limiting anywhere (login, public forms, AI chat cost abuse) | whole `app/api/` | Open |
 | R-13 | High | Build runs `prisma db push --accept-data-loss`; no migrations; SQLite/LibSQL remnants vs MySQL runtime | `package.json`, `prisma/`, `lib/db/` | Open |
-| R-14 | Medium | SMTP TLS verification disabled; smtp-test endpoint exposes mail config details | `lib/messaging/mail.ts`, `app/api/admin/smtp-test/route.ts` | Open |
+| R-14 | Medium | SMTP TLS verification disabled; smtp-test endpoint exposes mail config details | `lib/messaging/mail.ts`, `app/api/admin/smtp-test/route.ts` | Closed 2026-12-17 (TLS verification on; smtp-test returns no password data; owner must verify SMTP cert) |
 | R-15 | Medium | Validation gaps: zod unused, unvalidated statuses/ratings/amounts, mass assignment in admin quotation PATCH, HTML injection into emails, Gemini key in URL | `app/api/`, `lib/messaging/mail.ts`, `app/api/ai/chat/` | Open |
 | R-16 | Medium | Quotation requests from the website are stored but never read by any admin page (lost leads); no quotation-to-invoice or order-to-invoice conversion | `app/api/quotations/request/`, `app/admin/quotations/` | Open |
 | R-17 | Medium | Subscriptions are manual records: no billing, renewal, or expiry automation; dashboard revenue includes unpaid PENDING orders | `app/admin/subscriptions/`, `app/api/admin/stats/route.ts` | Open |
@@ -126,3 +126,21 @@ credentials when closing them.
   See [tooling/skills.md](tooling/skills.md) and the task report in
   [tasks/2026-12-17-governance-foundation/report.md](tasks/2026-12-17-governance-foundation/report.md).
 - Verification results are recorded in the task report and evidence log.
+
+### 2026-12-17 — Baseline commit
+- Committed folder reorganization + governance foundation locally as
+  `23c66df` (273 files: 96 renames, 160 modified, 17 added; `.agents/skills`
+  gitignored, pins in tooling/skills.lock.json). Not pushed; local main is
+  ahead of origin/main by 1 at owner instruction.
+
+### 2026-12-17 — Security hardening (R-01 to R-11, R-14)
+- Deleted public setup-admin/init-db/clean-db/test-db endpoints and debug
+  scripts; admin stats now requires ADMIN; all hardcoded/default passwords
+  removed; prisma config is env-only; Pusher moved to private channels with
+  server authorization; password hashes stripped from API responses; guest
+  managed-IT can no longer pre-hijack accounts; order tracking requires
+  ownership; JWT role/status refreshes every 5 minutes; SMTP TLS
+  verification restored.
+- Full detail, verification evidence, and the owner credential-rotation
+  list: [tasks/2026-12-17-security-hardening/report.md](tasks/2026-12-17-security-hardening/report.md).
+- Left uncommitted for owner review.

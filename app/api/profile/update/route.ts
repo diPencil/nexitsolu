@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
+import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
 
 export async function POST(req: Request) {
     try {
@@ -19,7 +20,8 @@ export async function POST(req: Request) {
                 whatsapp: data.whatsapp,
                 position: data.position,
                 governorate: data.governorate,
-            }
+            },
+            select: SAFE_USER_SELECT,
         });
 
         return NextResponse.json(updatedUser);

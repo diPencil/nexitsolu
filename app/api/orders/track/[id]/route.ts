@@ -1,11 +1,24 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth/auth";
 
 export async function GET(
     req: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
+        // Order tracking is not public: sequential order numbers are
+        // enumerable and orders carry name/phone/address/payment data
+        // (risk R-09). A session is required and only the owner or an
+        // ADMIN may read the order; everyone else gets 404.
+        const session = await getServerSession(authOptions);
+        const sessionUserId = (session?.user as any)?.id as string | undefined;
+        const sessionRole = (session?.user as any)?.role as string | undefined;
+        if (!session || !sessionUserId) {
+            return new NextResponse("Unauthorized", { status: 401 });
+        }
+
         const { id: orderId } = await params;
 
         // Try exact match first
@@ -82,7 +95,7 @@ export async function GET(
             }
         }
 
-        if (!order) {
+        if (!order || (sessionRole !== "ADMIN" && order.userId !== sessionUserId)) {
             return new NextResponse("Order not found", { status: 404 });
         }
 

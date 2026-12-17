@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import bcrypt from "bcryptjs";
+import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
 
 export async function GET(
     req: Request,
@@ -205,7 +206,8 @@ export async function PUT(
                 position: body.position,
                 governorate: body.governorate,
                 status: body.status,
-            } as any
+            } as any,
+            select: SAFE_USER_SELECT,
         });
 
         return NextResponse.json(user);

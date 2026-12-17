@@ -24,7 +24,7 @@ export async function POST(req: Request) {
         const { id } = await req.json()
         const q = await prisma.quotation.findUnique({
             where: { id },
-            include: { user: true }
+            include: { user: { select: { id: true, name: true, email: true, phone: true, governorate: true } } }
         })
 
         if (!q || !q.user) {

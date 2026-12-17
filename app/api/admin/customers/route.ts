@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
+import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
 
 export async function GET(req: Request) {
     try {
@@ -18,7 +20,8 @@ export async function GET(req: Request) {
         if (id) {
             const customer = await prisma.user.findUnique({
                 where: { id },
-                include: {
+                select: {
+                    ...SAFE_USER_SELECT,
                     orders: {
                         include: {
                             items: {
@@ -96,7 +99,8 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: "User already exists" }, { status: 400 });
         }
 
-        const hashedPassword = await bcrypt.hash(password || "Nexit123!", 10);
+        const temporaryPassword = password ? null : randomBytes(18).toString("base64url");
+        const hashedPassword = await bcrypt.hash(password || temporaryPassword!, 10);
 
         const user = await prisma.user.create({
             data: {
@@ -110,10 +114,15 @@ export async function POST(req: Request) {
                 position,
                 governorate,
                 status: status || "ACTIVE"
-            } as any
+            } as any,
+            select: SAFE_USER_SELECT,
         });
 
-        return NextResponse.json(user);
+        // A generated temporary password is returned exactly once to the
+        // authenticated admin; it is never stored in plain text.
+        return NextResponse.json(
+            temporaryPassword ? { ...user, temporaryPassword } : user
+        );
     } catch (error: any) {
         console.error(error);
         return NextResponse.json({ error: error.message }, { status: 500 });

@@ -85,7 +85,7 @@ export default function AdminMessages() {
         const interval = setInterval(fetchMsgs, 5000)
 
         // Subscribe to real-time for this specific conversation
-        const channel = pusherClient.subscribe(`conversation-${selectedConversation.id}`)
+        const channel = pusherClient.subscribe(`private-conversation-${selectedConversation.id}`)
 
         channel.bind("new-message", (data: any) => {
             setMessages((prev: any[]) => {
@@ -106,7 +106,7 @@ export default function AdminMessages() {
 
         return () => {
             clearInterval(interval)
-            pusherClient.unsubscribe(`conversation-${selectedConversation.id}`)
+            pusherClient.unsubscribe(`private-conversation-${selectedConversation.id}`)
         }
     }, [selectedConversation, session])
 

@@ -84,9 +84,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
         // Trigger real-time via Pusher
         try {
-            await pusherServer.trigger(`conversation-${conversationId}`, "new-message", message);
+            await pusherServer?.trigger(`private-conversation-${conversationId}`, "new-message", message);
             // Also notify the user specifically
-            await pusherServer.trigger(`user-${conversation.userId}`, "new-message", message);
+            await pusherServer?.trigger(`private-user-${conversation.userId}`, "new-message", message);
         } catch (pusherError) {
             console.warn("Pusher notification failed, but message was saved:", pusherError);
         }

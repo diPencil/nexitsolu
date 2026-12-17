@@ -80,7 +80,7 @@ export function ChatBubble() {
         // Subscribe to real-time events
         const userId = (session.user as any).id
         
-        const channel = pusherClient.subscribe(`user-${userId}`)
+        const channel = pusherClient.subscribe(`private-user-${userId}`)
 
         channel.bind("new-message", (data: any) => {
             if (!selectedConversationId || data.conversationId === selectedConversationId) {
@@ -103,7 +103,7 @@ export function ChatBubble() {
 
         return () => {
             clearInterval(msgInterval)
-            pusherClient.unsubscribe(`user-${userId}`)
+            pusherClient.unsubscribe(`private-user-${userId}`)
         }
     }, [session, isOpen, selectedConversationId])
 

@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
 
         const inv = await prisma.invoice.findUnique({
             where: { id },
-            include: { user: true },
+            include: { user: { select: { id: true, name: true, email: true, phone: true, governorate: true } } },
         });
 
         if (!inv) {

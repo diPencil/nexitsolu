@@ -15,9 +15,9 @@ function buildTransporter(port: number, secure: boolean): Transporter {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
-    tls: {
-      rejectUnauthorized: false,
-    },
+    // TLS certificate verification stays on (constitution section 3,
+    // risk R-14). If the SMTP server presents an invalid certificate,
+    // fix the server certificate instead of disabling verification.
     connectionTimeout: 15000,
     greetingTimeout: 15000,
     socketTimeout: 15000,

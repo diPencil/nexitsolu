@@ -108,13 +108,13 @@ export async function POST(req: Request) {
             const { pusherServer } = require("@/lib/messaging/pusher");
             
             // Broadcast to the specific conversation channel
-            await pusherServer.trigger(`conversation-${conversation.id}`, "new-message", message);
+            await pusherServer?.trigger(`private-conversation-${conversation.id}`, "new-message", message);
             
             // Also notify the specific user
-            await pusherServer.trigger(`user-${userId}`, "new-message", message);
+            await pusherServer?.trigger(`private-user-${userId}`, "new-message", message);
             
             // Notify ADMIN of new message/ticket
-            await pusherServer.trigger(`admin-messages`, "new-conversation", {
+            await pusherServer?.trigger(`private-admin-messages`, "new-conversation", {
                 ...message,
                 conversation
             });

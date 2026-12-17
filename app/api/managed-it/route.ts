@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
 import { notifyAdmins } from "@/lib/messaging/notifications";
 
 export async function POST(req: Request) {
@@ -18,25 +19,50 @@ export async function POST(req: Request) {
                 return new NextResponse("Email is required for guest submission", { status: 400 });
             }
 
-            // Check if user exists
-            let user = await prisma.user.findUnique({
-                where: { email: data.email }
+            // Never attach a guest request to an existing account based on
+            // email alone (account pre-hijacking, risk R-10). The owner of
+            // the account must log in first.
+            const existing = await prisma.user.findUnique({
+                where: { email: data.email },
+                select: { id: true },
             });
-
-            if (!user) {
-                // Auto-create a corporate account
-                const hashedPassword = await bcrypt.hash("NexitGuest123!", 10);
-                user = await prisma.user.create({
-                    data: {
-                        email: data.email,
-                        password: hashedPassword,
-                        name: data.contactName, // Use contact person as name
-                        username: data.companyName, // Use company as username
-                        phone: data.phone,
-                        role: "COMPANY"
-                    }
-                });
+            if (existing) {
+                return NextResponse.json(
+                    {
+                        error:
+                            "An account with this email already exists. Please log in first, then submit your request.",
+                    },
+                    { status: 409 }
+                );
             }
+
+            // ManagedITRequest.userId is required and no schema change is in
+            // scope, so a company account is created with a strong random
+            // password that nobody knows. It cannot be logged into; the
+            // team contacts the guest using the submitted details.
+            const unknownPassword = randomBytes(32).toString("hex");
+            const hashedPassword = await bcrypt.hash(unknownPassword, 10);
+            let username = data.companyName;
+            const usernameTaken = username
+                ? await prisma.user.findUnique({
+                      where: { username },
+                      select: { id: true },
+                  })
+                : null;
+            if (usernameTaken) {
+                username = `${data.companyName}-${randomBytes(3).toString("hex")}`;
+            }
+            const user = await prisma.user.create({
+                data: {
+                    email: data.email,
+                    password: hashedPassword,
+                    name: data.contactName,
+                    username,
+                    phone: data.phone,
+                    role: "COMPANY",
+                },
+                select: { id: true },
+            });
             userId = user.id;
         }
         

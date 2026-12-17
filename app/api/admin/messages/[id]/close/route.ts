@@ -30,14 +30,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
         // Send notifications
         try {
-            await pusherServer.trigger(`conversation-${conversationId}`, "conversation-closed", {
+            await pusherServer?.trigger(`private-conversation-${conversationId}`, "conversation-closed", {
                 id: conversationId,
                 reason,
                 closedAt: new Date()
             });
 
             // Also trigger on the user's personal channel
-            await pusherServer.trigger(`user-${updatedConversation.userId}`, "conversation-closed", {
+            await pusherServer?.trigger(`private-user-${updatedConversation.userId}`, "conversation-closed", {
                 id: conversationId,
                 reason,
                 closedAt: new Date()

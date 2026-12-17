@@ -16,15 +16,13 @@ export async function GET() {
     const user = process.env.SMTP_USER
     const pass = process.env.SMTP_PASS
 
-    // Return masked config so we can see what's actually being loaded
+    // Never return any part of the SMTP password (risk R-14).
     const configInfo = {
       host,
       port,
       secure,
       user,
-      passLength: pass?.length ?? 0,
-      passFirst2: pass ? pass.substring(0, 2) : null,
-      passLast2: pass ? pass.substring(pass.length - 2) : null,
+      passConfigured: Boolean(pass),
     }
 
     // Try port 465 first, then 587 as fallback
@@ -42,7 +40,6 @@ export async function GET() {
           port: cfg.port,
           secure: cfg.secure,
           auth: { user, pass },
-          tls: { rejectUnauthorized: false },
           connectionTimeout: 10000,
           greetingTimeout: 10000,
           socketTimeout: 10000,
