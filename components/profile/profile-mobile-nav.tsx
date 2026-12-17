@@ -9,8 +9,8 @@ import {
     MessageSquare,
     Menu,
 } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
-import { cn } from "@/lib/utils"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { cn } from "@/lib/shared/utils"
 
 export function ProfileMobileNav({ username }: { username: string }) {
     const { lang } = useLanguage()

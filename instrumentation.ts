@@ -1,12 +1,12 @@
 export async function register() {
     if (process.env.NEXT_RUNTIME === "nodejs") {
-        await import("./lib/prisma-env-init");
+        await import("./lib/db/prisma-env-init");
         const { syncSqliteSchemaIfNeeded } = await import(
-            "./lib/instrumentation-sqlite-sync"
+            "./lib/db/instrumentation-sqlite-sync"
         );
         syncSqliteSchemaIfNeeded();
         const { ensureDefaultAdminIfNeeded } = await import(
-            "./lib/ensure-default-admin"
+            "./lib/auth/ensure-default-admin"
         );
         await ensureDefaultAdminIfNeeded();
     }

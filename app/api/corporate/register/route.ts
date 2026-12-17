@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/db/prisma";
 import bcrypt from "bcryptjs";
-import { notifyAdmins } from "@/lib/notifications";
-import { logBusinessActivity } from "@/lib/log-business-activity";
+import { notifyAdmins } from "@/lib/messaging/notifications";
+import { logBusinessActivity } from "@/lib/activity/log-business-activity";
 
 export async function POST(req: Request) {
     try {

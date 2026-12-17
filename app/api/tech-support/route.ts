@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { notifyAdmins } from "@/lib/notifications";
+import { prisma } from "@/lib/db/prisma";
+import { notifyAdmins } from "@/lib/messaging/notifications";
 
 export async function POST(req: Request) {
     try {

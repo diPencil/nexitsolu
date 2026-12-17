@@ -1,12 +1,12 @@
 "use client"
 
-import { useLanguage } from "@/lib/i18n-context"
-import { PageHero } from "@/components/page-hero"
-import { PageSection } from "@/components/page-section"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { PageHero } from "@/components/sections/page-hero"
+import { PageSection } from "@/components/sections/page-section"
 import { motion } from "framer-motion"
-import { NexBotAI } from "@/components/nexbot-ai"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { Puzzle, PenTool, Layout, Rocket, ShoppingBag, Shield, Settings, MonitorSmartphone, ArrowRight } from "lucide-react"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/data-display/card"
 
 export default function CMSPlugins() {
     const { lang, t } = useLanguage()

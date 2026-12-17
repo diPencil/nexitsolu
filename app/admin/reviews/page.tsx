@@ -1,14 +1,14 @@
 ﻿"use client"
 
 import { useState, useEffect } from "react"
-import { useLanguage } from "@/lib/i18n-context"
-import { Card, CardContent } from "@/components/ui/card"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { Card, CardContent } from "@/components/ui/data-display/card"
 import { ExternalLink, Star, Trash2, CheckCircle, EyeOff, MessageSquare, RotateCcw, ShieldAlert, CircleSlash, XCircle, User } from "lucide-react"
 import Link from "next/link"
 import { format } from "date-fns"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/navigation/tabs"
 import { toast } from "sonner"
-import { ConfirmDialog } from "@/components/confirm-dialog"
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
 import { useSession } from "next-auth/react"
 
 type ReviewStatus = "APPROVED" | "HIDDEN" | "TRASHED"

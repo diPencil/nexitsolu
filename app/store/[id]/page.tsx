@@ -1,13 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { useSession } from "next-auth/react"
 import { useParams, useRouter } from "next/navigation"
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowLeft, ArrowRight, ShoppingCart, Heart, Share2, ShieldCheck, Truck, RotateCcw, Loader2, Zap, Plus, Minus, Bookmark, MapPin, ChevronDown, MoreVertical, Star, ShoppingBag, Eye, Banknote, X } from "lucide-react"
-import ReviewsSection from '@/components/ReviewsSection';
+import ReviewsSection from '@/components/sections/ReviewsSection';
 import { motion } from "framer-motion"
 
 
@@ -16,12 +16,12 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Button } from "@/components/ui/button"
+} from "@/components/ui/overlays/dropdown-menu"
+import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
-import { NexBotAI } from "@/components/nexbot-ai"
-import { useCart } from "@/lib/cart-context"
-import { CartModal } from "@/components/cart-modal"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
+import { useCart } from "@/lib/cart/cart-context"
+import { CartModal } from "@/components/cart/cart-modal"
 
 // Fallback governorates
 const FALLBACK_ZONES = [

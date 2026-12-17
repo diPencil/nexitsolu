@@ -15,11 +15,11 @@ import {
     FileDown,
     Edit2,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { useLanguage } from "@/lib/i18n-context"
+import { Button } from "@/components/ui/actions/button"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
 import Image from "next/image"
-import { ConfirmDialog } from "@/components/confirm-dialog"
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
 
 type QuotationLine = {
     description: string

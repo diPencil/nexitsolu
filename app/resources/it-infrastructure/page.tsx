@@ -1,15 +1,15 @@
 "use client"
 
-import { useLanguage } from "@/lib/i18n-context"
-import { PageHero } from "@/components/page-hero"
-import { PageSection } from "@/components/page-section"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { PageHero } from "@/components/sections/page-hero"
+import { PageSection } from "@/components/sections/page-section"
 import { motion, AnimatePresence } from "framer-motion"
-import { NexBotAI } from "@/components/nexbot-ai"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { Server, Network, Database, Layers, CheckCircle2, ArrowUpRight, Zap, ShieldCheck, Globe } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
 import { useState } from "react"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/data-display/card"
 
 function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lang, t }: any) {
     const [isOpen, setIsOpen] = useState(index === 1);

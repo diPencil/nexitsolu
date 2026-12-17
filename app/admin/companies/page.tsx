@@ -28,11 +28,11 @@ import {
     FileText,
     ShieldCheck
 } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { useSession } from "next-auth/react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
-import { ConfirmDialog } from "@/components/confirm-dialog"
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
 
 export default function AdminCompanies() {
     const { lang, t } = useLanguage()

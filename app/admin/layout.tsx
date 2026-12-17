@@ -32,9 +32,9 @@ import {
     ListOrdered,
 } from "lucide-react"
 import { useState, useEffect } from "react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { motion, AnimatePresence } from "framer-motion"
-import { ThemeToggle } from "@/components/theme-toggle"
+import { ThemeToggle } from "@/components/providers/theme-toggle"
 
 interface NavItem {
     name: string

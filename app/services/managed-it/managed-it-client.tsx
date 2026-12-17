@@ -1,9 +1,9 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useLanguage } from "@/lib/i18n-context"
-import { PageHero } from "@/components/page-hero"
-import { PageSection } from "@/components/page-section"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { PageHero } from "@/components/sections/page-hero"
+import { PageSection } from "@/components/sections/page-section"
 import { motion, AnimatePresence } from "framer-motion"
 import { useSession, signIn } from "next-auth/react"
 import Link from "next/link"
@@ -13,8 +13,8 @@ import {
     Monitor, Cpu, Globe, Zap, Users, UserCheck, ArrowLeft,
     Lock, ShieldAlert, ArrowUpRight, ChevronRight, ChevronLeft
 } from "lucide-react"
-import { NexBotAI } from "@/components/nexbot-ai"
-import { Card } from "@/components/ui/card"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
+import { Card } from "@/components/ui/data-display/card"
 
 export default function ManagedITClient() {
     const { lang, t } = useLanguage()

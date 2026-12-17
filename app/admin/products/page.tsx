@@ -9,10 +9,10 @@ import {
     Heart, List, ShoppingBag, BarChart3, TrendingUp, Banknote,
     Tags, ToggleLeft, ToggleRight
 } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
-import { Button } from "@/components/ui/button"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
-import { ConfirmDialog } from "@/components/confirm-dialog"
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
 import Link from "next/link"
 import { Save } from "lucide-react"
 

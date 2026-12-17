@@ -1,17 +1,17 @@
 "use client"
 
-import { useLanguage } from "@/lib/i18n-context"
-import { PageHero } from "@/components/page-hero"
-import { PageSection } from "@/components/page-section"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { PageHero } from "@/components/sections/page-hero"
+import { PageSection } from "@/components/sections/page-section"
 import { motion, AnimatePresence } from "framer-motion"
-import { NexBotAI } from "@/components/nexbot-ai"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { useState } from "react"
 import { Code2, Server, Globe, ShieldAlert, Send, Briefcase, Settings, CheckCircle2, Headphones, Sparkles, ArrowRight, Zap, LifeBuoy } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
+import { Button } from "@/components/ui/actions/button"
+import { Input } from "@/components/ui/forms/input"
+import { Textarea } from "@/components/ui/forms/textarea"
 import { toast } from "sonner"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/data-display/card"
 
 export default function TechSupport() {
     const { lang, t } = useLanguage()

@@ -1,0 +1,42 @@
+Governance verification evidence - 2026-12-17 22:13:59 local
+Machine: MahmOud  Project: D:\Development\Nexit\Nexitweb
+
+=== python docs/scripts/verify-project.py ===
+verify-project: root=D:\Development\Nexit\Nexitweb
+[PASS] required governance files exist -- 14 files
+[PASS] required governance directories exist -- 5 dirs
+[WARN] .agents/skills directory -- not vendored yet; see docs/tooling/skills.md
+[PASS] internal markdown links resolve -- 84 links checked
+[PASS] governance docs are English (no Arabic script) -- clean
+[PASS] skills.lock.json parses -- 5 skills pinned
+[WARN] skill 21st-ai vendoring -- status=pending-vendor-approval; pinned d5a739a8848d; see docs/tooling/skills.md
+[WARN] skill agent-skills vendoring -- status=pending-vendor-approval; pinned 57d90c8b288b; see docs/tooling/skills.md
+[WARN] skill rea vendoring -- status=pending-vendor-approval; pinned 2a5d7e5ba063; see docs/tooling/skills.md
+[WARN] skill ui-ux-pro-max vendoring -- status=pending-vendor-approval; pinned b8120d26abb9; see docs/tooling/skills.md
+[WARN] skill security-audit vendoring -- status=pending-vendor-approval; pinned ff8913ca9000; see docs/tooling/skills.md
+RESULT: PASS (0 failures, 6 warnings)
+exit=0
+
+=== python docs/scripts/check-ui-controls.py ===
+(full scan: 38 lines; tail shown)
+[WARN] components\layout\footer.tsx: input=1
+[WARN] components\profile\profile-dashboard-client.tsx: input=7, select=1
+[WARN] components\sections\ReviewsSection.tsx: input=1, textarea=1
+TOTAL: 181 raw controls in 34 files (input=132, select=31, textarea=18)
+These are legacy-debt warnings unless introduced by the current task; see docs/DESIGN_SYSTEM.md form controls contract.
+RESULT: PASS (warnings reported above)
+exit=0
+
+--- after skills vendoring (owner approved 2026-12-17) ---
+verify-project: root=D:\Development\Nexit\Nexitweb
+[PASS] required governance files exist -- 14 files
+[PASS] required governance directories exist -- 5 dirs
+[PASS] internal markdown links resolve -- 84 links checked
+[PASS] governance docs are English (no Arabic script) -- clean
+[PASS] skills.lock.json parses -- 5 skills pinned
+[PASS] skill 21st-ai HEAD matches lock -- head=d5a739a8848d lock=d5a739a8848d
+[PASS] skill agent-skills HEAD matches lock -- head=57d90c8b288b lock=57d90c8b288b
+[PASS] skill rea HEAD matches lock -- head=2a5d7e5ba063 lock=2a5d7e5ba063
+[PASS] skill ui-ux-pro-max HEAD matches lock -- head=b8120d26abb9 lock=b8120d26abb9
+[PASS] skill security-audit HEAD matches lock -- head=ff8913ca9000 lock=ff8913ca9000
+RESULT: PASS (0 failures, 0 warnings)

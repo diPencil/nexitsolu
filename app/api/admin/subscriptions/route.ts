@@ -1,9 +1,9 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { notifyAdmins } from "@/lib/notifications";
-import { ensureSubscriptionServicesSeeded } from "@/lib/subscription-services-seed";
+import { authOptions } from "@/lib/auth/auth";
+import { notifyAdmins } from "@/lib/messaging/notifications";
+import { ensureSubscriptionServicesSeeded } from "@/lib/subscriptions/subscription-services-seed";
 
 async function resolveServiceKeyForWrite(
     raw: unknown,

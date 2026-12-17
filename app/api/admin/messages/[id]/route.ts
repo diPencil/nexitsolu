@@ -1,12 +1,12 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
-import { pusherServer } from "@/lib/pusher";
+import { authOptions } from "@/lib/auth/auth";
+import { pusherServer } from "@/lib/messaging/pusher";
 import {
     logBusinessActivity,
     sessionUser,
-} from "@/lib/log-business-activity";
+} from "@/lib/activity/log-business-activity";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
     try {

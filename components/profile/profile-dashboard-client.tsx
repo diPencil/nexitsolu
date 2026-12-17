@@ -37,16 +37,16 @@ import {
     FileText,
     DollarSign
 } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import Link from "next/link"
 import Image from "next/image"
 import { motion, AnimatePresence } from "framer-motion"
 import { toast } from "sonner"
-import { pusherClient } from "@/lib/pusher"
+import { pusherClient } from "@/lib/messaging/pusher"
 import {
     getSubscriptionServiceLabel,
     type SubscriptionServiceCatalogRow,
-} from "@/lib/subscription-services"
+} from "@/lib/subscriptions/subscription-services"
 
 const PROFILE_SECTIONS = new Set([
     "orders",

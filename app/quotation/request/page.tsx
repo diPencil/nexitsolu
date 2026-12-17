@@ -19,11 +19,11 @@ import {
     ArrowUpRight,
     ShieldCheck
 } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
 import Link from "next/link"
-import { Card } from "@/components/ui/card"
-import { NexBotAI } from "@/components/nexbot-ai"
+import { Card } from "@/components/ui/data-display/card"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
 
 export default function QuotationRequestPage() {
     const { lang, t } = useLanguage()

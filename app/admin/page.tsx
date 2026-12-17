@@ -17,7 +17,7 @@ import {
     Briefcase,
     ShieldCheck
 } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 
 export default function AdminDashboard() {
     const { lang } = useLanguage()

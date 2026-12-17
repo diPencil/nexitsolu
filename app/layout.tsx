@@ -2,15 +2,15 @@ import type React from "react"
 import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono, Rubik } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
-import { LenisProvider } from "@/components/lenis-provider"
+import { LenisProvider } from "@/components/providers/lenis-provider"
 import "./globals.css"
 
-import { LanguageProvider } from "@/lib/i18n-context"
-import { Providers } from "@/components/providers"
-import { Navbar } from "@/components/navbar"
-import { Topbar } from "@/components/topbar"
-import { Footer } from "@/components/footer"
-import { ScrollToTop } from "@/components/scroll-to-top"
+import { LanguageProvider } from "@/lib/i18n/i18n-context"
+import { Providers } from "@/components/providers/providers"
+import { Navbar } from "@/components/layout/navbar"
+import { Topbar } from "@/components/layout/topbar"
+import { Footer } from "@/components/layout/footer"
+import { ScrollToTop } from "@/components/feedback/scroll-to-top"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" })
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" })

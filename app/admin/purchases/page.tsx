@@ -24,8 +24,8 @@ function paymentMethodLabel(method: string | null | undefined, lang: string) {
     return lang === "ar" ? row.ar : row.en
 }
 import Link from "next/link"
-import { useLanguage } from "@/lib/i18n-context"
-import { Button } from "@/components/ui/button"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
 
 function purchasePaidDisplay(p: any) {

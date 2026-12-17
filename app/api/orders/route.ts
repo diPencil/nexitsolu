@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { notifyAdmins } from "@/lib/notifications";
+import { authOptions } from "@/lib/auth/auth";
+import { prisma } from "@/lib/db/prisma";
+import { notifyAdmins } from "@/lib/messaging/notifications";
 import {
     logBusinessActivity,
     sessionUser,
-} from "@/lib/log-business-activity";
+} from "@/lib/activity/log-business-activity";
 
 const DEPOSIT_PERCENT = 30;
 

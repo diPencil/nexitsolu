@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { notifyAdmins } from "@/lib/notifications";
+import { authOptions } from "@/lib/auth/auth";
+import { prisma } from "@/lib/db/prisma";
+import { notifyAdmins } from "@/lib/messaging/notifications";
 
 export async function GET(req: Request) {
     try {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
-import { ensureSubscriptionServicesSeeded } from "@/lib/subscription-services-seed"
+import { prisma } from "@/lib/db/prisma"
+import { ensureSubscriptionServicesSeeded } from "@/lib/subscriptions/subscription-services-seed"
 
 /** Public: active subscription service types for company profile labels. */
 export async function GET() {

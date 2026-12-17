@@ -1,12 +1,12 @@
 "use client"
 
-import { useLanguage } from "@/lib/i18n-context"
-import { PageHero } from "@/components/page-hero"
-import { PageSection } from "@/components/page-section"
-import { NexBotAI } from "@/components/nexbot-ai"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { PageHero } from "@/components/sections/page-hero"
+import { PageSection } from "@/components/sections/page-section"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { Shield, Eye, Lock, Database, Bell, UserCheck, ShieldCheck, Zap } from "lucide-react"
 import { motion } from "framer-motion"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/data-display/card"
 
 export default function PrivacyPage() {
     const { lang, t } = useLanguage()

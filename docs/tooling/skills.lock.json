@@ -1,0 +1,67 @@
+{
+  "notes": "Pinned external agent skills, vendored into .agents/skills/ with owner approval on 2026-12-17; see skills.md. Reference only; never execute bundled code without owner approval.",
+  "skills": [
+    {
+      "branch": "main",
+      "cloned": "2026-12-17",
+      "commit": "d5a739a8848d30abf07126d31f82d048bc22314b",
+      "files": 12,
+      "license": "Apache-2.0",
+      "name": "21st-ai",
+      "path": ".agents/skills/21st-ai",
+      "repo": "https://github.com/21st-dev/skill.git",
+      "size": "256 KB",
+      "status": "vendored"
+    },
+    {
+      "branch": "main",
+      "cloned": "2026-12-17",
+      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "files": 290,
+      "license": "MIT",
+      "name": "agent-skills",
+      "path": ".agents/skills/agent-skills",
+      "repo": "https://github.com/addyosmani/agent-skills.git",
+      "size": "2.9 MB",
+      "status": "vendored"
+    },
+    {
+      "branch": "main",
+      "cloned": "2026-12-17",
+      "commit": "2a5d7e5ba06340d865d36b7d9572e057db462394",
+      "files": 10910,
+      "license": "MIT",
+      "name": "rea",
+      "path": ".agents/skills/rea",
+      "repo": "https://github.com/morluto/rea.git",
+      "size": "208 MB",
+      "status": "vendored"
+    },
+    {
+      "branch": "main",
+      "cloned": "2026-12-17",
+      "commit": "b8120d26abb98dd435d8fdc47f780e44475b357b",
+      "files": 798,
+      "license": "MIT",
+      "name": "ui-ux-pro-max",
+      "path": ".agents/skills/ui-ux-pro-max",
+      "repo": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git",
+      "size": "32 MB",
+      "status": "vendored"
+    },
+    {
+      "branch": "main",
+      "cloned": "2026-12-17",
+      "commit": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f",
+      "files": 637,
+      "license": "MIT",
+      "name": "security-audit",
+      "path": ".agents/skills/security-audit",
+      "repo": "https://github.com/cloudflare/security-audit-skill.git",
+      "size": "6.8 MB",
+      "status": "vendored"
+    }
+  ],
+  "updated": "2026-12-17",
+  "version": 1
+}

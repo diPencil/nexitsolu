@@ -4,8 +4,8 @@ import { useState, useEffect, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
 import { Sparkles, Star, ArrowUpRight, CheckCircle2, Bot, User, Loader2, Send, Plus, ArrowLeft, RefreshCcw, ExternalLink, MessageCircle, Copy, ThumbsUp, ThumbsDown, Share2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { useLanguage } from "@/lib/i18n-context"
+import { Button } from "@/components/ui/actions/button"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import Link from "next/link"
 
 const FormattedMessage = ({ content, role }: { content: string, role: 'user' | 'bot' }) => {

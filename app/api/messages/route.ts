@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/db/prisma";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
-import { notifyAdmins } from "@/lib/notifications";
+import { authOptions } from "@/lib/auth/auth";
+import { notifyAdmins } from "@/lib/messaging/notifications";
 import {
     logBusinessActivity,
     sessionUser,
-} from "@/lib/log-business-activity";
+} from "@/lib/activity/log-business-activity";
 
 export async function GET(req: Request) {
     try {
@@ -105,7 +105,7 @@ export async function POST(req: Request) {
 
         // Trigger real-time via Pusher (optional/soft-fail)
         try {
-            const { pusherServer } = require("@/lib/pusher");
+            const { pusherServer } = require("@/lib/messaging/pusher");
             
             // Broadcast to the specific conversation channel
             await pusherServer.trigger(`conversation-${conversation.id}`, "new-message", message);

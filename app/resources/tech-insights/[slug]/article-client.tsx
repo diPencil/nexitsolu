@@ -1,6 +1,6 @@
 "use client"
 
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { motion } from "framer-motion"
 import Image from "next/image"
 import Link from "next/link"
@@ -17,7 +17,7 @@ import {
     ArrowRight
 } from "lucide-react"
 import { ArticleContent } from "../articles-data"
-import { NexBotAI } from "@/components/nexbot-ai"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
 
 interface ArticleClientProps {
     article: ArticleContent;

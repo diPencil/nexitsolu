@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
-import { ensureSubscriptionServicesSeeded } from "@/lib/subscription-services-seed"
-import { subscriptionServiceKeyFromName } from "@/lib/subscription-service-key"
+import { authOptions } from "@/lib/auth/auth"
+import { prisma } from "@/lib/db/prisma"
+import { ensureSubscriptionServicesSeeded } from "@/lib/subscriptions/subscription-services-seed"
+import { subscriptionServiceKeyFromName } from "@/lib/subscriptions/subscription-service-key"
 
 export async function GET() {
     try {

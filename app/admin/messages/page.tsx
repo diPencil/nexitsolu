@@ -14,8 +14,8 @@ import {
     X,
     ShieldCheck
 } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
-import { pusherClient } from "@/lib/pusher"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { pusherClient } from "@/lib/messaging/pusher"
 import { useSession } from "next-auth/react"
 import { toast } from "sonner"
 

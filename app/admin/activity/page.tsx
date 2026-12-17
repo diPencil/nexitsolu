@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { useLanguage } from "@/lib/i18n-context";
+import { useLanguage } from "@/lib/i18n/i18n-context";
 import {
     Loader2,
     RefreshCw,
@@ -11,7 +11,7 @@ import {
     Globe,
     Clock,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/actions/button";
 
 type Row = {
     id: string;

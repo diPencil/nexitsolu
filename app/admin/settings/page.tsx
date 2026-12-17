@@ -3,9 +3,9 @@
 import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { Shield, User, Mail, Globe, Edit2, Loader2, Save, X, Phone, MessageSquare, Briefcase, MapPin, AtSign, Bell } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/actions/button"
 import Image from "next/image"
 
 export default function AdminSettings() {

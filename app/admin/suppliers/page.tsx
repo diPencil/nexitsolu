@@ -7,10 +7,10 @@ import {
     X, Loader2, Phone, Mail, MapPin,
     User, Briefcase
 } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
-import { Button } from "@/components/ui/button"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
-import { ConfirmDialog } from "@/components/confirm-dialog"
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
 
 export default function SuppliersPage() {
     const { lang } = useLanguage()

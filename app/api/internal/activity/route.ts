@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { recordActivity } from "@/lib/activity-log";
-import type { ActivityPayload } from "@/lib/activity-log";
+import { recordActivity } from "@/lib/activity/activity-log";
+import type { ActivityPayload } from "@/lib/activity/activity-log";
 
 /**
  * Ingest logs from Edge middleware (cannot use Prisma there).

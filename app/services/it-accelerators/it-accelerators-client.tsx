@@ -1,14 +1,14 @@
 "use client"
 
-import { useLanguage } from "@/lib/i18n-context"
-import { PageHero } from "@/components/page-hero"
-import { PageSection } from "@/components/page-section"
+import { useLanguage } from "@/lib/i18n/i18n-context"
+import { PageHero } from "@/components/sections/page-hero"
+import { PageSection } from "@/components/sections/page-section"
 import { motion } from "framer-motion"
-import { NexBotAI } from "@/components/nexbot-ai"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { Rocket, Zap, TrendingUp, BarChart3, Briefcase, Settings, Cloud, ArrowUpRight, ShieldCheck, Sparkles } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/data-display/card"
 
 export default function ITAccelerators() {
     const { lang, t } = useLanguage()

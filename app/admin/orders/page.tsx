@@ -13,10 +13,10 @@ import {
     ChevronDown,
     X
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { useLanguage } from "@/lib/i18n-context"
+import { Button } from "@/components/ui/actions/button"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
-import { ConfirmDialog } from "@/components/confirm-dialog"
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
 
 export default function AdminOrders() {
     const { lang } = useLanguage()

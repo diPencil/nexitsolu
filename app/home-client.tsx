@@ -1,8 +1,8 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { GlowingEffect } from "@/components/ui/glowing-effect"
+import { Button } from "@/components/ui/actions/button"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/navigation/tabs"
+import { GlowingEffect } from "@/components/ui/data-display/glowing-effect"
 import { CircleArrowRight, ArrowRight, CheckCircle2, Server, Smartphone, Cloud, ShieldCheck, Database, Layout, Star, Quote, ArrowUpRight, ChevronLeft, ChevronRight, ShoppingBag, Sparkles, Bot, Heart, Share2 } from "lucide-react"
 import { useEffect, useState, useRef } from "react"
 import Script from "next/script"
@@ -10,9 +10,9 @@ import Image from "next/image"
 import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
 import { useRouter } from "next/navigation"
-import { NexBotAI } from "@/components/nexbot-ai"
+import { NexBotAI } from "@/components/chat/nexbot-ai"
 
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { CASE_STUDIES_DATA } from "./resources/case-studies/case-studies-data"
 import { ARTICLES_CONTENT } from "./resources/tech-insights/articles-data"
 

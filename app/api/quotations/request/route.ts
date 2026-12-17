@@ -1,6 +1,6 @@
-import { prisma } from "@/lib/prisma"
+import { prisma } from "@/lib/db/prisma"
 import { NextResponse } from "next/server"
-import { sendMail } from "@/lib/mail"
+import { sendMail } from "@/lib/messaging/mail"
 
 export async function POST(req: Request) {
     try {

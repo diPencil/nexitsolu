@@ -3,9 +3,9 @@
 export const dynamic = 'force-dynamic'
 
 import { useState, useEffect, Suspense } from "react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { useSession } from "next-auth/react"
-import { useCart } from "@/lib/cart-context"
+import { useCart } from "@/lib/cart/cart-context"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -14,7 +14,7 @@ import {
     Smartphone, Loader2, CheckCircle, MapPin, User, Phone,
     Building2, ChevronRight, ShieldCheck, Banknote, Hash
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
 import { motion, AnimatePresence } from "framer-motion"
 import { Copy, Info } from "lucide-react"

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { User, Mail, Lock, Building2, Briefcase, Phone, MapPin, Loader2, ArrowRight } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (

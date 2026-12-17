@@ -18,10 +18,10 @@ import {
     XCircle,
     Clock
 } from "lucide-react"
-import { useLanguage } from "@/lib/i18n-context"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/confirm-dialog"
+import { Button } from "@/components/ui/actions/button"
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
 
 export default function AdminManagedIT() {
     const { lang } = useLanguage()

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/db/prisma";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { authOptions } from "@/lib/auth/auth";
 import {
     logBusinessActivity,
     sessionUser,
-} from "@/lib/log-business-activity";
+} from "@/lib/activity/log-business-activity";
 
 export async function GET(
     req: Request,

@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { User, Mail, Lock, ArrowRight, Loader2, UserPlus, Phone, MapPin, AtSign } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { useLanguage } from "@/lib/i18n-context"
+import { Button } from "@/components/ui/actions/button"
+import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
 
 export default function RegisterPage() {
