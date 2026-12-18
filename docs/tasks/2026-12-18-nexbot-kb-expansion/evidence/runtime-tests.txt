@@ -1,0 +1,40 @@
+Local matcher verification (compiled kb + matcher, Node):
+intents 428
+keywords 3792 kwFail 0 chipFail 0
+ms/question 4.567
+unknown gibberish -> null (fallback with suggestions)
+paraphrase 191/191 customer-style questions matched locally
+  (Egyptian dialect wrappers, polite forms, misspellings,
+  transliteration, mixed Arabic/English, deep service questions)
+
+Windows verification after apply:
+git status: M docs/workflow.md, M lib/ai/nexbot-kb.ts,
+  M lib/ai/nexbot-matcher.ts, ?? docs/tasks/2026-12-18-nexbot-kb-expansion/,
+  ?? lib/ai/nexbot-kb-expanded.ts
+tsc: exactly 1 baseline error (profile TS2367), 0 new
+verify-project: PASS (0 failures, 0 warnings)
+check-ui-controls: TOTAL 1 (pre-existing nexbot-ai input), 0 admin
+routes: / 200, /nexbot/ 200, /admin/nexbot/ 200
+chat API sample, all source=local (zero Gemini):
+  CCTV price AR -> deep-hardware-cctv-price
+  Graphic design price EN -> deep-digital-graphic-design-price
+  why choose us AR/EN -> x-why-choose-us
+  CCTV includes EN -> deep-hardware-cctv-includes
+  renew subscription AR -> dynamic:subscription-plans
+  social media timeline AR -> deep-digital-social-media-timeline
+  analytics audience EN -> deep-it-accelerators-analytics-who
+No marker records created; stats/learning rows from sample
+questions are normal bot telemetry. No commit or push.
+
+Independent re-verification (completion check, same day):
+intents 430 uniqueIds 430 dup 0
+keywords 3809 kwFail 0; chips 3098 chipFail 0
+paraphrase sample 20/20 local (2 generic timeline and
+  after-delivery intents added during completion check)
+gibberish -> null fallback; empty answers 0; em dash 0
+tsc: exactly 1 baseline error (profile TS2367), 0 new
+verify-project: PASS (0 failures, 0 warnings, 126 links)
+check-ui-controls: TOTAL 1 pre-existing, 0 admin
+routes: / 200, /nexbot/ 200, /admin/nexbot/ 200
+chat API sample 6/6 source=local (zero Gemini), repeated twice
+No marker records created; bot telemetry rows only.

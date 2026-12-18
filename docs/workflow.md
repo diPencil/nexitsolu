@@ -447,3 +447,20 @@ credentials when closing them.
   credential rotation, revenue definition, HSTS HTTPS
   confirmation, home metrics evidence, Phase 4 decisions,
   and breaking dependency upgrades.
+
+### 2026-12-18, NexBot knowledge base expansion
+
+- Owner asked for very large bot data covering every customer
+  question. Intents grew 81 to 430: 139 new hand written customer
+  FAQs, 186 deep per-service intents (31 services x includes,
+  audience, process, timeline, pricing, after delivery), and 24
+  per-category intents, EN and AR with Egyptian dialect phrasing,
+  3,809 keywords total. Real site facts only; scope-dependent
+  answers route to a free quotation request.
+- Matcher gained an inverted token index with prefix buckets,
+  about 4.6 ms per question at full size. Admin learning and
+  stats unchanged. No schema, migration, build, commit, or push.
+- Verification: keyword sweep 3,809 of 3,809 own-intent matches,
+  all suggestion chips match, 191 of 191 paraphrases local,
+  gibberish fallback intact. Detail:
+  [tasks/2026-12-18-nexbot-kb-expansion/report.md](tasks/2026-12-18-nexbot-kb-expansion/report.md).

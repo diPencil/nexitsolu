@@ -120,16 +120,74 @@ function fuzzyTokenMatch(keywordToken: string, messageTokens: string[]): boolean
     return false
 }
 
-const keywordCache = new WeakMap<NexbotIntent, string[]>()
+interface PreparedKeyword {
+    phrase: string
+    tokens: string[]
+}
 
-function normalizedKeywords(intent: NexbotIntent): string[] {
+const keywordCache = new WeakMap<NexbotIntent, PreparedKeyword[]>()
+
+function preparedKeywords(intent: NexbotIntent): PreparedKeyword[] {
     const cached = keywordCache.get(intent)
     if (cached) return cached
-    const keywords = [...new Set(
+    const phrases = [...new Set(
         [...intent.keywords.en, ...intent.keywords.ar].map(normalizeText).filter(Boolean)
     )]
-    keywordCache.set(intent, keywords)
-    return keywords
+    const prepared = phrases.map((phrase) => ({ phrase, tokens: phrase.split(" ") }))
+    keywordCache.set(intent, prepared)
+    return prepared
+}
+
+/**
+ * Inverted token index over the built in knowledge base, built once.
+ * With hundreds of intents, scoring every intent per message is
+ * wasteful: only intents sharing an exact token with the message, or
+ * a token that could fuzzy match one, can score above zero.
+ */
+let tokenIndex: Map<string, number[]> | null = null
+let prefixIndex: Map<string, string[]> | null = null
+
+function buildIndexes(): void {
+    tokenIndex = new Map()
+    prefixIndex = new Map()
+    NEXBOT_INTENTS.forEach((intent, index) => {
+        const seen = new Set<string>()
+        for (const keyword of preparedKeywords(intent)) {
+            for (const token of keyword.tokens) {
+                if (seen.has(token)) continue
+                seen.add(token)
+                const list = tokenIndex!.get(token)
+                if (list) list.push(index)
+                else tokenIndex!.set(token, [index])
+            }
+        }
+    })
+    for (const token of tokenIndex.keys()) {
+        if (token.length < 4) continue
+        const prefix = token.slice(0, 3)
+        const list = prefixIndex.get(prefix)
+        if (list) list.push(token)
+        else prefixIndex.set(prefix, [token])
+    }
+}
+
+function candidateIndexes(messageTokens: string[]): Set<number> {
+    if (!tokenIndex || !prefixIndex) buildIndexes()
+    const candidates = new Set<number>()
+    for (const token of messageTokens) {
+        for (const index of tokenIndex!.get(token) ?? []) candidates.add(index)
+        if (token.length < 4) continue
+        // Fuzzy candidates: keyword tokens sharing a 3 character
+        // prefix (prefix match or edit distance 1 keeps a long
+        // common prefix in practice for the words customers type).
+        for (const keywordToken of prefixIndex!.get(token.slice(0, 3)) ?? []) {
+            if (Math.abs(keywordToken.length - token.length) > 2 && !keywordToken.startsWith(token) && !token.startsWith(keywordToken)) continue
+            if (fuzzyTokenMatch(keywordToken, [token])) {
+                for (const index of tokenIndex!.get(keywordToken) ?? []) candidates.add(index)
+            }
+        }
+    }
+    return candidates
 }
 
 function scoreIntent(
@@ -142,8 +200,7 @@ function scoreIntent(
     let best = 0
     let extraHits = 0
 
-    for (const keyword of normalizedKeywords(intent)) {
-        const keywordTokens = keyword.split(" ")
+    for (const { phrase: keyword, tokens: keywordTokens } of preparedKeywords(intent)) {
         let value = 0
         if (padded.includes(` ${keyword} `)) {
             // Verbatim phrase: 3 for one token, +1 per extra token.
@@ -191,10 +248,16 @@ export function matchIntent(
 
     let best: { intent: NexbotIntent; score: number } | null = null
     let secondScore = 0
-    for (const [index, intent] of [...extraIntents, ...NEXBOT_INTENTS].entries()) {
+    const candidates = candidateIndexes(messageTokens)
+    const ordered: { intent: NexbotIntent; bonus: number }[] = [
+        ...extraIntents.map((intent) => ({ intent, bonus: 0.5 })),
+        ...NEXBOT_INTENTS.flatMap((intent, index) =>
+            candidates.has(index) ? [{ intent, bonus: 0 }] : []
+        ),
+    ]
+    for (const { intent, bonus } of ordered) {
         // Extra intents get a small priority bonus so an approved
         // answer beats a built in intent on an otherwise equal hit.
-        const bonus = index < extraIntents.length ? 0.5 : 0
         const score = scoreIntent(intent, normalizedMessage, messageTokens) + bonus
         if (!best || score > best.score) {
             secondScore = best?.score ?? 0

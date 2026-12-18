@@ -13,6 +13,11 @@
  */
 
 import { SERVICE_CATEGORIES } from "../shared/service-catalog"
+import {
+    NEXBOT_DEEP_CATEGORY_INTENTS,
+    NEXBOT_DEEP_SERVICE_INTENTS,
+    NEXBOT_EXPANDED_MANUAL_INTENTS,
+} from "./nexbot-kb-expanded"
 import type { ServiceCategory, ServiceDetail } from "../shared/service-catalog"
 import enLocale from "../../locales/en.json"
 import arLocale from "../../locales/ar.json"
@@ -524,7 +529,7 @@ export const NEXBOT_MANUAL_INTENTS: NexbotIntent[] = [
     }),
     faq({
         id: "services-list",
-        en: ["what services do you offer", "your services", "list of services", "services you provide", "what do you offer", "all services"],
+        en: ["what services do you offer", "your services", "list of services", "services you provide", "what do you offer", "all services", "nexit services", "servces"],
         ar: ["الخدمات اللي بتقدموها", "خدماتكم", "ايه الخدمات", "قائمة الخدمات", "بتقدموا ايه", "كل الخدمات"],
         answerEn: "We offer six service areas: Digital Services, Hardware Solutions, Hosting and VPS, IT Accelerators, Software Development and Managed IT.\nBrowse them all on the [services page](/services).",
         answerAr: "بنقدم ستة مجالات خدمات: الخدمات الرقمية، حلول الأجهزة، الاستضافة والخوادم الافتراضية، مسرعات تكنولوجيا المعلومات، تطوير البرمجيات، وإدارة تكنولوجيا المعلومات.\nتصفحها كلها من [صفحة الخدمات](/services).",
@@ -846,6 +851,9 @@ export const NEXBOT_MANUAL_INTENTS: NexbotIntent[] = [
 
 export const NEXBOT_INTENTS: NexbotIntent[] = [
     ...NEXBOT_MANUAL_INTENTS,
+    ...NEXBOT_EXPANDED_MANUAL_INTENTS,
+    ...NEXBOT_DEEP_SERVICE_INTENTS,
+    ...NEXBOT_DEEP_CATEGORY_INTENTS,
     ...NEXBOT_DETAIL_INTENTS,
     ...NEXBOT_CATEGORY_INTENTS,
 ]
