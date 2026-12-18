@@ -39,6 +39,7 @@ export default function HardwareNetworksPage() {
             <PageHero
                 title={t("services_pages.hardware.networks_details.hero_title")}
                 subtitle={t("services_pages.hardware.networks_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=hardware/networks" }}
             />
 
             <PageSection title={t("services_pages.hardware.networks_details.overview_title")} columns={2}>

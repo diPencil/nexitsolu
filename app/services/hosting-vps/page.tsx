@@ -58,6 +58,7 @@ export default function HostingVPS() {
             <PageHero
                 title={t("services_pages.hosting.hero_title")}
                 subtitle={t("services_pages.hosting.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=hosting-vps" }}
             />
 
             {/* Hosting Infrastructure Grid */}
@@ -108,6 +109,12 @@ export default function HostingVPS() {
                                         </div>
                                     </div>
                                 </Card>
+                            </Link>
+                            <Link
+                                href={`/quotation/request?service=hosting-vps/${item.key}`}
+                                className="mt-4 inline-flex items-center justify-center gap-2 w-full px-6 py-3 rounded-full border-2 border-border-color font-black text-sm text-text-primary hover:border-accent hover:text-accent transition-all"
+                            >
+                                {t("service_order.request_cta")}
                             </Link>
                         </motion.div>
                     ))}
@@ -165,10 +172,13 @@ export default function HostingVPS() {
                                     ))}
                                 </div>
 
-                                <Button 
+                                <Button
+                                    asChild
                                     className={`w-full rounded-3xl py-10 font-black text-sm uppercase tracking-[0.3em] transition-all duration-700 shadow-2xl active:scale-[0.98] ${plan.popular ? "bg-accent hover:bg-accent/90 text-white shadow-accent/30 hover:scale-[1.02]" : "bg-bg-secondary text-text-primary border-2 border-border-color hover:border-accent hover:bg-accent hover:text-white"}`}
                                 >
-                                    {t("services_pages.hosting.plans.activate")}
+                                    <Link href={`/quotation/request?service=hosting-vps&plan=${encodeURIComponent(plan.name)}`}>
+                                        {t("services_pages.hosting.plans.activate")}
+                                    </Link>
                                 </Button>
                             </Card>
                         </motion.div>

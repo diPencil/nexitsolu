@@ -39,6 +39,7 @@ export default function DigitalMotionPage() {
             <PageHero
                 title={t("services_pages.digital.motion_details.hero_title")}
                 subtitle={t("services_pages.digital.motion_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=digital/motion" }}
             />
 
             <PageSection title={t("services_pages.digital.motion_details.overview_title")} columns={2}>

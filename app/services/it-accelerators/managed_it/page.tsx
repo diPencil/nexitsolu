@@ -39,6 +39,7 @@ export default function ManagedITPage() {
             <PageHero
                 title={t("services_pages.accelerators.managed_it_details.hero_title")}
                 subtitle={t("services_pages.accelerators.managed_it_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=it-accelerators/managed_it" }}
             />
 
             <PageSection title={t("services_pages.accelerators.managed_it_details.overview_title")} columns={2}>

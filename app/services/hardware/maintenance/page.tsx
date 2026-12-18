@@ -39,6 +39,7 @@ export default function HardwareMaintenancePage() {
             <PageHero
                 title={t("services_pages.hardware.maintenance_details.hero_title")}
                 subtitle={t("services_pages.hardware.maintenance_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=hardware/maintenance" }}
             />
 
             <PageSection title={t("services_pages.hardware.maintenance_details.overview_title")} columns={2}>

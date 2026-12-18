@@ -39,6 +39,7 @@ export default function UXUIPilotPage() {
             <PageHero
                 title={t("services_pages.digital.ux_ui_details.hero_title")}
                 subtitle={t("services_pages.digital.ux_ui_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=digital/ux-ui" }}
             />
 
             <PageSection title={t("services_pages.digital.ux_ui_details.overview_title")} columns={2}>

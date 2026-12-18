@@ -14,12 +14,12 @@ export default function ITAccelerators() {
     const { lang, t } = useLanguage()
 
     const solutions = [
-        { key: "automation", icon: Zap, image: "/services/it-accelerators/Process-Automation.jpg" },
-        { key: "analytics", icon: BarChart3, image: "/services/it-accelerators/Data-Analytics.jpg" },
-        { key: "bi", icon: TrendingUp, image: "/services/it-accelerators/Business-Intelligence.jpg" },
-        { key: "consulting", icon: Briefcase, image: "/services/it-accelerators/IT-Consulting.jpg" },
-        { key: "managed_it", icon: Settings, image: "/services/it-accelerators/Managed-IT-Operations.jpg" },
-        { key: "cloud_transformation", icon: Cloud, image: "/services/it-accelerators/Cloud-Transformation.jpg" },
+        { key: "automation", slug: "automation", icon: Zap, image: "/services/it-accelerators/Process-Automation.jpg" },
+        { key: "analytics", slug: "analytics", icon: BarChart3, image: "/services/it-accelerators/Data-Analytics.jpg" },
+        { key: "bi", slug: "business_intelligence", icon: TrendingUp, image: "/services/it-accelerators/Business-Intelligence.jpg" },
+        { key: "consulting", slug: "consulting", icon: Briefcase, image: "/services/it-accelerators/IT-Consulting.jpg" },
+        { key: "managed_it", slug: "managed_it", icon: Settings, image: "/services/it-accelerators/Managed-IT-Operations.jpg" },
+        { key: "cloud_transformation", slug: "cloud_transformation", icon: Cloud, image: "/services/it-accelerators/Cloud-Transformation.jpg" },
     ]
 
     return (
@@ -27,6 +27,7 @@ export default function ITAccelerators() {
             <PageHero
                 title={t("services_pages.accelerators.hero_title")}
                 subtitle={t("services_pages.accelerators.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=it-accelerators" }}
             />
 
             {/* IT Accelerators Grid */}
@@ -41,7 +42,7 @@ export default function ITAccelerators() {
                             transition={{ delay: i * 0.1 }}
                             className="relative group"
                         >
-                            <Link href={`/services/it-accelerators/${sol.key.replace(/_/g, '-')}`} className="absolute inset-0 z-30" />
+                            <Link href={`/services/it-accelerators/${sol.slug}`} className="absolute inset-0 z-30" aria-label={t(`services_pages.accelerators.${sol.key}`)} />
 
                             {/* Main Card with Premium Stacked Look */}
                             <Card className="h-full p-0 overflow-hidden border-border-color bg-bg-secondary/20 transition-all duration-700 flex flex-col shadow-2xl group-hover:shadow-4xl relative rounded-[3rem] group-hover:scale-[1.02]">
@@ -76,6 +77,12 @@ export default function ITAccelerators() {
                                     </div>
                                 </div>
                             </Card>
+                            <Link
+                                href={`/quotation/request?service=it-accelerators/${sol.slug}`}
+                                className="relative z-40 mt-4 inline-flex items-center justify-center gap-2 w-full px-6 py-3 rounded-full border-2 border-border-color font-black text-sm text-text-primary hover:border-accent hover:text-accent transition-all"
+                            >
+                                {t("service_order.request_cta")}
+                            </Link>
                         </motion.div>
                     ))}
                 </div>

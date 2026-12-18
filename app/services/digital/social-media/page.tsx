@@ -39,6 +39,7 @@ export default function SocialMediaPage() {
             <PageHero
                 title={t("services_pages.digital.social_media_details.hero_title")}
                 subtitle={t("services_pages.digital.social_media_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=digital/social-media" }}
             />
 
             <PageSection title={t("services_pages.digital.social_media_details.overview_title")} columns={2}>

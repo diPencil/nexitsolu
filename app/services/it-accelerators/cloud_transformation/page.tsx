@@ -39,6 +39,7 @@ export default function CloudTransformationPage() {
             <PageHero
                 title={t("services_pages.accelerators.cloud_details.hero_title")}
                 subtitle={t("services_pages.accelerators.cloud_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=it-accelerators/cloud_transformation" }}
             />
 
             <PageSection title={t("services_pages.accelerators.cloud_details.overview_title")} columns={2}>

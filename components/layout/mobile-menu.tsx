@@ -37,18 +37,20 @@ export function MobileMenu() {
         { label: lang === "ar" ? "الصناعات والحلول" : "Industries & Solutions", href: "/resources/industries-solutions" },
         { label: lang === "ar" ? "البنية التحتية للـ IT" : "IT Infrastructure", href: "/resources/it-infrastructure" },
         { label: lang === "ar" ? "بنية تحتية متطورة" : "Advanced Infrastructure", href: "/resources/advanced-infrastructure" },
-        { label: lang === "ar" ? "دراسات الحالة" : "Case Studies", href: "/case-studies" },
-        { label: lang === "ar" ? "أبحاث تقنية" : "Tech Insights", href: "/blog" },
+        { label: lang === "ar" ? "دراسات الحالة" : "Case Studies", href: "/resources/case-studies" },
+        { label: lang === "ar" ? "أبحاث تقنية" : "Tech Insights", href: "/resources/tech-insights" },
       ]
     },
     {
       name: lang === "ar" ? "الخدمات" : "Services",
       subLinks: [
+        { label: lang === "ar" ? "كل الخدمات" : "All Services", href: "/services" },
         { label: lang === "ar" ? "مسرعات الـ IT" : "IT Accelerators", href: "/services/it-accelerators" },
         { label: lang === "ar" ? "رقميات" : "Digital", href: "/services/digital" },
         { label: lang === "ar" ? "برمجيات" : "Software", href: "/services/software" },
         { label: lang === "ar" ? "معدات هاردوير" : "Hardware", href: "/services/hardware" },
         { label: lang === "ar" ? "استضافة و VPS" : "Hosting & VPS", href: "/services/hosting-vps" },
+        { label: lang === "ar" ? "إدارة تكنولوجيا المعلومات" : "Managed IT", href: "/services/managed-it" },
         { label: lang === "ar" ? "طلب عرض سعر" : "Request a Quote", href: "/quotation/request" },
       ]
     },

@@ -39,6 +39,7 @@ export default function HardwareCCTVPage() {
             <PageHero
                 title={t("services_pages.hardware.cctv_details.hero_title")}
                 subtitle={t("services_pages.hardware.cctv_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=hardware/cctv" }}
             />
 
             <PageSection title={t("services_pages.hardware.cctv_details.overview_title")} columns={2}>

@@ -117,6 +117,7 @@ export function Navbar() {
           <NavDropdown
             title={t("common.services")}
             items={[
+              { label: t("service_order.all_services"), href: "/services" },
               { label: t("nav.it_accelerators"), href: "/services/it-accelerators" },
               { label: t("nav.digital"), href: "/services/digital" },
               { label: t("nav.software"), href: "/services/software" },

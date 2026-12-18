@@ -39,6 +39,7 @@ export default function CustomPlatformsPage() {
             <PageHero
                 title={t("services_pages.software.custom_details.hero_title")}
                 subtitle={t("services_pages.software.custom_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=software/custom" }}
             />
 
             <PageSection title={t("services_pages.software.custom_details.overview_title")} columns={2}>

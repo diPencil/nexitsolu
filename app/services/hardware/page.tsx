@@ -27,6 +27,7 @@ export default function HardwareServices() {
             <PageHero
                 title={t("services_pages.hardware.hero_title")}
                 subtitle={t("services_pages.hardware.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=hardware" }}
             />
 
             {/* Hardware Grid Section */}
@@ -70,6 +71,12 @@ export default function HardwareServices() {
                                         </div>
                                     </div>
                                 </Card>
+                            </Link>
+                            <Link
+                                href={`/quotation/request?service=hardware/${item.key}`}
+                                className="mt-4 inline-flex items-center justify-center gap-2 w-full px-6 py-3 rounded-full border-2 border-border-color font-black text-sm text-text-primary hover:border-accent hover:text-accent transition-all"
+                            >
+                                {t("service_order.request_cta")}
                             </Link>
                         </motion.div>
                     ))}

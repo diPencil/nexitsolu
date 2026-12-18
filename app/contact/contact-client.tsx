@@ -249,7 +249,7 @@ export default function ContactPage() {
                                         </h2>
                                     </div>
 
-                                    <form onSubmit={handleSubmit} className="space-y-8 relative z-10">
+                                    <form id="contact-form" onSubmit={handleSubmit} className="space-y-8 relative z-10 scroll-mt-32">
                                         <div className="grid md:grid-cols-2 gap-8">
                                             <div className="space-y-3">
                                                 <label className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الاسم" : "Full Name"} <span className="text-accent">*</span></label>

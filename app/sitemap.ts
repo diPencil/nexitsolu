@@ -1,4 +1,5 @@
 import { MetadataRoute } from 'next'
+import { SERVICE_CATEGORIES } from '@/lib/shared/service-catalog'
 
 export const dynamic = 'force-static'
 
@@ -18,11 +19,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
         '/resources/case-studies',
         '/resources/industries-solutions',
         '/resources/tech-insights',
-        '/services/digital',
-        '/services/hardware',
-        '/services/hosting-vps',
-        '/services/it-accelerators',
-        '/services/software',
+        '/services',
+        ...SERVICE_CATEGORIES.flatMap((category) => [
+            category.href,
+            ...category.details.map((item) => item.href),
+        ]),
+        '/quotation/request',
         '/store',
         '/terms',
         '/tools/api-integrations',

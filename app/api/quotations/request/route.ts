@@ -8,6 +8,7 @@ import { escapeHtml } from "@/lib/shared/document-totals"
 import { logBusinessActivity } from "@/lib/activity/log-business-activity"
 import { emailField, nullableString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+import { findService } from "@/lib/shared/service-catalog";
 
 /**
  * Public quotation request intake (Phase 2, C-02). The lead is saved
@@ -34,6 +35,11 @@ export async function POST(req: Request) {
                 phone: nullableString(60, "Phone"),
                 company: nullableString(200, "Company"),
                 service: nullableString(200, "Service"),
+                serviceSlug: nullableString(120, "Service"),
+                plan: nullableString(120, "Plan"),
+                budget: nullableString(120, "Budget"),
+                timeline: nullableString(120, "Timeline"),
+                website: nullableString(200, "Website"),
                 message: requiredString(10000, "Message"),
             })
         )
@@ -42,11 +48,74 @@ export async function POST(req: Request) {
         const email = parsed.data.email
         const phone = parsed.data.phone ?? null
         const company = parsed.data.company ?? null
-        const service = parsed.data.service ?? null
-        const message = parsed.data.message
+        // Honeypot: the public form renders this field hidden, so a
+        // filled value means an automated submission.
+        if (parsed.data.website) {
+            return NextResponse.json(
+                { error: "Invalid submission" },
+                { status: 400 }
+            )
+        }
+        const plan = parsed.data.plan ?? null
+        const budget = parsed.data.budget ?? null
+        const timeline = parsed.data.timeline ?? null
+        const resolvedService = parsed.data.serviceSlug
+            ? findService(parsed.data.serviceSlug)
+            : null
+        if (parsed.data.serviceSlug && !resolvedService) {
+            return NextResponse.json(
+                {
+                    error: "serviceSlug: Unknown service",
+                    fields: { serviceSlug: ["Unknown service"] },
+                },
+                { status: 400 }
+            )
+        }
+        // The service column is VARCHAR(191): keep the composed,
+        // human-readable label inside that limit. The prefix makes
+        // service orders searchable and distinct in the admin leads.
+        const service = resolvedService
+            ? `Service order: ${resolvedService.enLabel} (${resolvedService.slug})${plan ? `, Plan: ${plan}` : ""}`.slice(0, 191)
+            : parsed.data.service ?? null
+        const customerMessage = parsed.data.message
+        const structured =
+            resolvedService || plan || budget || timeline
+                ? [
+                      `[service-order:${resolvedService?.slug ?? "general"}]`,
+                      ...(resolvedService
+                          ? [`Service: ${resolvedService.enLabel} (${resolvedService.slug})`]
+                          : []),
+                      ...(plan ? [`Plan: ${plan}`] : []),
+                      ...(budget ? [`Budget: ${budget}`] : []),
+                      ...(timeline ? [`Timeline: ${timeline}`] : []),
+                      "",
+                      customerMessage,
+                  ].join("\n")
+                : customerMessage
+        const message = structured.slice(0, 10000)
 
         const session = await getServerSession(authOptions)
         const userId = (session?.user as any)?.id ?? null
+
+        // Idempotency: an identical resubmission inside two minutes
+        // (double click, retry after a slow response) returns the
+        // lead that was already stored instead of a duplicate.
+        const duplicate = await prisma.quotationRequest.findFirst({
+            where: {
+                email,
+                service,
+                message,
+                createdAt: { gte: new Date(Date.now() - 2 * 60 * 1000) },
+            },
+            orderBy: { createdAt: "desc" },
+            select: { id: true },
+        })
+        if (duplicate) {
+            return NextResponse.json(
+                { success: true, id: duplicate.id, deduplicated: true },
+                { status: 200 }
+            )
+        }
 
         const request = await prisma.quotationRequest.create({
             data: { userId, name, email, phone, company, service, message, status: "PENDING" },
@@ -55,8 +124,8 @@ export async function POST(req: Request) {
         await notifyAdmins(
             "طلب عرض سعر جديد",
             "New Quotation Request",
-            `طلب عرض سعر جديد من ${name}${company ? ` (${company})` : ""}`,
-            `New quotation request from ${name}${company ? ` (${company})` : ""}`,
+            `طلب عرض سعر جديد من ${name}${company ? ` (${company})` : ""}${service ? `: ${service}` : ""}`,
+            `New quotation request from ${name}${company ? ` (${company})` : ""}${service ? `: ${service}` : ""}`,
             "QUOTATION_REQUEST"
         )
         await logBusinessActivity(

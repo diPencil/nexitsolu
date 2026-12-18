@@ -38,6 +38,7 @@ export default function HostingBuyingPage() {
             <PageHero
                 title={t("services_pages.hosting.buying_details.hero_title")}
                 subtitle={t("services_pages.hosting.buying_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=hosting-vps/buying" }}
             />
 
             <PageSection title={t("services_pages.hosting.buying_details.overview_title")} columns={2}>

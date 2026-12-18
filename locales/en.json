@@ -235,7 +235,9 @@
         "newsletter": {
             "title": "Stay Updated",
             "placeholder": "Enter your email",
-            "button": "Subscribe"
+            "button": "Subscribe",
+            "success": "Thank you. Your subscription request has been received.",
+            "error": "Please enter a valid email and try again."
         },
         "rights": "All rights reserved."
     },
@@ -1226,6 +1228,9 @@
             "consulting": "IT Consulting Services",
             "managed_it": "Managed IT Operations",
             "cloud_transformation": "Cloud Transformation",
+            "automation": "Process Automation and AI",
+            "analytics": "Data Analytics and Insights",
+            "bi": "Business Intelligence (BI)",
             "automation_desc": "Leverage AI to transform operational challenges into growth opportunities.",
             "analytics_desc": "Turn raw data into actionable insights that drive smarter decisions.",
             "bi_desc": "Transform complex business data into strategic vision and competitive advantage.",
@@ -1605,6 +1610,61 @@
             "tech_email": "Email",
             "product_loading_details": "Loading live details...",
             "product_collected_revenue_note": "Delivered orders, in proportion to amount actually paid"
+        }
+    },
+    "service_order": {
+        "index_badge": "Our Services",
+        "index_title": "Services You Can Order",
+        "index_subtitle": "Browse every NexIT service category, open the service you need, or send an order request directly and our team will reply with a quotation.",
+        "request_cta": "Request This Service",
+        "request_category_cta": "Request a Quote",
+        "view_category": "View Services",
+        "view_details": "View Details",
+        "all_services": "All Services",
+        "categories": {
+            "digital": "Digital Services",
+            "hardware": "Hardware Solutions",
+            "hosting_vps": "Hosting and VPS",
+            "it_accelerators": "IT Accelerators",
+            "software": "Software Development",
+            "managed_it": "Managed IT"
+        },
+        "form": {
+            "badge": "Service Order",
+            "title_prefix": "Request",
+            "title_accent": "Your Service",
+            "subtitle": "Tell us which service you need and a few details about your project. Our team reviews every request and replies with a quotation.",
+            "heading": "Service Order Request",
+            "heading_hint": "Fields marked optional can be left empty. We reply to the email and phone you provide.",
+            "name": "Full Name",
+            "name_placeholder": "Primary contact name",
+            "email": "Business Email",
+            "email_placeholder": "email@company.com",
+            "phone": "Phone (optional)",
+            "phone_placeholder": "+20 1xx xxx xxxx",
+            "company": "Company (optional)",
+            "company_placeholder": "Company name",
+            "service": "Service",
+            "service_placeholder": "Select a service",
+            "service_general": "General quotation (not sure yet)",
+            "plan": "Selected Plan",
+            "budget": "Budget (optional)",
+            "budget_placeholder": "For example: 50,000 EGP",
+            "timeline": "Timeline (optional)",
+            "timeline_placeholder": "For example: within one month",
+            "message": "Project Details",
+            "message_placeholder": "Describe what you need, your current setup, and anything our team should know.",
+            "submit": "Send Order Request",
+            "submitting": "Sending",
+            "selected_service": "You are requesting",
+            "error_required": "Please complete your name, a valid email, and the project details.",
+            "error_failed": "Failed to send your request. Please try again.",
+            "success_title": "Request Received",
+            "success_body": "Your service order request has been received. Our team will review it and contact you shortly.",
+            "reference": "Reference",
+            "back_home": "Return Home",
+            "browse_services": "Browse Services",
+            "privacy_note": "Your details are used only to prepare and follow up your quotation."
         }
     }
 }

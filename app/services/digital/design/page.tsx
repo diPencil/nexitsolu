@@ -38,6 +38,7 @@ export default function DigitalDesignPage() {
             <PageHero
                 title={t("services_pages.digital.design_details.hero_title")}
                 subtitle={t("services_pages.digital.design_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=digital/design" }}
             />
 
             <PageSection title={t("services_pages.digital.design_details.overview_title")} columns={2}>

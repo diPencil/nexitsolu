@@ -5,6 +5,9 @@ import Image from "next/image"
 import { Facebook, Twitter, Linkedin, Instagram, ArrowRight, Mail, Phone, MapPin, HeartHandshake } from "lucide-react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { usePathname } from "next/navigation"
+import { useState } from "react"
+import { Input } from "@/components/ui/forms/input"
+import { Button } from "@/components/ui/actions/button"
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
     <svg viewBox="0 0 24 24" className={className} fill="currentColor">
@@ -15,6 +18,35 @@ const WhatsAppIcon = ({ className }: { className?: string }) => (
 export function Footer() {
     const { t, lang } = useLanguage()
     const pathname = usePathname()
+    const [newsletterEmail, setNewsletterEmail] = useState("")
+    const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "sending" | "done" | "error">("idle")
+
+    const submitNewsletter = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const email = newsletterEmail.trim()
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || newsletterStatus === "sending") {
+            setNewsletterStatus("error")
+            return
+        }
+        setNewsletterStatus("sending")
+        try {
+            const res = await fetch("/api/contact", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: "Newsletter subscriber",
+                    email,
+                    subject: "Newsletter",
+                    message: `Newsletter subscription request for ${email}`,
+                }),
+            })
+            if (!res.ok) throw new Error("newsletter failed")
+            setNewsletterStatus("done")
+            setNewsletterEmail("")
+        } catch {
+            setNewsletterStatus("error")
+        }
+    }
 
     if (pathname?.startsWith('/admin')) return null
     
@@ -94,29 +126,51 @@ export function Footer() {
                     <div className="space-y-6">
                         <h4 className="text-foreground font-semibold uppercase tracking-wider text-xs">{t("footer.columns.services_footer")}</h4>
                         <ul className="space-y-1">
+                            <li><Link href="/services" className="text-muted-foreground hover:text-primary transition-colors text-sm">{t("service_order.all_services")}</Link></li>
                             <li><Link href="/services/it-accelerators" className="text-muted-foreground hover:text-primary transition-colors text-sm">{lang === "ar" ? "خدمات IT" : "IT Accelerators"}</Link></li>
                             <li><Link href="/services/digital" className="text-muted-foreground hover:text-primary transition-colors text-sm">{lang === "ar" ? "الخدمات الرقمية" : "Digital Services"}</Link></li>
                             <li><Link href="/services/software" className="text-muted-foreground hover:text-primary transition-colors text-sm">{lang === "ar" ? "تطوير البرمجيات" : "Software Development"}</Link></li>
                             <li><Link href="/services/hardware" className="text-muted-foreground hover:text-primary transition-colors text-sm">{lang === "ar" ? "الأجهزة والحلول" : "Hardware Solutions"}</Link></li>
                             <li><Link href="/services/hosting-vps" className="text-muted-foreground hover:text-primary transition-colors text-sm">{lang === "ar" ? "الاستضافة وVPS" : "Hosting & VPS"}</Link></li>
+                            <li><Link href="/services/managed-it" className="text-muted-foreground hover:text-primary transition-colors text-sm">{t("service_order.categories.managed_it")}</Link></li>
                         </ul>
                     </div>
 
                     {/* Column 4: Newsletter + Contact */}
                     <div className="space-y-6">
                         <h4 className="text-foreground font-semibold uppercase tracking-wider text-xs">{t("footer.newsletter.title")}</h4>
-                        <div className="relative group">
-                            <input
+                        <form onSubmit={submitNewsletter} className="relative group" noValidate>
+                            <label htmlFor="footer-newsletter-email" className="sr-only">
+                                {t("footer.newsletter.placeholder")}
+                            </label>
+                            <Input
+                                variant="bare"
+                                id="footer-newsletter-email"
                                 type="email"
+                                autoComplete="email"
+                                value={newsletterEmail}
+                                onChange={(e) => setNewsletterEmail(e.target.value)}
                                 placeholder={t("footer.newsletter.placeholder")}
                                 className="w-full bg-input/50 border border-border rounded-full py-3 px-6 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
                                 style={{ borderRadius: "9999px" }}
-                                dir={lang === "ar" ? "rtl" : "ltr"}
+                                dir="ltr"
                             />
-                            <button className={`absolute top-1/2 -translate-y-1/2 p-2 bg-primary rounded-full text-primary-foreground hover:bg-primary/90 transition-all ${lang === "ar" ? "left-1.5" : "right-1.5"}`}>
+                            <Button
+                                type="submit"
+                                variant="bare"
+                                disabled={newsletterStatus === "sending"}
+                                aria-label={t("footer.newsletter.button")}
+                                className={`absolute top-1/2 -translate-y-1/2 p-2 bg-primary rounded-full text-primary-foreground hover:bg-primary/90 transition-all disabled:opacity-50 ${lang === "ar" ? "left-1.5" : "right-1.5"}`}
+                            >
                                 <ArrowRight className={`h-4 w-4 ${lang === "ar" ? "rotate-180" : ""}`} />
-                            </button>
-                        </div>
+                            </Button>
+                        </form>
+                        {newsletterStatus === "done" && (
+                            <p role="status" className="text-xs text-muted-foreground">{t("footer.newsletter.success")}</p>
+                        )}
+                        {newsletterStatus === "error" && (
+                            <p role="alert" className="text-xs text-destructive">{t("footer.newsletter.error")}</p>
+                        )}
                         <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{t("footer.rights")} &copy; {new Date().getFullYear()}</p>
 
                         {/* Quick Contact Icons */}

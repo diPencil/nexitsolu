@@ -1,0 +1,66 @@
+MARKER service-order-test-1797595078
+PASS GET / 200
+PASS GET /services 200
+PASS GET /services/digital 200
+PASS GET /services/hardware 200
+PASS GET /services/hosting-vps 200
+PASS GET /services/it-accelerators 200
+PASS GET /services/software 200
+PASS GET /services/managed-it 200
+PASS GET /services/digital/graphic-design 200
+PASS GET /services/digital/design 200
+PASS GET /services/hardware/cctv 200
+PASS GET /services/hosting-vps/vps 200
+PASS GET /services/it-accelerators/business_intelligence 200
+PASS GET /services/it-accelerators/managed_it 200
+PASS GET /services/it-accelerators/cloud_transformation 200
+PASS GET /services/software/erp 200
+PASS GET /quotation/request 200
+PASS GET /quotation/request?service=digital/graphic-design 200
+PASS GET /quotation/request?service=hosting-vps&plan=Professional 200
+PASS GET /contact 200
+PASS GET /resources/case-studies 200
+PASS GET /resources/tech-insights 200
+PASS services index links quotation preselect
+PASS services index links managed-it
+PASS digital page links design detail
+PASS digital page request cta
+PASS accelerators fixed bi href
+PASS accelerators fixed managed href
+PASS accelerators fixed cloud href
+PASS hosting plan cta preselects plan
+PASS detail page hero cta
+PASS contact form anchor exists
+PASS quotation form has phone field
+CRAWL_LINKS 127
+PASS crawl all internal links 200 (127)
+PRE_CLEANUP {"users":0,"leads":0,"quotations":0,"notifications":0,"contacts":0,"activity":0}
+PASS harness setup
+PASS temp admin login
+BADGE_BEFORE 0
+PASS guest order 1 created 201
+PASS duplicate resubmit deduplicated
+PASS guest order 2 hosting plan 201
+PASS honeypot rejected 400
+PASS unknown service slug 400
+PASS generic legacy quote 201
+PASS newsletter contact 201
+BADGE_AFTER 3
+PASS badge PENDING increments by 3
+PASS admin search finds service order 1
+PASS admin search finds service order 2
+PASS lead1 service composed
+PASS lead1 structured message
+PASS lead1 phone and company stored
+PASS lead2 plan in service and message
+PASS admin detail 200 with service
+PASS admin notification exists with service
+PASS convert to quotation 201
+PASS quotation line carries service
+PASS quotation amount from admin price
+COUNTS_MID {"users":2,"leads":3,"quotations":1,"notifications":7,"contacts":1,"activity":7}
+LEFT {"users":0,"leads":0,"quotations":0,"notifications":0,"contacts":0,"activity":0}
+PASS cleanup zero leftovers
+PASS services still 200
+RESULT pass=57 fail=0
+NODE_EXIT 0

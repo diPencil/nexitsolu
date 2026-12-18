@@ -39,6 +39,7 @@ export default function ERPPage() {
             <PageHero
                 title={t("services_pages.software.erp_details.hero_title")}
                 subtitle={t("services_pages.software.erp_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=software/erp" }}
             />
 
             <PageSection title={t("services_pages.software.erp_details.overview_title")} columns={2}>

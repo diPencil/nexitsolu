@@ -39,6 +39,7 @@ export default function DigitalMarketingPage() {
             <PageHero
                 title={t("services_pages.digital.marketing_details.hero_title")}
                 subtitle={t("services_pages.digital.marketing_details.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=digital/marketing" }}
             />
 
             <PageSection title={t("services_pages.digital.marketing_details.overview_title")} columns={2}>

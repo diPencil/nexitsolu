@@ -20,6 +20,7 @@ export default function DigitalServices() {
         { key: "video", icon: Video, image: "/services/digital/Professional-Video-Production.jpg" },
         { key: "motion", icon: Play, image: "/services/digital/3D-Motion-Graphics-&-Animation.jpg" },
         { key: "marketing", icon: Camera, image: "/services/digital/Digital-Marketing-Strategy.jpg" },
+        { key: "design", icon: Paintbrush, image: "/services/digital/UXUI-Design-Pilot.jpg" },
     ]
 
     return (
@@ -27,6 +28,7 @@ export default function DigitalServices() {
             <PageHero
                 title={t("services_pages.digital.hero_title")}
                 subtitle={t("services_pages.digital.hero_subtitle")}
+                cta={{ label: t("service_order.request_cta"), href: "/quotation/request?service=digital" }}
             />
 
             {/* Digital Media Grid */}
@@ -49,10 +51,10 @@ export default function DigitalServices() {
                                             <service.icon className="w-8 h-8" />
                                         </div>
                                         <h3 className="text-2xl md:text-3xl font-black text-text-primary mb-6 group-hover:text-accent transition-colors tracking-tighter leading-tight uppercase">
-                                            {t(`services_pages.digital.${service.key}`)}
+                                            {service.key === "design" ? t("services_pages.digital.design_details.hero_title") : t(`services_pages.digital.${service.key}`)}
                                         </h3>
                                         <p className="text-text-secondary text-lg leading-relaxed grow mb-12 max-w-sm font-medium opacity-70 group-hover:opacity-100 transition-opacity">
-                                            {t(`services_pages.digital.${service.key}_desc`)}
+                                            {service.key === "design" ? t("services_pages.digital.design_details.hero_subtitle") : t(`services_pages.digital.${service.key}_desc`)}
                                         </p>
 
                                         <div className="relative aspect-16/10 w-full rounded-[2.5rem] overflow-hidden border border-border-color bg-bg-primary shadow-2xl group-hover:border-accent/40 transition-all duration-700">
@@ -70,6 +72,12 @@ export default function DigitalServices() {
                                         </div>
                                     </div>
                                 </Card>
+                            </Link>
+                            <Link
+                                href={`/quotation/request?service=digital/${service.key.replace(/_/g, '-')}`}
+                                className="mt-4 inline-flex items-center justify-center gap-2 w-full px-6 py-3 rounded-full border-2 border-border-color font-black text-sm text-text-primary hover:border-accent hover:text-accent transition-all"
+                            >
+                                {t("service_order.request_cta")}
                             </Link>
                         </motion.div>
                     ))}

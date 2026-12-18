@@ -327,3 +327,41 @@ credentials when closing them.
   R-19, and R-21 partially mitigated with remainders named;
   R-20 still open (tests, CI, Float money Phase 4).
 - Left uncommitted for joint owner review.
+
+### 2026-12-18, End-to-end service ordering
+- Implemented service ordering: new /services index for all 6
+  categories and 31 detail services from one shared catalog
+  (lib/shared/service-catalog.ts), Request This Service hero
+  call to action on every category and detail page, card-level
+  request links, hosting plan buttons preselecting the plan,
+  Managed IT embedded form preserved with consistency links.
+- Quotation request form rebuilt on design-system controls:
+  service and plan preselection, grouped localized select of
+  every category and detail, phone input, optional company,
+  budget, and timeline, honeypot, logged-in prefill, error
+  surfacing, double-submit guard, success reference id. The
+  API composes the stored service label and structured
+  message server-side, rejects honeypot and unknown slugs,
+  deduplicates identical resubmissions inside two minutes,
+  and names the service in the admin notification. Leads
+  reach admin quotation requests searchable by service,
+  counted in the PENDING badge, and convert into quotations
+  carrying the service line.
+- Fixed three it-accelerators card routes, missing
+  accelerator title keys in both locales, mobile menu case
+  studies and tech insights links, the contact form anchor,
+  the orphan digital design page, and the dead footer
+  newsletter, now wired to the contact endpoint with subject
+  Newsletter.
+- No schema change, no migration, no build, no commit, no
+  push. Runtime tested 57/57 on the local database with
+  disposable marker records, cleaned up with zero leftovers
+  verified, temporary admin deleted, test harness removed.
+  TypeScript remains at the 3 baseline errors, verify-project
+  PASS, UI controls 43 against the 49 baseline, locale parity
+  1171 keys each, em dash scan clean.
+- Detail and evidence:
+  [tasks/2026-12-18-service-ordering/report.md](tasks/2026-12-18-service-ordering/report.md).
+- Left uncommitted for owner review. Email delivery remains
+  unverified and best effort; guest conversion still needs an
+  existing customer account.

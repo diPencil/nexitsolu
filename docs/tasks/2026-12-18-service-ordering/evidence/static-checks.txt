@@ -1,0 +1,47 @@
+HEAD 2a7be37
+STATUS_COUNT 50
+--- TSC ---
+.next/types/app/api/so-harness/route.ts(2,24): error TS2307: Cannot find module '../../../../../app/api/so-harness/route.js' or its corresponding type declarations.
+.next/types/app/api/so-harness/route.ts(5,29): error TS2307: Cannot find module '../../../../../app/api/so-harness/route.js' or its corresponding type declarations.
+components/profile/profile-dashboard-client.tsx(101,28): error TS2367: This comparison appears to be unintentional because the types 'ProfileDashboardSection' and '"overview"' have no overlap.
+components/sections/tools.tsx(72,10): error TS2304: Cannot find name 'Tools'.
+lib/activity/activity-log.ts(40,17): error TS2322: Type 'Record<string, unknown> | undefined' is not assignable to type 'NullableJsonNullValueInput | InputJsonValue | undefined'.
+  Type 'Record<string, unknown>' is not assignable to type 'NullableJsonNullValueInput | InputJsonValue | undefined'.
+    Type 'Record<string, unknown>' is missing the following properties from type 'readonly (InputJsonValue | null)[]': length, concat, join, slice, and 26 more.
+TSC_EXIT 2
+--- VERIFY ---
+verify-project: root=D:\Development\Nexit\Nexitweb
+[PASS] required governance files exist -- 14 files
+[PASS] required governance directories exist -- 5 dirs
+[PASS] internal markdown links resolve -- 109 links checked
+[PASS] governance docs are English (no Arabic script) -- clean
+[PASS] skills.lock.json parses -- 5 skills pinned
+[PASS] skill 21st-ai HEAD matches lock -- head=d5a739a8848d lock=d5a739a8848d
+[PASS] skill agent-skills HEAD matches lock -- head=57d90c8b288b lock=57d90c8b288b
+[PASS] skill rea HEAD matches lock -- head=2a5d7e5ba063 lock=2a5d7e5ba063
+[PASS] skill ui-ux-pro-max HEAD matches lock -- head=b8120d26abb9 lock=b8120d26abb9
+[PASS] skill security-audit HEAD matches lock -- head=ff8913ca9000 lock=ff8913ca9000
+RESULT: PASS (0 failures, 0 warnings)
+VERIFY_EXIT 0
+--- UI CONTROLS ---
+check-ui-controls: raw <input>/<select>/<textarea> outside components/ui
+[WARN] app\login\page.tsx: input=2
+[WARN] app\nexbot\NexBotClient.tsx: input=2
+[WARN] app\register\corporate\page.tsx: input=6, select=2
+[WARN] app\register\page.tsx: input=5, select=1
+[WARN] app\services\managed-it\managed-it-client.tsx: input=6
+[WARN] app\store\[id]\page.tsx: select=1
+[WARN] app\store\checkout\page.tsx: input=3, select=1, textarea=1
+[WARN] app\store\page.tsx: input=1
+[WARN] components\chat\chat-bubble.tsx: input=1
+[WARN] components\chat\nexbot-ai.tsx: input=1
+[WARN] components\profile\profile-dashboard-client.tsx: input=7, select=1
+[WARN] components\sections\ReviewsSection.tsx: input=1, textarea=1
+TOTAL: 43 raw controls in 12 files (input=35, select=6, textarea=2)
+These are legacy-debt warnings unless introduced by the current task; see docs/DESIGN_SYSTEM.md form controls contract.
+RESULT: PASS (warnings reported above)
+--- LOCALE PARITY ---
+EN 1171 AR 1171 DIFF []
+--- EMDASH CHANGED ---
+EMDASH_FILES 0
+STATIC_DONE

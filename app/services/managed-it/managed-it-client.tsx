@@ -105,13 +105,21 @@ export default function ManagedITClient() {
     return (
         <main dir={lang === "ar" ? "rtl" : "ltr"} className="bg-bg-primary min-h-screen text-text-primary">
             {/* Header / Breadcrumb Area */}
-            <div className="max-w-7xl mx-auto pt-32 px-6 md:px-12 relative z-20">
+            <div className="max-w-7xl mx-auto pt-32 px-6 md:px-12 relative z-20 flex flex-wrap items-center justify-between gap-4">
                 <Link href="/" className="inline-flex items-center text-text-secondary hover:text-accent transition-all text-sm font-black uppercase tracking-widest group">
                     <div className="w-8 h-8 rounded-full border border-border-color flex items-center justify-center me-3 group-hover:bg-accent group-hover:text-white transition-all group-hover:border-accent">
                         {lang === 'ar' ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
                     </div>
                     {t("services_pages.managed_it.back_to_home")}
                 </Link>
+                <div className="flex flex-wrap gap-3">
+                    <Link href="/services" className="inline-flex items-center px-5 py-2.5 rounded-full border-2 border-border-color text-sm font-black uppercase tracking-widest hover:border-accent hover:text-accent transition-all">
+                        {t("service_order.all_services")}
+                    </Link>
+                    <Link href="/quotation/request?service=managed-it" className="inline-flex items-center px-5 py-2.5 rounded-full bg-accent text-white text-sm font-black uppercase tracking-widest hover:bg-accent/90 transition-all">
+                        {t("service_order.request_cta")}
+                    </Link>
+                </div>
             </div>
 
             {/* Premium Enterprise Hero */}
