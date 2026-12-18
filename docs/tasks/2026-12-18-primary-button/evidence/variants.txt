@@ -1,0 +1,12 @@
+{} [ 'nexit-primary' ] <button 
+{"size":"display"} [ 'nexit-primary', 'nexit-primary-display' ] <button 
+{"size":"sm"} [ 'nexit-primary', 'nexit-primary-sm' ] <button 
+{"size":"lg"} [ 'nexit-primary', 'nexit-primary-lg' ] <button 
+{"size":"icon"} null <button 
+{"variant":"outline"} null <button 
+{"variant":"secondary"} null <button 
+{"variant":"destructive"} null <button 
+{"variant":"ghost"} null <button 
+{"variant":"link"} null <button 
+{"disabled":true} [ 'nexit-primary' ] <button 
+{"asChild":true} [ 'nexit-primary' ] <a href=

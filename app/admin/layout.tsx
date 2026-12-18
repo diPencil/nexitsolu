@@ -4,37 +4,13 @@ import { useSession, signOut } from "next-auth/react"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
-import {
-    LayoutDashboard,
-    Package,
-    ShoppingCart,
-    Users,
-    MessageCircle,
-    Inbox,
-    LogOut,
-    Menu,
-    X,
-    ChevronRight,
-    Bell,
-    Settings,
-    ExternalLink,
-    CreditCard,
-    Briefcase,
-    ShieldCheck,
-    Clock,
-    Star,
-    FileText,
-    Truck,
-    Warehouse,
-    ScrollText,
-    Wallet,
-    Layers,
-    ListOrdered,
-} from "lucide-react"
+import { LayoutDashboard, Package, ShoppingCart, Users, MessageCircle, Inbox, LogOut, Menu, X, ChevronRight, Bell, Settings, ExternalLink, Briefcase, ShieldCheck, Clock, Star, FileText, Truck, Warehouse, ScrollText, Wallet, Layers, ListOrdered } from "lucide-react"
 import { useState, useEffect } from "react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { motion, AnimatePresence } from "framer-motion"
 import { ThemeToggle } from "@/components/providers/theme-toggle"
+import { adminFetch, ensureArray } from "@/lib/shared/admin-fetch"
+import { Button } from "@/components/ui/actions/button"
 
 interface NavItem {
     name: string
@@ -48,67 +24,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const router = useRouter()
     const pathname = usePathname()
     const { lang, setLang } = useLanguage()
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+    const [isSidebarOpen, setIsSidebarOpen] = useState(false)
     const [stats, setStats] = useState<any>(null)
 
     useEffect(() => {
+        if (window.innerWidth >= 768) setIsSidebarOpen(true)
+    }, [])
+
+    useEffect(() => {
         const fetchStats = async () => {
-            try {
-                const res = await fetch("/api/admin/stats")
-                if (res.ok) {
-                    const data = await res.json()
-                    setStats(data.stats)
-                }
-            } catch (error) {}
+            const result = await adminFetch<{ stats?: unknown }>("/api/admin/stats")
+            if (result.ok && result.data?.stats) {
+                setStats(result.data.stats)
+            }
         }
         fetchStats()
         const interval = setInterval(fetchStats, 30000) // update every 30s
         return () => clearInterval(interval)
     }, [])
 
-    // Hide main site navbar, topbar, footer
-    useEffect(() => {
-        const navbar = document.querySelector('nav') as HTMLElement
-        const topbar = document.querySelector('.topbar, header:not([data-admin])') as HTMLElement
-        const footer = document.querySelector('footer') as HTMLElement
-        const mainNavbar = document.querySelector('[class*="sticky"][class*="top-"]') as HTMLElement
-
-        // Hide all parent layout elements
-        document.querySelectorAll('body > div > div > div > nav, body > div > div > div > header, body > div > div > div > footer').forEach(el => {
-            (el as HTMLElement).style.display = 'none'
-        })
-
-        // More specific: hide all siblings of main content that are navbars/footers
-        const mainContent = document.querySelector('main')
-        if (mainContent?.parentElement) {
-            Array.from(mainContent.parentElement.children).forEach(child => {
-                if (child !== mainContent && child.tagName !== 'SCRIPT') {
-                    (child as HTMLElement).style.display = 'none'
-                }
-            })
-            // Make main take full height
-            mainContent.style.flexGrow = '1'
-            mainContent.style.padding = '0'
-            mainContent.style.margin = '0'
-            if (mainContent.parentElement) {
-                mainContent.parentElement.style.minHeight = '100vh'
-            }
-        }
-
-        return () => {
-            // Restore when leaving admin
-            if (mainContent?.parentElement) {
-                Array.from(mainContent.parentElement.children).forEach(child => {
-                    if (child !== mainContent && child.tagName !== 'SCRIPT') {
-                        (child as HTMLElement).style.display = ''
-                    }
-                })
-                mainContent.style.flexGrow = ''
-                mainContent.style.padding = ''
-                mainContent.style.margin = ''
-            }
-        }
-    }, [])
+    // Public chrome (topbar, navbar, footer) already returns null on
+    // /admin routes, so no DOM mutation is needed here (A-15).
 
     useEffect(() => {
         if (status === "unauthenticated") {
@@ -149,6 +85,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 { name: lang === 'ar' ? 'الطلبات' : 'Orders', icon: ShoppingCart, href: '/admin/orders', count: stats?.totalOrders },
                 { name: lang === 'ar' ? 'الفواتير' : 'Invoices', icon: FileText, href: '/admin/invoices', count: stats?.totalInvoices },
                 { name: lang === 'ar' ? 'عروض السعر' : 'Quotations', icon: FileText, href: '/admin/quotations', count: stats?.totalQuotations },
+                { name: lang === 'ar' ? 'طلبات عروض الأسعار' : 'Quotation Requests', icon: Inbox, href: '/admin/quotation-requests', count: stats?.newQuotationRequests },
                 { name: lang === 'ar' ? 'التقييمات' : 'Reviews', icon: Star, href: '/admin/reviews', count: stats?.totalReviews },
             ]
         },
@@ -234,6 +171,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                                     <Link
                                         key={item.href}
                                         href={item.href}
+                                        onClick={() => { if (window.innerWidth < 768) setIsSidebarOpen(false) }}
                                         className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 ${isActive
                                             ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20'
                                             : 'text-muted-foreground hover:bg-primary hover:text-primary-foreground hover:shadow-lg hover:shadow-primary/15'
@@ -267,13 +205,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     </div>
 
                     {/* Logout Button */}
-                    <button
+                    <Button variant="bare"
                         onClick={handleLogout}
                         className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all w-full text-start font-medium"
                     >
                         <LogOut className="w-4 h-4 shrink-0" />
                         {lang === 'ar' ? 'تسجيل خروج' : 'Logout'}
-                    </button>
+                    </Button>
                 </div>
             </aside>
 
@@ -290,12 +228,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 {/* Top Bar */}
                 <header data-admin="true" className="h-14 border-b border-border bg-background/90 backdrop-blur-xl sticky top-0 z-30 px-4 md:px-6 flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-3">
-                        <button
+                        <Button variant="bare" aria-label={lang === 'ar' ? "تبديل القائمة الجانبية" : "Toggle sidebar"} aria-expanded={isSidebarOpen}
                             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                             className="p-2 rounded-lg border border-border hover:bg-accent transition-all text-muted-foreground hover:text-foreground"
                         >
                             {isSidebarOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-                        </button>
+                        </Button>
                         <div className="hidden sm:flex items-center gap-2 text-sm">
                             <Link href="/admin" className="text-muted-foreground hover:text-foreground transition-colors">{lang === 'ar' ? 'الأدمن' : 'Admin'}</Link>
                             <ChevronRight className={`w-3 h-3 text-muted-foreground/50 ${lang === 'ar' ? 'rotate-180' : ''}`} />
@@ -305,14 +243,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
                     <div className="flex items-center gap-2">
                         {/* Language Toggle */}
-                        <button
+                        <Button variant="bare"
                             onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
                             className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border hover:bg-accent transition-all text-xs font-bold text-muted-foreground hover:text-foreground"
                             title={lang === 'ar' ? 'Switch to English' : 'التبديل للعربية'}
+                            aria-label={lang === 'ar' ? 'Switch to English' : 'التبديل للعربية'}
                         >
                             <span className="text-base leading-none">{lang === 'ar' ? '🇬🇧' : '🇪🇬'}</span>
                             <span className="hidden sm:inline">{lang === 'ar' ? 'EN' : 'عربي'}</span>
-                        </button>
+                        </Button>
 
                         <ThemeToggle />
 
@@ -346,14 +285,9 @@ function NotificationBell({ lang }: { lang: string }) {
     const router = useRouter()
 
     const fetchNotifications = async () => {
-        try {
-            const res = await fetch('/api/admin/notifications')
-            if (res.ok) {
-                const data = await res.json()
-                setNotifications(data)
-            }
-        } catch (error) {
-            console.error("Failed to fetch notifications")
+        const result = await adminFetch<unknown[]>('/api/admin/notifications')
+        if (result.ok) {
+            setNotifications(ensureArray(result.data))
         }
     }
 
@@ -371,29 +305,25 @@ function NotificationBell({ lang }: { lang: string }) {
     const unreadCount = notifications.filter(n => !n.read).length
 
     const markAllAsRead = async () => {
-        try {
-            await fetch('/api/admin/notifications', { 
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({}) 
-            })
+        const result = await adminFetch('/api/admin/notifications', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+        })
+        if (result.ok) {
             setNotifications(prev => prev.map(n => ({ ...n, read: true })))
-        } catch (error) {
-            console.error("Failed to mark all as read")
         }
     }
 
     const handleNotificationClick = async (n: any) => {
         if (!n.read) {
-            try {
-                await fetch('/api/admin/notifications', {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: n.id })
-                })
+            const result = await adminFetch('/api/admin/notifications', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: n.id })
+            })
+            if (result.ok) {
                 setNotifications(prev => prev.map(notif => notif.id === n.id ? { ...notif, read: true } : notif))
-            } catch (err) {
-                console.error("Failed to mark as read")
             }
         }
 
@@ -408,13 +338,18 @@ function NotificationBell({ lang }: { lang: string }) {
              case 'MANAGED_IT': router.push('/admin/managed-it'); break;
              case 'MESSAGE': router.push('/admin/messages'); break;
              case 'SUBSCRIPTION': router.push('/admin/subscriptions'); break;
-             default: break;
+             case 'QUOTATION_REQUEST': router.push('/admin/quotation-requests'); break;
+             case 'QUOTATION': router.push('/admin/quotations'); break;
+             case 'INVOICE': router.push('/admin/invoices'); break;
+             case 'PURCHASE': router.push('/admin/purchases'); break;
+             case 'SYSTEM': router.push('/admin'); break;
+             default: router.push('/admin'); break;
         }
     }
 
     return (
         <div className="relative">
-            <button 
+            <Button aria-label={lang === 'ar' ? "التنبيهات" : "Notifications"} variant="bare" 
                 onClick={() => setIsOpen(!isOpen)}
                 className="p-2 rounded-lg border border-border hover:bg-accent transition-all relative text-muted-foreground hover:text-foreground"
             >
@@ -424,7 +359,7 @@ function NotificationBell({ lang }: { lang: string }) {
                         {unreadCount}
                     </div>
                 )}
-            </button>
+            </Button>
 
             <AnimatePresence>
                 {isOpen && (
@@ -439,12 +374,12 @@ function NotificationBell({ lang }: { lang: string }) {
                             <div className="p-4 border-b border-border flex items-center justify-between">
                                 <h3 className="font-bold text-sm">{lang === 'ar' ? 'التنبيهات' : 'Notifications'}</h3>
                                 {unreadCount > 0 && (
-                                    <button 
+                                    <Button variant="bare" 
                                         onClick={markAllAsRead}
                                         className="text-[10px] text-[#0066FF] hover:underline font-bold"
                                     >
                                         {lang === 'ar' ? 'تحديد الكل كمقروء' : 'Mark all as read'}
-                                    </button>
+                                    </Button>
                                 )}
                             </div>
                             <div className="max-h-80 overflow-y-auto">
@@ -454,8 +389,13 @@ function NotificationBell({ lang }: { lang: string }) {
                                     </div>
                                 ) : (
                                     notifications.map(n => {
-                                        const [titleAr, titleEn] = n.title.includes('|') ? n.title.split('|') : [n.title, n.title]
-                                        const [msgAr, msgEn] = n.message.includes('|') ? n.message.split('|') : [n.message, n.message]
+                                        const parseBilingual = (value: unknown) => {
+                                            const text = typeof value === 'string' ? value : ''
+                                            const cut = text.indexOf('|')
+                                            return cut === -1 ? [text, text] : [text.slice(0, cut), text.slice(cut + 1)]
+                                        }
+                                        const [titleAr, titleEn] = parseBilingual(n.title)
+                                        const [msgAr, msgEn] = parseBilingual(n.message)
                                         const displayTitle = lang === 'ar' ? titleAr : titleEn
                                         const displayMsg = lang === 'ar' ? msgAr : msgEn
 

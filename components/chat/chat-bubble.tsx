@@ -326,7 +326,7 @@ export function ChatBubble() {
                                                 setSelectedConversationId(null);
                                                 setView('chat');
                                             }}
-                                            className="w-full py-3 rounded-2xl bg-[#0066FF] text-primary-foreground text-xs font-bold hover:bg-blue-600 transition-all shadow-lg shadow-blue-500/20"
+                                            className="nexit-primary nexit-primary-sm w-full"
                                         >
                                             {lang === 'ar' ? 'بدء محادثة جديدة' : 'Start New Conversation'}
                                         </button>

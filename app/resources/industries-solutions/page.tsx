@@ -95,7 +95,7 @@ export default function Industries() {
                         <p className="text-xl md:text-2xl text-text-secondary leading-relaxed mb-16 max-w-2xl font-medium opacity-80">
                             {lang === "ar"
                                 ? "نبدأ بدراسة عميقة لسير العمل في مؤسستك، وتحديد نقاط الألم والفرص الضائعة لنقدم لك حلاً يتجاوز مجرد 'البرمجيات'."
-                                : "We commence with a high-fidelity diagnostic of your operational landscape, isolating friction points and legacy bottlenecks to engineer more than just 'software'—we build value."}
+                                : "We commence with a high-fidelity diagnostic of your operational landscape, isolating friction points and legacy bottlenecks to engineer more than just 'software', we build value."}
                         </p>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

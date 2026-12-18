@@ -1,0 +1,16 @@
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.goto: Timeout 90000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:3000/", waiting until "domcontentloaded"
+
+    at [stdin]:6:19 {
+  log: [
+    '  - navigating to "http://127.0.0.1:3000/", waiting until "domcontentloaded"'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

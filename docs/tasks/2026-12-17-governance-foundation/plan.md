@@ -1,4 +1,4 @@
-# Plan — Governance Foundation (2026-12-17)
+# Plan, Governance Foundation (2026-12-17)
 
 ## Goal
 

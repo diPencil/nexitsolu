@@ -113,7 +113,7 @@
     "hero": {
         "status": "Currently open for digital transformation partnerships.",
         "title": "Accelerate Your Digital Evolution",
-        "subheading": "We transform business needs into practical, scalable, and measurable digital solutions — from automation to managed cloud services.",
+        "subheading": "We transform business needs into practical, scalable, and measurable digital solutions, from automation to managed cloud services.",
         "cta": "Book a Free Consultation"
     },
     "capabilities": {
@@ -308,7 +308,7 @@
             "hero_title": "Nexit Land: The Hub of Innovation & Digital Transformation",
             "hero_subtitle": "More than just a tech company; we are the ecosystem reshaping the future of business in the region.",
             "story_title": "The Nexit Story",
-            "story_content": "Nexit was founded with a clear vision: to bridge the gap between operational challenges and advanced technical solutions. Our journey began in the heart of Cairo, driven by a passion for expertise—believing technology isn't just an end, but the most powerful tool to empower people and evolve business. Today, we're proud to be the partner of choice for elite organizations across Egypt and the Gulf, delivering solutions that exceed expectations.",
+            "story_content": "Nexit was founded with a clear vision: to bridge the gap between operational challenges and advanced technical solutions. Our journey began in the heart of Cairo, driven by a passion for expertise, believing technology isn't just an end, but the most powerful tool to empower people and evolve business. Today, we're proud to be the partner of choice for elite organizations across Egypt and the Gulf, delivering solutions that exceed expectations.",
             "vision_title": "Our Vision",
             "vision_content": "To be the driving force of digital transformation in the Middle East, building a stable, innovative, and secure tech environment that enhances our clients' global competitiveness.",
             "mission_title": "Our Mission",
@@ -558,7 +558,7 @@
     "terms_pages": {
         "hero_title": "Operational Charter",
         "hero_subtitle": "The legal framework governing our enterprise technical deployments and global service delivery.",
-        "last_updated": "Last updated: March 2026 — All legal compliance inquiries should be directed to",
+        "last_updated": "Last updated: March 2026, All legal compliance inquiries should be directed to",
         "compliance_tag": "Legal Compliance Core",
         "sections": {
             "acceptance": {
@@ -744,7 +744,7 @@
                 "hero_title": "UX-UI Design Pilot",
                 "hero_subtitle": "Engineering intuitive digital journeys that prioritize the user.",
                 "overview_title": "User-First Architecture",
-                "overview_content": "The best digital products are invisible—they just work. Our UX/UI experts focus on creating seamless, frictionless experiences that guide users toward their goals while delighting them with beautiful, modern interfaces.",
+                "overview_content": "The best digital products are invisible, they just work. Our UX/UI experts focus on creating seamless, frictionless experiences that guide users toward their goals while delighting them with beautiful, modern interfaces.",
                 "features": {
                     "ui_modern_title": "Modern UI Design",
                     "ui_modern_desc": "Clean, aesthetic interfaces optimized for both mobile and desktop experiences.",
@@ -807,6 +807,23 @@
                     "analytics_desc": "Detailed tracking and reporting to measure ROI and continuously optimize your marketing spend."
                 },
                 "badge": "Results-Driven Growth"
+            },
+            "design_details": {
+                "hero_title": "UI/UX Design",
+                "hero_subtitle": "Interfaces that are clear, fast, and built around your users.",
+                "overview_title": "Design That Works",
+                "overview_content": "Good design is more than appearance. We research how your users work, then design interfaces that make every task simple, consistent, and enjoyable across web and mobile.",
+                "features": {
+                    "ui_design_title": "UI Design",
+                    "ui_design_desc": "Clean, consistent interfaces designed around your brand and your product goals.",
+                    "ux_research_title": "UX Research",
+                    "ux_research_desc": "Understanding your users first, so every screen answers a real need.",
+                    "branding_title": "Brand Identity",
+                    "branding_desc": "Visual identity that keeps your product recognizable at every touchpoint.",
+                    "prototyping_title": "Prototyping",
+                    "prototyping_desc": "Interactive prototypes you can test and refine before development starts."
+                },
+                "badge": "Boundless Creativity"
             }
         },
         "software": {
@@ -822,7 +839,7 @@
             "crm_desc": "Custom software to manage interactions with customers and build effective marketing strategies.",
             "automation_desc": "System designed to eliminate repetitive manual tasks and boost team efficiency.",
             "custom_desc": "Developing software from scratch to fit your organization's unique workflow.",
-            "hrm_desc": "Comprehensive system to manage all HR operations—from recruitment to payroll—in one smart platform.",
+            "hrm_desc": "Comprehensive system to manage all HR operations, from recruitment to payroll, in one smart platform.",
             "bms_desc": "Unified business management system providing a complete, real-time overview of all operations.",
             "impact": {
                 "tag": "Software Engineering",
@@ -839,7 +856,7 @@
                 "hero_title": "Enterprise Resource Planning (ERP)",
                 "hero_subtitle": "Streamline your entire business operations with a unified, intelligent ERP system.",
                 "overview_title": "Why Your Business Needs NexIT ERP?",
-                "overview_content": "In today's complex business landscape, disconnected systems lead to data silos and inefficiency. Our custom ERP solutions integrate every aspect of your organization—from finance and HR to supply chain and sales—into a single, cohesive platform.",
+                "overview_content": "In today's complex business landscape, disconnected systems lead to data silos and inefficiency. Our custom ERP solutions integrate every aspect of your organization, from finance and HR to supply chain and sales, into a single, cohesive platform.",
                 "features": {
                     "finance_title": "Financial Management",
                     "finance_desc": "Real-time tracking of revenue, expenses, and automated financial reporting.",
@@ -907,7 +924,7 @@
                 "hero_title": "Human Resource Management (HRM)",
                 "hero_subtitle": "Empower your workforce with smart, integrated HR tools.",
                 "overview_title": "Manage People, Maximize Potential",
-                "overview_content": "Our HRM system centralizes all employee-related operations into one intelligent platform. From hiring and onboarding to payroll, performance reviews, and compliance—we streamline every stage of the employee lifecycle, giving HR teams the tools to focus on people, not paperwork.",
+                "overview_content": "Our HRM system centralizes all employee-related operations into one intelligent platform. From hiring and onboarding to payroll, performance reviews, and compliance, we streamline every stage of the employee lifecycle, giving HR teams the tools to focus on people, not paperwork.",
                 "features": {
                     "recruit_title": "Recruitment & Onboarding",
                     "recruit_desc": "Automate job postings, applicant tracking, and digital onboarding workflows.",
@@ -1098,7 +1115,7 @@
                 "hero_title": "Hosting & Site Migration",
                 "hero_subtitle": "Switching to Nexit is easy, fast, and completely stress-free.",
                 "overview_title": "Zero-Downtime Migration",
-                "overview_content": "Moving your website to a new host can be daunting. Our expert migration team handles the entire process for you—from transferring files and databases to reconfiguring DNS—ensuring your site moves smoothly with zero downtime and no data loss.",
+                "overview_content": "Moving your website to a new host can be daunting. Our expert migration team handles the entire process for you, from transferring files and databases to reconfiguring DNS, ensuring your site moves smoothly with zero downtime and no data loss.",
                 "features": {
                     "full_transfer_title": "Full Website Transfer",
                     "full_transfer_desc": "We move all your files, databases, and configurations from your old host to our optimized servers.",
@@ -1161,6 +1178,44 @@
                     "priority_support_desc": "A dedicated team of engineers available 24/7 to resolve any emergency immediately."
                 },
                 "badge": "Fully Dedicated Infrastructure"
+            },
+            "plans": {
+                "tag": "Best Value",
+                "title": "The Cloud",
+                "subtitle": "Standard",
+                "most_popular": "Most Popular",
+                "mo": "mo",
+                "activate": "Activate Node",
+                "guarantee": "30-day money-back guarantee",
+                "starter": {
+                    "name": "Starter",
+                    "features": [
+                        "1 Website",
+                        "50 GB SSD",
+                        "100 GB Bandwidth",
+                        "Free SSL"
+                    ]
+                },
+                "professional": {
+                    "name": "Professional",
+                    "features": [
+                        "100 Websites",
+                        "200 GB SSD",
+                        "Unlimited Bandwidth",
+                        "Free Domain",
+                        "Daily Backups"
+                    ]
+                },
+                "enterprise": {
+                    "name": "Enterprise",
+                    "features": [
+                        "300 Websites",
+                        "400 GB SSD",
+                        "Unlimited Bandwidth",
+                        "Dedicated Resources",
+                        "Priority Support"
+                    ]
+                }
             }
         },
         "accelerators": {
@@ -1452,6 +1507,8 @@
                 "phone": "Phone Number",
                 "whatsapp": "WhatsApp",
                 "role": "Permissions (Role)",
+                "position": "Position / Activity",
+                "governorate": "Governorate",
                 "avatar": "Avatar URL",
                 "save": "Create Account",
                 "update": "Update Records"
@@ -1503,6 +1560,51 @@
             "this_user": "this user",
             "confirm_delete": "Are you sure you want to delete {{name}}?",
             "confirm_block": "Are you sure you want to block {{name}}? He won't be able to access his account again."
+        },
+        "phase0": {
+            "request_failed": "The request failed. Please try again.",
+            "load_failed": "Failed to load data. Please try again.",
+            "stats_failed": "Dashboard statistics could not be loaded. The figures below may be incomplete, please refresh the page.",
+            "revenue_gross_unpaid": "Total Revenue (gross, incl. unpaid)",
+            "revenue_qualifier": "Gross amount, includes unpaid orders",
+            "temp_password_title": "Temporary password",
+            "temp_password_warning": "Copy and save this password now. It is shown only once and cannot be retrieved later. Share it with the account owner through a secure channel.",
+            "copy": "Copy",
+            "copied": "Password copied",
+            "copy_failed": "Copy failed, please copy it manually",
+            "close": "Close",
+            "password_optional_hint": "Leave blank to generate a temporary password automatically. If you set one, it must be at least 8 characters.",
+            "protected_account": "Admin accounts and your own account cannot be blocked or deleted here.",
+            "delete_referenced_warning": "If this account has related records (orders, invoices, or subscriptions), the server will block the deletion.",
+            "chat_load_failed": "Failed to load this conversation. Please try again.",
+            "seed_partial": "Some governorates could not be added",
+            "seed_added": "Governorates added"
+        },
+        "phase1": {
+            "revenue_collected": "Total Revenue (collected, EGP)",
+            "revenue_orders": "Orders",
+            "revenue_invoices": "Paid invoices",
+            "revenue_subscriptions": "Subscriptions",
+            "booked_gross": "Booked gross incl. unpaid",
+            "product_revenue_collected": "Collected revenue (EGP)"
+        },
+        "phase5": {
+            "dialog": "Dialog",
+            "close": "Close",
+            "status": "Status",
+            "currency": "EGP",
+            "settings_language_note": "Applies immediately to this dashboard",
+            "settings_notifications_title": "System Notifications",
+            "settings_notifications_desc": "New operation alerts appear in the notification bell at the top of the dashboard",
+            "settings_notifications_state": "Shown in the top bar",
+            "settings_admin_accounts": "Admin Accounts",
+            "settings_no_username": "No username",
+            "tech_reopen": "Reopen",
+            "tech_call": "Call",
+            "tech_whatsapp": "WhatsApp",
+            "tech_email": "Email",
+            "product_loading_details": "Loading live details...",
+            "product_collected_revenue_note": "Delivered orders, in proportion to amount actually paid"
         }
     }
 }

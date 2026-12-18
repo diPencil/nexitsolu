@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
 import { PDFDocument, StandardFonts, rgb, PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import fs from "fs";
 import path from "path";
+import { requireAdmin } from "@/lib/shared/require-admin";
 const arabicReshaper = require("arabic-reshaper");
 
 type ItemRow = {
@@ -24,11 +23,23 @@ function asItems(raw: unknown): ItemRow[] {
     return raw as ItemRow[];
 }
 
+/** Finite money value with a 0 default, so a missing or malformed
+ * stored amount can never print NaN on a customer document. */
+function money(value: unknown): number {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function moneyText(value: unknown): string {
+    return `${money(value).toFixed(2)} EGP`;
+}
+
 /** 
  * Arabic rendering helper: Reshapes letters and reverses string for RTL.
  */
 function processArabic(text: string): string {
     if (!text) return "";
+    text = String(text);
     // Check if contains Arabic characters
     if (!/[\u0600-\u06FF]/.test(text)) return text;
     
@@ -42,10 +53,9 @@ function processArabic(text: string): string {
 
 export async function GET(req: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
         const id = req.nextUrl.searchParams.get("id");
         if (!id) {
@@ -54,7 +64,7 @@ export async function GET(req: NextRequest) {
 
         const inv = await prisma.invoice.findUnique({
             where: { id },
-            include: { user: { select: { id: true, name: true, email: true, phone: true, governorate: true } } },
+            include: { user: { select: { id: true, name: true, email: true, phone: true, governorate: true } }, order: { select: { paidAmount: true } } },
         });
 
         if (!inv) {
@@ -65,12 +75,19 @@ export async function GET(req: NextRequest) {
         pdfDoc.registerFontkit(fontkit);
         let page = pdfDoc.addPage([PAGE_W, PAGE_H]);
 
-        const lang = req.nextUrl.searchParams.get("lang") || "en";
+        const langParam = req.nextUrl.searchParams.get("lang") || "en";
+        if (langParam !== "en" && langParam !== "ar") {
+            return NextResponse.json(
+                { error: "Invalid lang. Use en or ar.", fields: { lang: ["Use en or ar"] } },
+                { status: 400 }
+            );
+        }
+        const lang = langParam;
         const fontPath = path.join(process.cwd(), "public", "fonts", "Rubik-Regular.ttf");
         const fontBoldPath = path.join(process.cwd(), "public", "fonts", "Rubik-Bold.ttf");
 
         if (!fs.existsSync(fontPath)) {
-            return NextResponse.json({ error: `Font file missing: ${fontPath}` }, { status: 500 });
+            return NextResponse.json({ error: "Font file missing" }, { status: 500 });
         }
 
         const fallbackFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -122,7 +139,7 @@ export async function GET(req: NextRequest) {
 
         const drawText = (text: string, x: number, size: number, f = font, color = rgb(0.1, 0.1, 0.1)) => {
             const isAr = hasArabic(String(text));
-            const processed = processArabic(String(text));
+            const processed = processArabic(String(text ?? ""));
             const activeFont = isAr && amiriFont ? amiriFont : f;
             page.drawText(processed, { x, y, size, font: activeFont, color });
         };
@@ -184,7 +201,7 @@ export async function GET(req: NextRequest) {
 
         drawMeta(lang === 'ar' ? 'رقم الفاتورة' : 'Invoice', inv.invoiceNo, true);
         drawMeta(lang === 'ar' ? 'تاريخ الإصدار' : 'Invoice Issued', new Date(inv.createdAt).toLocaleDateString("en-US", { month: 'short', day: '2-digit', year: 'numeric' }));
-        drawMeta(lang === 'ar' ? 'قيمة الفاتورة' : 'Invoice Amount', `${Number(inv.amount).toFixed(2)} EGP`);
+        drawMeta(lang === 'ar' ? 'قيمة الفاتورة' : 'Invoice Amount', moneyText(inv.amount));
         if (inv.dueDate) {
             drawMeta(lang === 'ar' ? 'تاريخ الاستحقاق' : 'Next Billing', new Date(inv.dueDate).toLocaleDateString("en-US", { month: 'short', day: '2-digit', year: 'numeric' }));
         }
@@ -240,8 +257,8 @@ export async function GET(req: NextRequest) {
         for (const row of items) {
             ensureY(40);
             const desc = String(row.description || "");
-            const qty = Number(row.quantity) || 0;
-            const price = Number(row.price) || 0;
+            const qty = money(row.quantity);
+            const price = money(row.price);
             const total = qty * price;
 
             drawText(desc, col1, 10, fontBold);
@@ -274,23 +291,36 @@ export async function GET(req: NextRequest) {
         };
 
         if (inv.subtotal != null) {
-            drawTotalRow(lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal', `${Number(inv.subtotal).toFixed(2)} EGP`);
+            drawTotalRow(lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal', moneyText(inv.subtotal));
         }
         if (inv.tax && Number(inv.tax) > 0) {
-            const taxAmt = (Number(inv.subtotal || 0) * Number(inv.tax)) / 100;
-            drawTotalRow(lang === 'ar' ? `الضريبة (${inv.tax}%)` : `VAT @ ${inv.tax}%`, `${taxAmt.toFixed(2)} EGP`);
+            const taxAmt = (money(inv.subtotal) * money(inv.tax)) / 100;
+            drawTotalRow(lang === 'ar' ? `الضريبة (${inv.tax}%)` : `VAT @ ${inv.tax}%`, moneyText(taxAmt));
         }
         if (inv.discount && Number(inv.discount) > 0) {
-            drawTotalRow(lang === 'ar' ? 'الخصم' : 'Discount', `-${Number(inv.discount).toFixed(2)} EGP`);
+            drawTotalRow(lang === 'ar' ? 'الخصم' : 'Discount', `-${money(inv.discount).toFixed(2)} EGP`);
         }
 
         y -= 5;
         drawLine(y + 10);
         y -= 5;
-        drawTotalRow(lang === 'ar' ? 'الإجمالي' : 'Total', `${Number(inv.amount).toFixed(2)} EGP`, true);
+        drawTotalRow(lang === 'ar' ? 'الإجمالي' : 'Total', moneyText(inv.amount), true);
         
         y -= 10;
-        drawTotalRow(lang === 'ar' ? 'المبلغ المستحق' : 'Amount Due', `0.00 EGP`, true);
+        // Amount Due (B-06): total minus what was actually paid, never
+        // below 0. Invoices have no paidAmount column, so the paid
+        // amount comes from the linked order when there is one; a PAID
+        // invoice owes nothing and a CANCELLED invoice owes nothing.
+        const invoiceTotal = money(inv.amount);
+        const paidAmount =
+            inv.status === "PAID"
+                ? invoiceTotal
+                : money(inv.order?.paidAmount);
+        const amountDue =
+            inv.status === "CANCELLED"
+                ? 0
+                : Math.max(invoiceTotal - paidAmount, 0);
+        drawTotalRow(lang === 'ar' ? 'المبلغ المستحق' : 'Amount Due', moneyText(amountDue), true);
 
         // Footer
         y = MIN_Y;
@@ -302,17 +332,18 @@ export async function GET(req: NextRequest) {
         page.drawText(processedFooter, { x: PAGE_W - MARGIN_X - fw, y, size: 7, font, color: rgb(0.6, 0.6, 0.6) });
 
         const pdfBytes = await pdfDoc.save();
-        const filename = `Invoice-${inv.invoiceNo.replace(/[^\w.-]+/g, "_")}.pdf`;
+        const filename = `Invoice-${String(inv.invoiceNo || "document").replace(/[^\w.-]+/g, "_")}.pdf`;
 
         return new NextResponse(Buffer.from(pdfBytes), {
             status: 200,
             headers: {
                 "Content-Type": "application/pdf",
                 "Content-Disposition": `attachment; filename="${filename}"`,
+                "Cache-Control": "no-store",
             },
         });
     } catch (e) {
         console.error("Invoice PDF generation error details:", e);
-        return NextResponse.json({ error: "Failed to generate PDF: " + (e instanceof Error ? e.message : String(e)) }, { status: 500 });
+        return NextResponse.json({ error: "Failed to generate PDF" }, { status: 500 });
     }
 }

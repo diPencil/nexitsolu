@@ -6,12 +6,12 @@ admin dashboard with mini-ERP features (suppliers, purchases, internal
 expenses), in one Next.js application. Bilingual English/Arabic with RTL,
 dark theme by default.
 
-## Governance — read first
+## Governance, read first
 
-- [AGENTS.md](AGENTS.md) — mandatory entry point for agents and developers.
-- [Constitution](docs/constitution.md) — engineering laws and gates.
-- [Project guide](docs/project-guide.md) — stack, running, deployment.
-- [Workflow and risk register](docs/workflow.md) — task lifecycle and the
+- [AGENTS.md](AGENTS.md), mandatory entry point for agents and developers.
+- [Constitution](docs/constitution.md), engineering laws and gates.
+- [Project guide](docs/project-guide.md), stack, running, deployment.
+- [Workflow and risk register](docs/workflow.md), task lifecycle and the
   current open risks. Read the risk register before deploying anything.
 
 ## Stack (summary)
@@ -36,7 +36,7 @@ npm install
 npm run dev
 ```
 
-## Warning — build script
+## Warning, build script
 
 `npm run build` currently runs `prisma db push --accept-data-loss` before
 `next build`. That can drop database data. Do not run it against any real

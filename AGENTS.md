@@ -1,4 +1,4 @@
-# AGENTS.md — Entry Point for Every Agent and Developer
+# AGENTS.md, Entry Point for Every Agent and Developer
 
 This file is the mandatory entry point for any AI agent, human developer, or
 automated tool working in this repository (NexIT Solutions / Nexitweb).
@@ -7,18 +7,18 @@ Work that skips this chain is not accepted.
 
 ## Read-first chain (in order)
 
-1. [Constitution](docs/constitution.md) — engineering laws, layer
+1. [Constitution](docs/constitution.md), engineering laws, layer
    responsibilities, security and data-integrity rules, and the database gate.
-2. [Module boundaries](docs/architecture/modules.md) — who owns what, and the
+2. [Module boundaries](docs/architecture/modules.md), who owns what, and the
    import rules between modules.
-3. [Design system](docs/DESIGN_SYSTEM.md) — design tokens and the form
+3. [Design system](docs/DESIGN_SYSTEM.md), design tokens and the form
    controls contract for every UI change.
-4. [Workflow](docs/workflow.md) — the 6-phase task lifecycle, the risk
+4. [Workflow](docs/workflow.md), the 6-phase task lifecycle, the risk
    register, and the delivery record where finished work is recorded.
-5. [Project guide](docs/project-guide.md) — stack, how to run, deployment
+5. [Project guide](docs/project-guide.md), stack, how to run, deployment
    notes, and environment variable names.
-6. [ERD](docs/ERD.md) — the single source of truth for the data model.
-7. [Agent skills](docs/tooling/skills.md) — external reference skills and
+6. [ERD](docs/ERD.md), the single source of truth for the data model.
+7. [Agent skills](docs/tooling/skills.md), external reference skills and
    their usage rules. Skills are references only; they never override this
    file or the constitution.
 
@@ -38,10 +38,11 @@ Work that skips this chain is not accepted.
   delivery records are written in **English**.
 - Conversation with the owner is in Egyptian Arabic, or the language the
   owner requests.
+- No em dash character in product UI text, documentation, or code comments. Use a comma, colon, or parentheses instead.
 - Product UI text is bilingual English/Arabic with full RTL/LTR support; see
   the [design system](docs/DESIGN_SYSTEM.md).
 
-## Zero hallucination — evidence-driven development
+## Zero hallucination, evidence-driven development
 
 - Never invent test results, financial figures, API responses, or success
   claims. A claim of "done" or "verified" requires real evidence: a command
@@ -84,9 +85,10 @@ Work that skips this chain is not accepted.
 ## Database gate
 
 - **No database change without a migration plus updating
-  [docs/ERD.md](docs/ERD.md) in the same task.** The current
-  `prisma db push --accept-data-loss` build practice is a recorded critical
-  risk, not an approved workflow. Never run it against a real database.
+  [docs/ERD.md](docs/ERD.md) in the same task.** Since Phase 3 the
+  build script no longer runs `prisma db push --accept-data-loss`
+  or touches the database at all. Migrations remain owner-gated;
+  never run db push against a real database.
 
 ## Verification before delivery
 

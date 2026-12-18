@@ -1,17 +1,11 @@
 ﻿"use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/lib/i18n/i18n-context";
-import {
-    Loader2,
-    RefreshCw,
-    Search,
-    ScrollText,
-    User,
-    Globe,
-    Clock,
-} from "lucide-react";
+import { Loader2, RefreshCw, Search, ScrollText, User, Globe, Clock } from "lucide-react";
 import { Button } from "@/components/ui/actions/button";
+import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch";
+import { Input } from "@/components/ui/forms/input"
 
 type Row = {
     id: string;
@@ -40,8 +34,10 @@ export default function AdminActivityPage() {
     const [category, setCategory] = useState("");
     const [queryInput, setQueryInput] = useState("");
     const [catInput, setCatInput] = useState("");
+    const requestRef = useRef(0);
 
     const fetchLogs = useCallback(async () => {
+        const requestId = ++requestRef.current;
         setLoading(true);
         try {
             const params = new URLSearchParams({
@@ -50,18 +46,27 @@ export default function AdminActivityPage() {
             });
             if (q) params.set("q", q);
             if (category) params.set("category", category);
-            const res = await fetch(`/api/admin/activity-logs/?${params}`);
-            if (!res.ok) throw new Error("fetch failed");
-            const data = await res.json();
-            setItems(data.items ?? []);
-            setTotal(data.total ?? 0);
-            setTotalPages(data.totalPages ?? 1);
-        } catch {
-            setItems([]);
+            const result = await adminFetch<{ items?: unknown; total?: number; totalPages?: number }>(
+                `/api/admin/activity-logs/?${params}`
+            );
+            if (requestId !== requestRef.current) return;
+            if (!result.ok || !result.data) {
+                setItems([]);
+                setTotal(0);
+                setTotalPages(1);
+                toastAdminError(
+                    result.error,
+                    lang === "ar" ? "فشل تحميل سجل النشاط" : "Failed to load activity log"
+                );
+                return;
+            }
+            setItems(ensureArray<Row>(result.data.items));
+            setTotal(result.data.total ?? 0);
+            setTotalPages(result.data.totalPages ?? 1);
         } finally {
-            setLoading(false);
+            if (requestId === requestRef.current) setLoading(false);
         }
-    }, [page, limit, q, category]);
+    }, [page, limit, q, category, lang]);
 
     useEffect(() => {
         fetchLogs();
@@ -89,8 +94,8 @@ export default function AdminActivityPage() {
                     </div>
                     <p className="text-sm text-muted-foreground max-w-xl">
                         {lang === "ar"
-                            ? "تسجيل دخول/خروج؛ أحداث مهمة (حسابات، منتجات، طلبات، فواتير، عروض أسعار، توريد، موردين، رسائل، تواصل). باقي طلبات الـ API تظهر تحت تصنيف api إن وُجد ACTIVITY_LOG_INTERNAL_SECRET."
-                            : "Sign-in/out; key business events (accounts, products, orders, invoices, quotations, purchases, suppliers, chat, contact). Other API writes also appear as “api” if ACTIVITY_LOG_INTERNAL_SECRET is set."}
+                            ? "تسجيل دخول/خروج؛ أحداث مهمة (حسابات، منتجات، طلبات، فواتير، عروض أسعار، توريد، موردين، رسائل، تواصل)."
+                            : "Sign-in/out; key business events (accounts, products, orders, invoices, quotations, purchases, suppliers, chat, contact)."}
                     </p>
                 </div>
                 <Button
@@ -109,7 +114,11 @@ export default function AdminActivityPage() {
             <div className="flex flex-col lg:flex-row gap-3 p-4 rounded-2xl bg-muted/50 border border-border">
                 <div className="flex-1 relative">
                     <Search className="absolute top-3 inset-s-3 w-4 h-4 text-muted-foreground" />
-                    <input
+                    <Input aria-label={
+                            lang === "ar"
+                                ? "بحث في الملخص، المسار، البريد..."
+                                : "Search summary, path, email..."
+                        } variant="bare"
                         value={queryInput}
                         onChange={(e) => setQueryInput(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && applyFilters()}
@@ -121,7 +130,11 @@ export default function AdminActivityPage() {
                         className="w-full bg-background border border-input rounded-xl py-2.5 ps-10 pe-4 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
                     />
                 </div>
-                <input
+                <Input aria-label={
+                        lang === "ar"
+                            ? "تصنيف (auth, api...)"
+                            : "Category (auth, api...)"
+                    } variant="bare"
                     value={catInput}
                     onChange={(e) => setCatInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && applyFilters()}
@@ -205,8 +218,8 @@ export default function AdminActivityPage() {
                                                 {row.userEmail ||
                                                     row.username ||
                                                     (lang === "ar"
-                                                        ? "— زائر —"
-                                                        : "— guest —")}
+                                                        ? "زائر"
+                                                        : "guest")}
                                             </div>
                                             {row.username && row.userEmail && (
                                                 <div className="text-[10px] text-muted-foreground">
@@ -216,7 +229,7 @@ export default function AdminActivityPage() {
                                         </td>
                                         <td className="px-4 py-3 align-top">
                                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
-                                                {row.userRole || "—"}
+                                                {row.userRole || "-"}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3 align-top">
@@ -248,7 +261,7 @@ export default function AdminActivityPage() {
                                                 </div>
                                             )}
                                             {row.ip && (
-                                                <p className="text-muted-foreground">{lang === 'ar' ? 'سجل تتبع العمليات والأنشطة على النظام.' : 'System-wide activity and audit logs.'}</p>
+                                                <p className="text-muted-foreground" dir="ltr" title={row.userAgent || undefined}>IP: {row.ip}</p>
                                             )}
                                         </td>
                                     </tr>

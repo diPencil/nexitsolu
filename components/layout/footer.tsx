@@ -25,7 +25,7 @@ export function Footer() {
         return (
             <footer className={`bg-background border-t border-border py-6 px-6 ${pathname?.startsWith('/nexbot') ? 'hidden md:block' : ''}`}>
                 <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4 text-[10px] text-muted-foreground uppercase tracking-[0.2em]">
-                    <div>{lang === 'ar' ? 'نيكسيت سوليوشنز © ٢٠٢٦ - جميع الحقوق محفوظة' : `Nexit Solutions © ${new Date().getFullYear()} — Engineering Excellence. All Rights Reserved.`}</div>
+                    <div>{lang === 'ar' ? 'نيكسيت سوليوشنز © ٢٠٢٦ - جميع الحقوق محفوظة' : `Nexit Solutions © ${new Date().getFullYear()}, Engineering Excellence. All Rights Reserved.`}</div>
                     <a 
                         href="https://dipencil.com/" 
                         target="_blank" 
@@ -138,7 +138,7 @@ export function Footer() {
                 </div>
 
                 <div className="pt-10 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-[10px] text-muted-foreground uppercase tracking-[0.2em]">
-                    <div>Nexit Solutions — Engineering Excellence</div>
+                    <div>Nexit Solutions, Engineering Excellence</div>
                     <div className="flex flex-wrap gap-x-8 gap-y-4 justify-center md:justify-end">
                         <Link href="/privacy" className="hover:text-foreground transition-colors">{lang === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}</Link>
                         <Link href="/terms" className="hover:text-foreground transition-colors">{lang === 'ar' ? 'شروط الخدمة' : 'Terms of Service'}</Link>

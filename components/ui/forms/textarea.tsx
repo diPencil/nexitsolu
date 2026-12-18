@@ -2,7 +2,23 @@ import * as React from 'react'
 
 import { cn } from '@/lib/shared/utils'
 
-function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
+function Textarea({
+  className,
+  variant = 'default',
+  ...props
+}: React.ComponentProps<'textarea'> & { variant?: 'default' | 'bare' }) {
+  if (variant === 'bare') {
+    return (
+      <textarea
+        data-slot="textarea"
+        className={cn(
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          className,
+        )}
+        {...props}
+      />
+    )
+  }
   return (
     <textarea
       data-slot="textarea"

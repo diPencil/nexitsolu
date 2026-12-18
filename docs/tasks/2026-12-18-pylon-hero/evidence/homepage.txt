@@ -1,0 +1,33 @@
+200 NexIT Solutions | Innovative Software & System Integration
+en dark 1440 [ '', 625, 1440, 'hero-stream', '/contact/#contact-form', '/nexbot/' ]
+en dark 390 [
+  'ltr',
+  812,
+  390,
+  'hero-stream',
+  '/contact/#contact-form',
+  '/nexbot/'
+]
+200 NexIT Solutions | Innovative Software & System Integration
+ar light 1440 [ 'rtl', 621, 1440, 'none', '/contact/#contact-form', '/nexbot/' ]
+ar light 390 [ 'rtl', 793, 390, 'none', '/contact/#contact-form', '/nexbot/' ]
+200 NexIT Solutions | Innovative Software & System Integration
+ar dark 1440 [
+  'rtl',
+  621,
+  1440,
+  'hero-stream',
+  '/contact/#contact-form',
+  '/nexbot/'
+]
+ar dark 390 [
+  'rtl',
+  793,
+  390,
+  'hero-stream',
+  '/contact/#contact-form',
+  '/nexbot/'
+]
+200 NexIT Solutions | Innovative Software & System Integration
+en light 1440 [ '', 625, 1440, 'none', '/contact/#contact-form', '/nexbot/' ]
+en light 390 [ '', 812, 390, 'none', '/contact/#contact-form', '/nexbot/' ]

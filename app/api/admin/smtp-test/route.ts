@@ -1,65 +1,81 @@
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth/auth"
 import nodemailer from "nodemailer"
+import { requireAdmin } from "@/lib/shared/require-admin";
+
+/**
+ * Phase 2 (B-22): testing SMTP is a side effect, so it is a POST,
+ * never a GET. It tests only the configured host, port, and secure
+ * mode, returns no host, username, or provider error detail, and is
+ * throttled so repeated clicks cannot hammer the mail provider
+ * into a lockout. No email is sent; verify() only authenticates.
+ */
+
+let lastTestAt = 0
+const THROTTLE_MS = 30_000
 
 export async function GET() {
-  try {
-    const session = await getServerSession(authOptions)
-    if (!session || (session.user as any).role !== "ADMIN") {
-      return new NextResponse("Unauthorized", { status: 401 })
-    }
+    return NextResponse.json(
+        { error: "Use POST to run the SMTP test. It changes nothing and sends no email." },
+        { status: 405 }
+    )
+}
 
-    const host = process.env.SMTP_HOST
-    const port = Number(process.env.SMTP_PORT) || 465
-    const secure = process.env.SMTP_SECURE === "true" || port === 465
-    const user = process.env.SMTP_USER
-    const pass = process.env.SMTP_PASS
+export async function POST() {
+    try {
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-    // Never return any part of the SMTP password (risk R-14).
-    const configInfo = {
-      host,
-      port,
-      secure,
-      user,
-      passConfigured: Boolean(pass),
-    }
-
-    // Try port 465 first, then 587 as fallback
-    const configs = [
-      { port: 465, secure: true, label: "465/SSL" },
-      { port: 587, secure: false, label: "587/STARTTLS" },
-    ]
-
-    const results: Record<string, unknown> = { configLoaded: configInfo, tests: {} }
-
-    for (const cfg of configs) {
-      try {
-        const t = nodemailer.createTransport({
-          host,
-          port: cfg.port,
-          secure: cfg.secure,
-          auth: { user, pass },
-          connectionTimeout: 10000,
-          greetingTimeout: 10000,
-          socketTimeout: 10000,
-        })
-        await t.verify()
-        ;(results.tests as Record<string, unknown>)[cfg.label] = "SUCCESS"
-        results.workingPort = cfg.port
-        results.workingSecure = cfg.secure
-        break
-      } catch (err: unknown) {
-        ;(results.tests as Record<string, unknown>)[cfg.label] = {
-          error: err instanceof Error ? err.message : String(err),
-          code: (err as Record<string, unknown>)?.code,
-          response: (err as Record<string, unknown>)?.response,
+        const now = Date.now()
+        if (now - lastTestAt < THROTTLE_MS) {
+            return NextResponse.json(
+                { error: "SMTP test was just run. Wait 30 seconds before testing again." },
+                { status: 429 }
+            )
         }
-      }
-    }
+        lastTestAt = now
 
-    return NextResponse.json(results)
-  } catch (error) {
-    return NextResponse.json({ error: String(error) }, { status: 500 })
-  }
+        const host = process.env.SMTP_HOST
+        const port = Number(process.env.SMTP_PORT) || 465
+        const secure = process.env.SMTP_SECURE === "true" || port === 465
+        const configured = Boolean(host && process.env.SMTP_USER && process.env.SMTP_PASS)
+        if (!configured) {
+            return NextResponse.json({
+                ok: false,
+                configured: false,
+                message: "SMTP is not fully configured on the server.",
+            })
+        }
+
+        try {
+            const transporter = nodemailer.createTransport({
+                host,
+                port,
+                secure,
+                auth: {
+                    user: process.env.SMTP_USER,
+                    pass: process.env.SMTP_PASS,
+                },
+                connectionTimeout: 10000,
+                greetingTimeout: 10000,
+                socketTimeout: 10000,
+            })
+            await transporter.verify()
+            return NextResponse.json({
+                ok: true,
+                configured: true,
+                message: "SMTP connection and authentication succeeded with the configured settings.",
+            })
+        } catch (error) {
+            console.error("SMTP test failed:", error)
+            return NextResponse.json({
+                ok: false,
+                configured: true,
+                message: "SMTP connection or authentication failed with the configured settings. Check the server mail configuration.",
+            })
+        }
+    } catch (error) {
+        console.error("SMTP test error:", error)
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
+    }
 }

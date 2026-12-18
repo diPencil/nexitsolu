@@ -1,9 +1,38 @@
 import { NextResponse } from "next/server";
 import { NEXIT_KNOWLEDGE_BASE } from "@/lib/ai/knowledge-base";
+import { parseBody, requiredString, z } from "@/lib/shared/validation";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+
+const chatSchema = z.object({
+    message: requiredString(4000, "Message"),
+    history: z
+        .array(
+            z.object({
+                role: z.enum(["user", "assistant", "model"]),
+                content: z.string().max(8000),
+            })
+        )
+        .max(200)
+        .optional()
+        .default([])
+        .transform((value) => value.slice(-20)),
+    lang: z.enum(["en", "ar"]).optional().default("en"),
+});
 
 export async function POST(req: Request) {
     try {
-        const { message, history, lang } = await req.json();
+        // Rate limit first (R-12): AI calls cost money, so the
+        // budget is spent before validation or any provider call.
+        const limited = rateLimitGuard(
+            req,
+            "ai-chat",
+            RATE_LIMITS.aiChat.limit,
+            RATE_LIMITS.aiChat.windowMs
+        );
+        if (limited) return limited;
+        const parsed = await parseBody(req, chatSchema);
+        if (!parsed.ok) return parsed.response;
+        const { message, history, lang } = parsed.data;
 
         const systemPrompt = `
 You are NexBot AI, the official and highly intelligent assistant for NexIT Solutions (Nexit).

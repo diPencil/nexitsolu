@@ -1,0 +1,108 @@
+200 NexIT Solutions | Innovative Software & System Integration
+ar light 1440 [
+  'A',
+  'http://127.0.0.1:3000/contact/#contact-form',
+  'rgb(27, 122, 255)',
+  '5px',
+  'none',
+  '0s',
+  '-1 1',
+  1440,
+  12,
+  []
+]
+press 3px
+ar light 390 [
+  'A',
+  'http://127.0.0.1:3000/contact/#contact-form',
+  'rgb(27, 122, 255)',
+  '5px',
+  'none',
+  '0s',
+  '-1 1',
+  390,
+  12,
+  []
+]
+press 3px
+200 NexIT Solutions | Innovative Software & System Integration
+en dark 1440 [
+  'A',
+  'http://127.0.0.1:3000/contact/#contact-form',
+  'rgb(1, 107, 255)',
+  '5px',
+  'nexit-jello-vertical',
+  '0.9s',
+  'none',
+  1440,
+  127,
+  []
+]
+press 3px
+en dark 390 [
+  'A',
+  'http://127.0.0.1:3000/contact/#contact-form',
+  'rgb(11, 113, 255)',
+  '5px',
+  'nexit-jello-vertical',
+  '0.9s',
+  'none',
+  390,
+  127,
+  []
+]
+press 3px
+200 NexIT Solutions | Innovative Software & System Integration
+ar dark 1440 [
+  'A',
+  'http://127.0.0.1:3000/contact/#contact-form',
+  'rgb(13, 113, 255)',
+  '5px',
+  'nexit-jello-vertical',
+  '0.9s',
+  '-1 1',
+  1440,
+  127,
+  []
+]
+press 3px
+ar dark 390 [
+  'A',
+  'http://127.0.0.1:3000/contact/#contact-form',
+  'rgb(14, 114, 255)',
+  '5px',
+  'nexit-jello-vertical',
+  '0.9s',
+  '-1 1',
+  390,
+  127,
+  []
+]
+press 3px
+200 NexIT Solutions | Innovative Software & System Integration
+en light 1440 [
+  'A',
+  'http://127.0.0.1:3000/contact/#contact-form',
+  'rgb(27, 122, 255)',
+  '5px',
+  'none',
+  '0s',
+  'none',
+  1440,
+  127,
+  []
+]
+press 3px
+en light 390 [
+  'A',
+  'http://127.0.0.1:3000/contact/#contact-form',
+  'rgb(27, 122, 255)',
+  '5px',
+  'none',
+  '0s',
+  'none',
+  390,
+  127,
+  []
+]
+press 3px

@@ -4,21 +4,42 @@ import bcrypt from "bcryptjs";
 import { notifyAdmins } from "@/lib/messaging/notifications";
 import { logBusinessActivity } from "@/lib/activity/log-business-activity";
 import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
+import { emailField, nullableString, parseBody, requiredString, z } from "@/lib/shared/validation";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+
+const registerSchema = z.object({
+    name: requiredString(200, "Name"),
+    username: requiredString(100, "Username"),
+    email: emailField,
+    phone: nullableString(60, "Phone"),
+    governorate: nullableString(200, "Governorate"),
+    password: z
+        .string({ message: "Password is required" })
+        .min(8, "Password must be at least 8 characters")
+        .max(200, "Password must be 200 characters or less"),
+});
 
 export async function POST(req: Request) {
     try {
-        const { name, username, email, phone, governorate, password } = await req.json();
-
-        if (!name || !username || !email || !password) {
-            return new NextResponse("Missing fields", { status: 400 });
-        }
+        const limited = rateLimitGuard(
+            req,
+            "register",
+            RATE_LIMITS.register.limit,
+            RATE_LIMITS.register.windowMs
+        );
+        if (limited) return limited;
+        const parsed = await parseBody(req, registerSchema);
+        if (!parsed.ok) return parsed.response;
+        const { name, username, email, password } = parsed.data;
+        const phone = parsed.data.phone ?? null;
+        const governorate = parsed.data.governorate ?? null;
 
         const emailExists = await prisma.user.findUnique({
             where: { email },
         });
 
         if (emailExists) {
-            return new NextResponse("Email already exists", { status: 400 });
+            return NextResponse.json({ error: "Email already exists" }, { status: 409 });
         }
 
         const usernameExists = await prisma.user.findUnique({
@@ -26,7 +47,7 @@ export async function POST(req: Request) {
         });
 
         if (usernameExists) {
-            return new NextResponse("Username already taken", { status: 400 });
+            return NextResponse.json({ error: "Username already taken" }, { status: 409 });
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -69,7 +90,13 @@ export async function POST(req: Request) {
 
         return NextResponse.json(user);
     } catch (error: any) {
+        if (error?.code === "P2002") {
+            return NextResponse.json(
+                { error: "Email or username already exists" },
+                { status: 409 }
+            );
+        }
         console.error("Registration error:", error);
-        return new NextResponse("Internal Server Error", { status: 500 });
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

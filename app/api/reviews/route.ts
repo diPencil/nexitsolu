@@ -13,10 +13,18 @@ export async function GET(req: Request) {
             return new NextResponse("Product ID required", { status: 400 });
         }
 
+        // Phase 2 (C-23): unmoderated reviews are not public. A
+        // signed-in customer also sees their own pending review;
+        // nobody else does.
+        const session = await getServerSession(authOptions);
+        const ownId = (session?.user as any)?.id as string | undefined;
         const reviews = await prisma.review.findMany({
             where: {
                 productId,
-                status: { in: ["APPROVED", "PENDING"] } // Fetch both to let UI show current user their own pending ones
+                OR: [
+                    { status: "APPROVED" },
+                    ...(ownId ? [{ status: "PENDING", userId: ownId }] : []),
+                ],
             },
             include: {
                 user: {
@@ -53,15 +61,50 @@ export async function POST(req: Request) {
         const body = await req.json();
         const { productId, rating, comment } = body;
 
-        if (!productId || !rating || !comment) {
+        if (!productId || rating === undefined || !comment) {
             return new NextResponse("Missing required fields", { status: 400 });
+        }
+        const ratingValue = Number(rating);
+        if (!Number.isInteger(ratingValue) || ratingValue < 1 || ratingValue > 5) {
+            return NextResponse.json(
+                { error: "Rating must be a whole number between 1 and 5" },
+                { status: 400 }
+            );
+        }
+        const commentText = typeof comment === "string" ? comment.trim() : "";
+        if (!commentText || commentText.length > 5000) {
+            return NextResponse.json(
+                { error: "Comment is required and must be 5000 characters or less" },
+                { status: 400 }
+            );
+        }
+        const product = await prisma.product.findUnique({
+            where: { id: String(productId) },
+            select: { id: true },
+        });
+        if (!product) {
+            return NextResponse.json({ error: "Product not found" }, { status: 404 });
+        }
+        const duplicate = await prisma.review.findFirst({
+            where: {
+                productId: String(productId),
+                userId: (session.user as any).id,
+                status: { in: ["PENDING", "APPROVED"] },
+            },
+            select: { id: true },
+        });
+        if (duplicate) {
+            return NextResponse.json(
+                { error: "You already reviewed this product. Your review is kept as written." },
+                { status: 409 }
+            );
         }
 
         const review = await prisma.review.create({
             data: {
                 productId,
-                rating: Number(rating),
-                comment,
+                rating: ratingValue,
+                comment: commentText,
                 userId: (session.user as any).id,
                 status: "PENDING", // Require admin approval
             },

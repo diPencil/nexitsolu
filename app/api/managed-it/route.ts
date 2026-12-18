@@ -5,20 +5,58 @@ import { prisma } from "@/lib/db/prisma";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { notifyAdmins } from "@/lib/messaging/notifications";
+import { emailField, nullableString, parseBody, requiredString, z } from "@/lib/shared/validation";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+import { logBusinessActivity } from "@/lib/activity/log-business-activity";
+
+const stringOrNumber = (label: string) =>
+    z
+        .union([z.string(), z.number()], { message: `${label} is required` })
+        .transform((value, ctx) => {
+            const text = String(value).trim();
+            if (!text || text.length > 100) {
+                ctx.addIssue({ code: "custom", message: `${label} is required` });
+                return z.NEVER;
+            }
+            return text;
+        });
+const managedItSchema = z.object({
+    companyName: requiredString(200, "Company name"),
+    industry: nullableString(200, "Industry"),
+    services: z
+        .union([z.array(z.string().max(200)).max(50), z.string().max(5000)])
+        .transform((value) =>
+            Array.isArray(value) ? value : value.trim() ? [value.trim()] : []
+        )
+        .refine((value) => value.length > 0, {
+            message: "Select at least one service",
+        }),
+    model: requiredString(100, "Support model"),
+    days: stringOrNumber("Days"),
+    hours: stringOrNumber("Hours"),
+    contactName: requiredString(200, "Contact name"),
+    email: emailField,
+    phone: requiredString(60, "Phone"),
+});
 
 export async function POST(req: Request) {
     try {
+        const limited = rateLimitGuard(
+            req,
+            "managed-it",
+            RATE_LIMITS.publicForm.limit,
+            RATE_LIMITS.publicForm.windowMs
+        );
+        if (limited) return limited;
+        const parsed = await parseBody(req, managedItSchema);
+        if (!parsed.ok) return parsed.response;
+        const data = parsed.data;
         const session = await getServerSession(authOptions);
-        const data = await req.json();
 
         let userId = (session?.user as any)?.id;
 
         // If guest submission (no session), find or create a user account
         if (!userId) {
-            if (!data.email) {
-                return new NextResponse("Email is required for guest submission", { status: 400 });
-            }
-
             // Never attach a guest request to an existing account based on
             // email alone (account pre-hijacking, risk R-10). The owner of
             // the account must log in first.
@@ -86,11 +124,21 @@ export async function POST(req: Request) {
             `طلب إدارة تقنية جديد من شركة ${data.companyName}`, `New managed IT request from ${data.companyName}`,
             "MANAGED_IT"
         );
+        await logBusinessActivity(
+            { id: userId, email: data.email, name: data.contactName, role: "COMPANY" },
+            {
+                action: "MANAGED_IT_CREATE",
+                summary: `Managed IT request from ${data.companyName} (${data.email})`,
+                resourceType: "ManagedITRequest",
+                resourceId: request.id,
+                req,
+            }
+        );
 
         return NextResponse.json(request);
     } catch (error) {
         console.error(error);
-        return new NextResponse("Internal Server Error", { status: 500 });
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }
 

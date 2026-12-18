@@ -1,0 +1,5 @@
+login 200 [ 390, 1, [] ]
+focus [ true, true, '3px solid rgb(0, 106, 255)' ]
+disabled emulation [ true, 'none' ]
+contact 200 [ 390, 3, [] ]
+store 200 [ 390, 117, [] ]

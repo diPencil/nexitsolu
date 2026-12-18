@@ -975,9 +975,9 @@ export function ProfileDashboardClient({
                                 {subscriptions.length > 0 ? (
                                     <div className="grid gap-4">
                                         {subscriptions.map((sub: any) => (
-                                            <div key={sub.id} className={`p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-900 border ${sub.status === 'ACTIVE' ? 'border-emerald-500/20' : 'border-red-500/20'} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between group hover:border-[#0066FF]/50 transition-all min-w-0`}>
+                                            <div key={sub.id} className={`p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-900 border ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'border-emerald-500/20' : 'border-red-500/20'} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between group hover:border-[#0066FF]/50 transition-all min-w-0`}>
                                                 <div className="flex items-center gap-4 min-w-0 text-start">
-                                                    <div className={`w-12 h-12 rounded-2xl ${sub.status === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.1)]' : 'bg-red-500/10 text-red-500 shadow-[0_0_20px_rgba(239,44,44,0.1)]'} flex items-center justify-center`}>
+                                                    <div className={`w-12 h-12 rounded-2xl ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.1)]' : 'bg-red-500/10 text-red-500 shadow-[0_0_20px_rgba(239,44,44,0.1)]'} flex items-center justify-center`}>
                                                         <Briefcase className="w-6 h-6" />
                                                     </div>
                                                     <div>
@@ -995,16 +995,16 @@ export function ProfileDashboardClient({
                                                             <p className="text-muted-foreground text-sm">
                                                                 {lang === 'ar' ? `ينتهي في: ${new Date(sub.endDate).toLocaleDateString('ar-EG')}` : `Expires: ${new Date(sub.endDate).toLocaleDateString()}`}
                                                             </p>
-                                                            <div className={`w-1 h-1 rounded-full ${sub.status === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
-                                                            <span className={`text-[10px] font-black uppercase tracking-widest ${sub.status === 'ACTIVE' ? 'text-emerald-500' : 'text-red-500'}`}>
-                                                                {sub.status === 'ACTIVE' ? (lang === 'ar' ? 'نشط' : 'ACTIVE') : (lang === 'ar' ? 'منتهي' : 'ENDED')}
+                                                            <div className={`w-1 h-1 rounded-full ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
+                                                            <span className={`text-[10px] font-black uppercase tracking-widest ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'text-emerald-500' : 'text-red-500'}`}>
+                                                                {(sub.effectiveStatus || sub.status) === 'ACTIVE' ? (lang === 'ar' ? 'نشط' : 'ACTIVE') : (sub.effectiveStatus === 'EXPIRED' ? (lang === 'ar' ? 'منتهي الصلاحية' : 'EXPIRED') : (lang === 'ar' ? 'منتهي' : 'ENDED'))}
                                                             </span>
                                                         </div>
                                                     </div>
                                                 </div>
                                                 <div className="text-start sm:text-end shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t border-white/5 sm:border-0">
-                                                    <p className={`text-xl font-black ${sub.status === 'ACTIVE' ? 'text-[#0066FF]' : 'text-muted-foreground'}`}>{sub.amount} {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
-                                                    <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${sub.status === 'ACTIVE' ? 'bg-[#0066FF]/10 text-[#0066FF]' : 'bg-red-500/5 text-red-500'}`}>
+                                                    <p className={`text-xl font-black ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'text-[#0066FF]' : 'text-muted-foreground'}`}>{sub.amount} {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                                                    <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'bg-[#0066FF]/10 text-[#0066FF]' : 'bg-red-500/5 text-red-500'}`}>
                                                         {sub.type}
                                                     </span>
                                                 </div>
@@ -1076,7 +1076,7 @@ export function ProfileDashboardClient({
                                         <p className="text-muted-foreground text-sm max-w-sm mx-auto">
                                             {lang === 'ar' ? 'الطلبات التي ترسلها من صفحة خدمات Managed IT ستظهر هنا لمتابعة حالتها.' : 'Requests you send from the Managed IT services page will appear here to track their status.'}
                                         </p>
-                                        <Link href="/services/managed-it" className="mt-6 inline-block px-6 py-2.5 rounded-full bg-[#0066FF] text-foreground text-sm font-bold shadow-lg shadow-blue-500/25 transition-transform hover:scale-105">
+                                        <Link href="/services/managed-it" className="nexit-primary mt-6">
                                             {lang === 'ar' ? 'إرسال طلب جديد' : 'Send New Request'}
                                         </Link>
                                     </div>
@@ -1154,7 +1154,7 @@ export function ProfileDashboardClient({
                                                             goToTab("track");
                                                             handleTrackOrder(undefined, order.id);
                                                         }}
-                                                        className="flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#0066FF] text-foreground text-[10px] font-black uppercase tracking-widest hover:bg-white hover:text-black transition-all shadow-[0_0_20px_rgba(0,102,255,0.2)]"
+                                                        className="nexit-primary nexit-primary-sm flex"
                                                     >
                                                         <Clock className="w-3.5 h-3.5" />
                                                         {lang === 'ar' ? 'تتبع' : 'Track'}
@@ -1188,7 +1188,7 @@ export function ProfileDashboardClient({
                                                         setIsClosed(false);
                                                         setCloseReason(null);
                                                     }}
-                                                    className="w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 sm:py-2 rounded-full bg-[#0066FF] hover:bg-blue-600 text-foreground text-[10px] font-black uppercase tracking-widest transition-all hover:scale-[1.02] sm:hover:scale-105 flex items-center gap-2 shadow-[0_0_20px_rgba(0,102,255,0.2)]"
+                                                    className="nexit-primary nexit-primary-sm w-full sm:w-auto flex"
                                                 >
                                                     <Plus className="w-3.5 h-3.5" />
                                                     {lang === 'ar' ? 'محادثة جديدة' : 'New Chat'}
@@ -1218,7 +1218,7 @@ export function ProfileDashboardClient({
                                                             setIsClosed(false);
                                                             setCloseReason(null);
                                                         }}
-                                                        className="px-8 py-3 rounded-full bg-[#0066FF] text-foreground font-bold hover:scale-105 transition-transform inline-flex items-center gap-2 shadow-lg shadow-blue-500/20"
+                                                        className="nexit-primary"
                                                     >
                                                         <Plus className="w-5 h-5" />
                                                         {lang === 'ar' ? 'ابدأ محادثة الآن' : 'Start Chat Now'}
@@ -1335,7 +1335,7 @@ export function ProfileDashboardClient({
                                                         setIsClosed(false);
                                                         setCloseReason(null);
                                                     }}
-                                                    className="px-8 py-3 rounded-full bg-[#0066FF] text-foreground font-bold hover:bg-blue-600 transition-all shadow-lg shadow-blue-500/20"
+                                                    className="nexit-primary"
                                                 >
                                                     {lang === 'ar' ? 'فتح تذكرة جديدة' : 'Open New Ticket'}
                                                 </button>
@@ -1395,7 +1395,7 @@ export function ProfileDashboardClient({
                                         <button 
                                             type="submit" 
                                             disabled={isTracking}
-                                            className="w-full sm:w-auto shrink-0 px-6 sm:px-8 py-3.5 rounded-2xl bg-[#0066FF] hover:bg-blue-600 text-foreground font-bold transition-all disabled:opacity-50 hover:scale-[1.02]"
+                                            className="nexit-primary w-full sm:w-auto shrink-0 disabled:opacity-50"
                                         >
                                             {isTracking ? <Loader2 className="w-5 h-5 animate-spin"/> : (lang === 'ar' ? 'بحث' : 'Track')}
                                         </button>
@@ -1563,7 +1563,7 @@ export function ProfileDashboardClient({
                                         </div>
                                     </div>
 
-                                    <button disabled={isUpdatingPassword} type="submit" className="w-full mt-6 flex items-center justify-center gap-2 py-3 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-foreground font-bold transition-all disabled:opacity-50 hover:scale-[1.02]">
+                                    <button disabled={isUpdatingPassword} type="submit" className="nexit-primary w-full mt-6 flex disabled:opacity-50">
                                         {isUpdatingPassword ? <Loader2 className="w-5 h-5 animate-spin"/> : (lang === 'ar' ? 'حفظ التغييرات' : 'Save Changes')}
                                     </button>
                                 </form>
@@ -1607,7 +1607,7 @@ export function ProfileDashboardClient({
                                                     </div>
                                                     <button 
                                                         onClick={() => setViewInvoice(inv)}
-                                                        className="px-6 py-2.5 rounded-xl bg-[#0066FF] text-foreground text-xs font-black uppercase tracking-widest hover:bg-blue-600 transition-all shadow-lg shadow-blue-500/20"
+                                                        className="nexit-primary nexit-primary-sm"
                                                     >
                                                         {lang === 'ar' ? 'عرض الفاتورة' : 'View Invoice'}
                                                     </button>
@@ -1631,7 +1631,7 @@ export function ProfileDashboardClient({
                                         <Heart className="w-16 h-16 text-foreground/50 mx-auto mb-6" />
                                         <h3 className="text-white font-bold text-xl mb-2">{lang === 'ar' ? 'قائمتك فارغة' : 'Your favorites are empty'}</h3>
                                         <p className="text-muted-foreground mb-4 md:mb-8">{lang === 'ar' ? 'اضغط على أيقونة القلب في المتجر لإضافة منتجات هنا.' : 'Click the heart icon in the store to add products here.'}</p>
-                                        <Link href="/store" className="px-8 py-3 rounded-full bg-[#0066FF] text-foreground font-bold hover:scale-105 transition-transform inline-block">
+                                        <Link href="/store" className="nexit-primary">
                                             {lang === 'ar' ? 'اكتشف المنتجات' : 'Explore Products'}
                                         </Link>
                                     </div>
@@ -1687,7 +1687,7 @@ export function ProfileDashboardClient({
                                         <ShoppingBag className="w-16 h-16 text-foreground/50 mx-auto mb-6" />
                                         <h3 className="text-white font-bold text-xl mb-2">{lang === 'ar' ? 'قائمة الأماني فارغة' : 'Your wishlist is empty'}</h3>
                                         <p className="text-muted-foreground mb-4 md:mb-8">{lang === 'ar' ? 'اضغط على زر الحقيبة الصغير في المنتج لحفظه هنا.' : 'Click the small bag icon in the product to save it here.'}</p>
-                                        <Link href="/store" className="px-8 py-3 rounded-full bg-[#0066FF] text-foreground font-bold hover:scale-105 transition-transform inline-block">
+                                        <Link href="/store" className="nexit-primary">
                                             {lang === 'ar' ? 'اكتشف المنتجات' : 'Explore Products'}
                                         </Link>
                                     </div>
@@ -2002,7 +2002,7 @@ export function ProfileDashboardClient({
                                     <button
                                         type="submit"
                                         disabled={isUpdatingProfile}
-                                        className="w-full h-15 rounded-2xl bg-[#0066FF] hover:bg-white hover:text-black text-foreground font-black text-lg transition-all group shadow-[0_20px_40px_rgba(0,102,255,0.2)] flex items-center justify-center gap-3 disabled:opacity-50"
+                                        className="nexit-primary nexit-primary-lg w-full group flex disabled:opacity-50"
                                     >
                                         {isUpdatingProfile ? <Loader2 className="w-6 h-6 animate-spin" /> : (
                                             <>
@@ -2164,7 +2164,7 @@ export function ProfileDashboardClient({
                                     </button>
                                     <button 
                                         onClick={() => window.print()}
-                                        className="flex items-center gap-2 bg-[#0066FF] text-foreground px-8 py-2.5 rounded-xl text-sm font-bold hover:bg-blue-600 transition-all shadow-lg shadow-blue-500/20"
+                                        className="nexit-primary flex"
                                     >
                                         <DollarSign className="w-4 h-4" />
                                         {lang === 'ar' ? 'طباعة / تحميل' : 'Print / Download'}

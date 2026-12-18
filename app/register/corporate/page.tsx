@@ -4,9 +4,10 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { User, Mail, Lock, Building2, Briefcase, Phone, MapPin, Loader2, ArrowRight } from "lucide-react"
+import { User, Mail, Lock, Building2, Briefcase, Phone, MapPin, Loader2 } from "lucide-react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
+import { readPublicError } from "@/lib/shared/public-form-error"
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -44,8 +45,13 @@ export default function CorporateRegisterPage() {
                 toast.success(lang === 'ar' ? "تم إنشاء حساب الشركة بنجاح!" : "Corporate account created successfully!")
                 router.push("/login")
             } else {
-                const errText = await res.text()
-                toast.error(errText || (lang === 'ar' ? "فشل إنشاء الحساب." : "Failed to create account."))
+                toast.error(
+                    await readPublicError(
+                        res,
+                        lang,
+                        lang === 'ar' ? "فشل إنشاء الحساب." : "Failed to create account."
+                    )
+                )
             }
         } catch (err) {
             toast.error(lang === 'ar' ? "حدث خطأ ما." : "Something went wrong.")
@@ -201,7 +207,8 @@ export default function CorporateRegisterPage() {
                             <input
                                 type="password"
                                 required
-                                placeholder={lang === 'ar' ? 'كلمة المرور' : 'Password'}
+                                minLength={8}
+                                placeholder={lang === 'ar' ? 'كلمة المرور (8 أحرف على الأقل)' : 'Password (at least 8 characters)'}
                                 className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-6' : 'pl-12 pr-6'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
                                 value={formData.password}
                                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -212,14 +219,13 @@ export default function CorporateRegisterPage() {
                         <button
                             type="submit"
                             disabled={isLoading}
-                            className="md:col-span-2 w-full py-4 rounded-2xl bg-primary text-primary-foreground font-bold hover:bg-blue-600 transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
+                            className="nexit-primary nexit-primary-lg md:col-span-2 w-full flex disabled:opacity-50 mt-2"
                         >
                             {isLoading ? (
                                 <Loader2 className="w-5 h-5 animate-spin" />
                             ) : (
                                 <>
                                     <span>{lang === 'ar' ? 'تسجيل الشركة' : 'Register Company'}</span>
-                                    <ArrowRight className={`w-5 h-5 ${lang === 'ar' ? 'rotate-180' : ''}`} />
                                 </>
                             )}
                         </button>

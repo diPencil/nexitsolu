@@ -1,0 +1,144 @@
+/* From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/curly-crab-71
+MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
+/* Preserve layout utilities such as hidden, flex and w-full on callers. */
+@layer components {
+  .nexit-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.nexit-primary {
+  --rim: 4px;
+  --pressed-rim: 2.5px;
+  --arrow: 26px;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: var(--rim) solid var(--action-rim);
+  border-radius: 50px;
+  background: var(--action-blue);
+  color: white;
+  font-size: .875rem;
+  font-weight: 700;
+  letter-spacing: .5px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+  transition: all .3s;
+}
+
+.nexit-primary-sm {
+  --rim: 3px;
+  --pressed-rim: 2px;
+  --arrow: 19px;
+  gap: 4px;
+  min-height: 34px;
+  padding: 5px 9px;
+  font-size: .75rem;
+  letter-spacing: .25px;
+}
+
+.nexit-primary-lg {
+  --rim: 5px;
+  --pressed-rim: 3px;
+  --arrow: 32px;
+  min-height: 54px;
+  padding: 10px 20px;
+  font-size: 1rem;
+}
+
+.nexit-primary-display {
+  --rim: 8px;
+  --pressed-rim: 5px;
+  --arrow: 50px;
+  height: auto;
+  padding: 16px 32px;
+  font-size: 1.7em;
+  letter-spacing: 1px;
+}
+
+.nexit-primary::after {
+  content: "";
+  flex: none;
+  width: var(--arrow);
+  height: calc(var(--arrow) * .6);
+  margin-top: calc(var(--arrow) * .1);
+  background: center / contain no-repeat url("/nexit-curly-arrow.svg");
+  transform-origin: left;
+}
+
+.nexit-primary:dir(rtl) {
+  letter-spacing: normal;
+}
+
+.nexit-primary:dir(rtl)::after {
+  scale: -1 1;
+  transform-origin: center;
+}
+
+.nexit-primary:focus-visible {
+  outline: 3px solid var(--action-blue);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+
+.nexit-primary:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.nexit-primary:has(.animate-spin)::after {
+  display: none;
+}
+
+.nexit-primary:not(:disabled, [aria-disabled="true"]):hover {
+  border-color: var(--action-rim-hover);
+  background: var(--action-blue-hover);
+}
+
+.nexit-primary:not(:disabled, [aria-disabled="true"]):active {
+  border: var(--pressed-rim) solid var(--action-rim);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nexit-primary:not(:disabled, [aria-disabled="true"]):hover::after {
+    animation: nexit-jello-vertical .9s both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nexit-primary { transition: none; }
+}
+
+@keyframes nexit-jello-vertical {
+  0%, 100% { transform: scale3d(1, 1, 1); }
+  30% { transform: scale3d(.75, 1.25, 1); }
+  40% { transform: scale3d(1.25, .75, 1); }
+  50% { transform: scale3d(.85, 1.15, 1); }
+  65% { transform: scale3d(1.05, .95, 1); }
+  75% { transform: scale3d(.95, 1.05, 1); }
+}

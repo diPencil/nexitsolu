@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/actions/button"
 import { Input } from "@/components/ui/forms/input"
 import { Textarea } from "@/components/ui/forms/textarea"
 import Link from "next/link"
+import { readPublicError } from "@/lib/shared/public-form-error"
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
     <svg viewBox="0 0 24 24" className={className} fill="currentColor">
@@ -42,7 +43,13 @@ export default function ContactPage() {
                 setSent(true)
                 toast.success(lang === "ar" ? "تم إرسال رسالتك بنجاح!" : "Message sent successfully!")
             } else {
-                toast.error(lang === "ar" ? "حدث خطأ أثناء الإرسال" : "Failed to send message");
+                toast.error(
+                    await readPublicError(
+                        res,
+                        lang,
+                        lang === "ar" ? "حدث خطأ أثناء الإرسال" : "Failed to send message"
+                    )
+                );
             }
         } catch (error) {
             toast.error(lang === "ar" ? "حدث خطأ غير متوقع" : "An unexpected error occurred");

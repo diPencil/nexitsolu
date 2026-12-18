@@ -55,7 +55,7 @@ export function PageHero({ title, subtitle, badge, cta }: PageHeroProps) {
                     >
                         <a
                             href={cta.href}
-                            className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-accent text-white font-bold text-sm hover:opacity-90 transition-all shadow-lg shadow-accent/20"
+                            className="nexit-primary nexit-primary-lg"
                         >
                             {cta.label}
                         </a>

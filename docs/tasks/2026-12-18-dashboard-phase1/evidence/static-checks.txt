@@ -1,0 +1,12 @@
+Static checks on Windows after applying Phase 1:
+- npx tsc --noEmit: same 3 baseline errors, 0 new
+  (profile-dashboard-client TS2367, sections/tools TS2304,
+  activity-log TS2322).
+- python docs/scripts/verify-project.py: PASS, 0 failures,
+  0 warnings, 104 links checked.
+- python docs/scripts/check-ui-controls.py: 181 raw controls in
+  34 files, unchanged.
+- Em dash character in changed files (UTF-8 read): 0.
+- Home page http://localhost:3000/: 200. Dev server left running.
+- Git: main ce49977, 119 status entries (pre-existing uncommitted
+  work plus Phase 0, Phase 1, and docs). No commit, no push.

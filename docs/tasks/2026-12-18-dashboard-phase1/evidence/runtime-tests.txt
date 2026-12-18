@@ -1,0 +1,66 @@
+PASS home 200 got 200
+PASS temp admin login 
+INFO stats before totalRevenue=181548 bookedGross=184448 orders=0 invoices=153548 subs=28000
+PASS invoice create 2xx got 200 
+PASS invoice totals server recomputed 250/250 amount=250 subtotal=250
+PASS negative invoice item 400 got 400
+PASS discount over total 400 got 400
+PASS pending invoice 500 created got 200 500
+PASS invoice PENDING to PAID ok got 200
+PASS paid invoice edit 409 got 409 This invoice is PAID and is locked. It cannot be edited or deleted. Create a new invoice to correct it.
+PASS paid invoice delete 409 got 409
+PASS paid invoice terminal exit 409 got 409
+PASS invoice PDF 200 (amount due fixed Phase 0) got 200
+PASS quotation totals server recomputed 400 got 200 amount=400
+PASS quotation mass assignment ignored userId ok=true no=P1Q-1797552797361
+PASS quotation PATCH amount recomputed 300 amount=300
+PASS quotation approve ok got 200
+PASS approved quotation edit 409 got 409
+PASS approved quotation delete 409 got 409
+PASS approved quotation send 409 no SMTP got 409
+PASS approved quotation terminal exit 409 got 409
+PASS order PENDING to DELIVERED illegal 409 got 409
+PASS order invalid status 400 got 400
+PASS order to PROCESSING ok got 200
+PASS order same-status repeat no duplicate notification notif 1 to 1
+PASS cancel restocks 7 to 10 got 200 stock=10
+PASS repeat cancel restocks once only got 200 stock=10
+PASS cancelled order terminal exit 409 got 409
+PASS active shipping zone exists for COD test cairo
+PASS COD order created got 200 
+PASS COD paidAmount honest 0 before delivery paidAmount=0 total=300
+PASS COD order to PROCESSING got 200 
+PASS COD order to SHIPPED got 200 
+PASS COD order to DELIVERED got 200 
+PASS COD paidAmount full only after delivery paidAmount=300 expected=300
+PASS delivered order terminal exit 409 got 409
+PASS active subscription service exists IT_ACCELERATORS
+PASS subscription negative amount 400 got 400
+PASS subscription negative duration 400 got 400
+PASS subscription created 1000 got 200 
+PASS subscription invalid status 400 got 400
+PASS subscription end ok got 200
+PASS reactivate without duration 409 got 409
+PASS reactivate with duration sets future endDate got 200 end=2027-02-18T00:13:43.477Z
+PASS revenue collected delta hand-computed delta=1550 expected=1550 (250 paid invoice + 1000 subscription + 300 COD delivered; pending 500 invoice excluded)
+INFO stats after fixtures totalRevenue=183098 bookedGross=186498 orders=300 invoices=153798 subs=29000
+PASS purchase PAID zero paid 400 got 400
+PASS purchase overpaid 400 got 400
+PASS pending purchase no stock change got 200 stock 9 to 9
+PASS purchase complete adds stock once got 200 stock=14 expected=14
+PASS completed purchase terminal 409 got 409
+PASS purchase pay later partial remaining 80 got 200 remaining=80
+PASS contact UNREAD to REPLIED ok got 200
+PASS contact REPLIED terminal 409 got 409
+PASS tech PENDING to CLOSED ok got 200
+PASS tech CLOSED terminal 409 got 409
+PASS managed ACCEPTED ok got 200
+PASS managed ACCEPTED terminal 409 got 409
+PASS review invalid status 400 got 400
+PASS review APPROVED to HIDDEN ok got 200
+PASS conversation close sets closedAt got 200 closedAt=2026-12-18T00:14:00.943Z
+PASS conversation repeat close idempotent closedAt got 200
+PASS admin reply to closed conversation 409 got 409
+CLEANUP marker users remaining=0 marker products remaining=0
+RESULT 61 pass, 0 fail
+

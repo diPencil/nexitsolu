@@ -7,6 +7,7 @@ import {
     logBusinessActivity,
     sessionUser,
 } from "@/lib/activity/log-business-activity";
+import { issueNumber } from "@/lib/shared/numbering";
 
 export async function GET(req: Request) {
     try {
@@ -49,10 +50,32 @@ export async function POST(req: Request) {
             return new NextResponse("Unauthorized", { status: 401 });
         }
 
-        const { content } = await req.json();
-
-        if (!content) {
-            return new NextResponse("Missing content", { status: 400 });
+        const body = await req.json().catch(() => null);
+        const content =
+            typeof body?.content === "string" ? body.content.trim() : "";
+        if (!content || content.length > 10000) {
+            return NextResponse.json(
+                { error: "Message is required and must be 10000 characters or less" },
+                { status: 400 }
+            );
+        }
+        // Replying into a named closed ticket is blocked, consistent
+        // with the admin side (B-20). Without a conversation id a
+        // new ticket opens, which is the honest reopen path.
+        if (typeof body?.conversationId === "string" && body.conversationId) {
+            const named = await prisma.conversation.findUnique({
+                where: { id: body.conversationId },
+                select: { userId: true, status: true },
+            });
+            if (!named || named.userId !== (session.user as any).id) {
+                return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+            }
+            if (named.status === "CLOSED") {
+                return NextResponse.json(
+                    { error: "This conversation is CLOSED and cannot be answered. Start a new message to open a new ticket." },
+                    { status: 409 }
+                );
+            }
         }
 
         const userId = (session.user as any).id;
@@ -67,17 +90,37 @@ export async function POST(req: Request) {
         });
 
         if (!conversation) {
-            // Create a new ticket with a unique ID
-            const ticketCount = await prisma.conversation.count();
-            const ticketId = `NEX-${1000 + ticketCount + 1}`;
-            
-            conversation = await prisma.conversation.create({
-                data: {
-                    userId,
-                    ticketId,
-                    status: "OPEN"
+            // Phase 3 numbering (C-04): sequential server-issued
+            // ticket number recorded in the activity log, so a
+            // deleted ticket number is never reused. The unique
+            // constraint is the backstop; collisions retry.
+            let created = null;
+            for (let attempt = 0; attempt < 10 && !created; attempt++) {
+                try {
+                    created = await prisma.$transaction(async (tx) => {
+                        const ticketId = await issueNumber(tx, "ticket", {
+                            id: userId,
+                            role: (session.user as any).role,
+                        });
+                        return tx.conversation.create({
+                            data: {
+                                userId,
+                                ticketId,
+                                status: "OPEN",
+                            },
+                        });
+                    });
+                } catch (error: any) {
+                    if (error?.code !== "P2002" || attempt === 9) throw error;
                 }
-            });
+            }
+            if (!created) {
+                return NextResponse.json(
+                    { error: "Could not open a support ticket. Please try again." },
+                    { status: 500 }
+                );
+            }
+            conversation = created;
         }
 
         // Find an admin to receive the message

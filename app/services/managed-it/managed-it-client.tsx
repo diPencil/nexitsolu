@@ -9,12 +9,13 @@ import { useSession } from "next-auth/react"
 import Link from "next/link"
 import {
     Building2, Clock, Calendar, ShieldCheck,
-    Briefcase, MessageSquare, ArrowRight, CheckCircle2,
+    Briefcase, MessageSquare, CheckCircle2,
     Monitor, Cpu, Globe, Zap, Users, UserCheck, ArrowLeft,
     Lock, ShieldAlert, ArrowUpRight, ChevronRight, ChevronLeft
 } from "lucide-react"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { Card } from "@/components/ui/data-display/card"
+import { readPublicError } from "@/lib/shared/public-form-error"
 
 export default function ManagedITClient() {
     const { lang, t } = useLanguage()
@@ -86,8 +87,13 @@ export default function ManagedITClient() {
                 // The team contacts the guest using the submitted details.
                 setIsSuccess(true)
             } else {
-                const err = await res.json().catch(() => null)
-                alert(err?.error || t("services_pages.managed_it.error_login"))
+                alert(
+                    await readPublicError(
+                        res,
+                        lang,
+                        t("services_pages.managed_it.error_login")
+                    )
+                )
             }
         } catch (error) {
             console.error("Submission error:", error)
@@ -180,13 +186,12 @@ export default function ManagedITClient() {
                                         </div>
                                         <Link
                                             href={(session?.user as any)?.role === 'ADMIN' ? '/admin' : '/profile'}
-                                            className="w-full inline-flex items-center justify-center gap-3 px-8 py-5 rounded-3xl bg-accent text-white font-black text-sm uppercase tracking-widest hover:bg-accent/90 transition-all shadow-xl shadow-accent/20 group"
+                                            className="nexit-primary w-full group"
                                         >
                                             {(session?.user as any)?.role === 'ADMIN'
                                                 ? t("services_pages.managed_it.auth.admin_panel")
                                                 : t("services_pages.managed_it.auth.my_dashboard")
                                             }
-                                            <ArrowRight className={`w-4 h-4 transition-transform group-hover:translate-x-2 ${lang === 'ar' ? 'rotate-180 group-hover:-translate-x-2' : ''}`} />
                                         </Link>
                                     </motion.div>
                                 ) : (
@@ -253,7 +258,7 @@ export default function ManagedITClient() {
                              <ShieldCheck className="absolute -bottom-10 -right-10 w-48 h-48 text-white/5 rotate-12 group-hover:scale-110 transition-transform duration-1000" />
                              <div className="flex items-center gap-6 relative z-10">
                                 <div className="w-20 h-20 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-2xl">
-                                    <span className="text-white text-3xl font-black">{t("services_pages.managed_it.iso_count")}</span>
+                                    <ShieldCheck className="w-10 h-10 text-white" aria-hidden="true" />
                                 </div>
                                 <div className="text-white">
                                     <p className="text-sm font-black uppercase tracking-[0.2em] opacity-70">{t("services_pages.managed_it.iso_badge")}</p>
@@ -316,7 +321,7 @@ export default function ManagedITClient() {
                                                     {t("services_pages.managed_it.form.success.desc")}
                                                 </p>
                                                 <div className="flex flex-col sm:flex-row gap-6 w-full sm:w-auto">
-                                                    <Link href="/" className="px-12 py-5 rounded-2xl bg-accent text-white font-black text-sm uppercase tracking-widest shadow-2xl shadow-accent/20 hover:scale-105 transition-transform">
+                                                    <Link href="/" className="nexit-primary nexit-primary-lg">
                                                         {t("services_pages.managed_it.form.success.return_home")}
                                                     </Link>
                                                     <button onClick={() => { setIsSuccess(false); setStep(1); }} className="px-12 py-5 rounded-2xl bg-bg-primary border border-border-color text-text-primary font-black text-sm uppercase tracking-widest hover:border-accent/40 transition-all">
@@ -573,19 +578,17 @@ export default function ManagedITClient() {
                                             <button
                                                 onClick={nextStep}
                                                 disabled={step === 1 && formData.services.length === 0}
-                                                className="px-14 py-5 rounded-2xl bg-accent text-white font-black uppercase tracking-widest text-sm hover:bg-accent/90 transition-all flex items-center gap-4 group/next disabled:opacity-40 disabled:cursor-not-allowed shadow-2xl shadow-accent/10 hover:scale-105"
+                                                className="nexit-primary flex group/next disabled:opacity-40 disabled:cursor-not-allowed"
                                             >
                                                 {t("services_pages.managed_it.form.footer.next")}
-                                                {lang === 'ar' ? <ChevronLeft className="w-5 h-5 group-hover/next:-translate-x-2 transition-transform" /> : <ChevronRight className="w-5 h-5 group-hover/next:translate-x-2 transition-transform" />}
                                             </button>
                                         ) : (
                                             <button
                                                 onClick={handleSubmit}
                                                 disabled={isSubmitting || !formData.industry || !formData.contactName}
-                                                className="px-14 py-5 rounded-2xl bg-accent text-white font-black uppercase tracking-widest text-sm hover:bg-accent/90 transition-all flex items-center gap-4 group/submit shadow-4xl shadow-accent/30 hover:scale-105 disabled:opacity-50"
+                                                className="nexit-primary flex group/submit disabled:opacity-50"
                                             >
                                                 {isSubmitting ? t("services_pages.managed_it.form.footer.submitting") : t("services_pages.managed_it.form.footer.confirm")}
-                                                {!isSubmitting && <ArrowUpRight className="w-5 h-5" />}
                                             </button>
                                         )}
                                     </div>

@@ -152,7 +152,7 @@ export function CartModal({ isOpen, onClose }: CartModalProps) {
                                             onClose()
                                             router.push('/store/checkout')
                                         }}
-                                        className="h-12 rounded-xl bg-[#0066FF] hover:bg-blue-600 text-foreground text-xs font-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20"
+                                        className="nexit-primary nexit-primary-sm flex"
                                     >
                                         <CreditCard className="w-3.5 h-3.5" />
                                         {lang === 'ar' ? 'الدفع' : 'Checkout'}

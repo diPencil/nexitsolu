@@ -103,10 +103,9 @@ function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lan
                                     <Link
                                         href={`/resources/it-infrastructure/${serviceKey}`}
                                         onClick={(e) => e.stopPropagation()}
-                                        className="inline-flex items-center justify-center gap-4 px-14 py-6 rounded-3xl bg-accent text-white font-black text-sm uppercase tracking-[0.3em] hover:scale-105 transition-all shadow-4xl shadow-accent/20 group/btn"
+                                        className="nexit-primary nexit-primary-lg group/btn"
                                     >
                                         {lang === "ar" ? "استكشف الخدمة بالكامل" : "Explore Global Service"}
-                                        <ArrowUpRight className="w-6 h-6 transition-transform group-hover/btn:translate-x-2 group-hover/btn:-translate-y-2" />
                                     </Link>
                                 </div>
                             </div>

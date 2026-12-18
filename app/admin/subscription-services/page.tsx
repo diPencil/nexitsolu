@@ -2,20 +2,16 @@
 
 import { useState, useEffect, useRef } from "react"
 import { motion } from "framer-motion"
-import {
-    Layers,
-    Plus,
-    Loader2,
-    Pencil,
-    Trash2,
-    X,
-    ArrowLeft,
-} from "lucide-react"
+import { Layers, Plus, Loader2, Pencil, Trash2, X, ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
+import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch"
+import { AdminPagination, type PaginatedList } from "@/components/feedback/admin-pagination"
+import { Input } from "@/components/ui/forms/input"
+import { Label } from "@/components/ui/forms/label"
 
 type Row = {
     id: string
@@ -33,6 +29,11 @@ export default function AdminSubscriptionServicesPage() {
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
+    const [search, setSearch] = useState("")
+    const [page, setPage] = useState(1)
+    const [total, setTotal] = useState(0)
+    const [totalPages, setTotalPages] = useState(1)
+    const [allCount, setAllCount] = useState(0)
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
     const [deleteLabels, setDeleteLabels] = useState<{
         ar: string
@@ -51,12 +52,16 @@ export default function AdminSubscriptionServicesPage() {
     const load = async () => {
         setIsLoading(true)
         try {
-            const res = await fetch("/api/admin/subscription-services")
-            if (res.ok) {
-                const data = await res.json()
-                setRows(Array.isArray(data) ? data : [])
+            const result = await adminFetch<PaginatedList<Row>>(`/api/admin/subscription-services?page=${page}&pageSize=20${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ""}`)
+            if (result.ok && result.data) {
+                setRows(ensureArray<Row>(result.data.items))
+                setTotal(result.data.total ?? 0)
+                setTotalPages(result.data.totalPages ?? 1)
+                const summary = result.data.summary as { allCount?: number } | undefined
+                setAllCount(summary?.allCount ?? result.data.total ?? 0)
             } else {
-                toast.error(lang === "ar" ? "فشل التحميل" : "Failed to load")
+                setRows([])
+                toastAdminError(result.error, lang === "ar" ? "فشل التحميل" : "Failed to load")
             }
         } catch {
             toast.error(lang === "ar" ? "فشل التحميل" : "Failed to load")
@@ -66,8 +71,12 @@ export default function AdminSubscriptionServicesPage() {
     }
 
     useEffect(() => {
-        load()
-    }, [])
+        const timer = setTimeout(() => {
+            load()
+        }, 300)
+        return () => clearTimeout(timer)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, search])
 
     const openCreate = () => {
         setEditingId(null)
@@ -75,7 +84,7 @@ export default function AdminSubscriptionServicesPage() {
             key: "",
             nameEn: "",
             nameAr: "",
-            sortOrder: String(rows.length),
+            sortOrder: String(allCount),
             active: true,
         })
         setIsModalOpen(true)
@@ -109,7 +118,7 @@ export default function AdminSubscriptionServicesPage() {
         setIsSaving(true)
         try {
             if (editingId) {
-                const res = await fetch(
+                const result = await adminFetch(
                     `/api/admin/subscription-services/${editingId}`,
                     {
                         method: "PATCH",
@@ -122,14 +131,13 @@ export default function AdminSubscriptionServicesPage() {
                         }),
                     }
                 )
-                const err = await res.json().catch(() => ({}))
-                if (!res.ok) {
-                    toast.error(err.error || "Error")
+                if (!result.ok) {
+                    toastAdminError(result.error, lang === "ar" ? "فشل التحديث" : "Failed to update")
                     return
                 }
                 toast.success(lang === "ar" ? "تم التحديث" : "Updated")
             } else {
-                const res = await fetch("/api/admin/subscription-services", {
+                const result = await adminFetch("/api/admin/subscription-services", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -140,9 +148,8 @@ export default function AdminSubscriptionServicesPage() {
                         active: form.active,
                     }),
                 })
-                const err = await res.json().catch(() => ({}))
-                if (!res.ok) {
-                    toast.error(err.error || "Error")
+                if (!result.ok) {
+                    toastAdminError(result.error, lang === "ar" ? "فشلت الإضافة" : "Failed to add")
                     return
                 }
                 toast.success(lang === "ar" ? "تمت الإضافة" : "Added")
@@ -150,7 +157,7 @@ export default function AdminSubscriptionServicesPage() {
             setIsModalOpen(false)
             load()
         } catch {
-            toast.error("Error")
+            toast.error(lang === "ar" ? "حدث خطأ" : "Error")
         } finally {
             setIsSaving(false)
         }
@@ -170,21 +177,20 @@ export default function AdminSubscriptionServicesPage() {
 
     const executeConfirmedDelete = async () => {
         const r = pendingDeleteRow.current
-        pendingDeleteRow.current = null
-        setDeleteDialogOpen(false)
-        setDeleteLabels(null)
         if (!r) return
         try {
-            const res = await fetch(`/api/admin/subscription-services/${r.id}`, {
+            const result = await adminFetch(`/api/admin/subscription-services/${r.id}`, {
                 method: "DELETE",
             })
-            if (res.status === 204) {
+            if (result.ok) {
+                pendingDeleteRow.current = null
+                setDeleteDialogOpen(false)
+                setDeleteLabels(null)
                 toast.success(lang === "ar" ? "تم الحذف" : "Deleted")
                 load()
                 return
             }
-            const err = await res.json().catch(() => ({}))
-            if (err.error === "SERVICE_IN_USE") {
+            if (result.error === "SERVICE_IN_USE") {
                 toast.error(
                     lang === "ar"
                         ? "لا يمكن الحذف: توجد اشتراكات تستخدم هذه الخدمة."
@@ -192,9 +198,9 @@ export default function AdminSubscriptionServicesPage() {
                 )
                 return
             }
-            toast.error(err.message || err.error || "Error")
+            toastAdminError(result.error, lang === "ar" ? "فشل الحذف" : "Failed to delete")
         } catch {
-            toast.error("Error")
+            toast.error(lang === "ar" ? "فشل الحذف" : "Failed to delete")
         }
     }
 
@@ -231,6 +237,15 @@ export default function AdminSubscriptionServicesPage() {
                 </Button>
             </div>
 
+            <Input
+                type="text"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+                placeholder={lang === "ar" ? "ابحث في الخدمات..." : "Search services..."}
+                className="w-full sm:w-80 rounded-2xl"
+                aria-label={lang === "ar" ? "بحث" : "Search"}
+            />
+
             {isLoading ? (
                 <div className="py-20 flex justify-center">
                     <Loader2 className="w-8 h-8 animate-spin text-[#0066FF]" />
@@ -266,7 +281,7 @@ export default function AdminSubscriptionServicesPage() {
                                 {lang === "ar" ? "ترتيب" : "Order"}: {r.sortOrder}
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                                <Button
+                                <Button aria-label={lang === "ar" ? "تعديل" : "Edit"}
                                     type="button"
                                     variant="outline"
                                     size="sm"
@@ -276,7 +291,7 @@ export default function AdminSubscriptionServicesPage() {
                                 >
                                     <Pencil className="w-4 h-4" />
                                 </Button>
-                                <Button
+                                <Button aria-label={lang === "ar" ? "حذف" : "Delete"}
                                     type="button"
                                     variant="outline"
                                     size="sm"
@@ -292,8 +307,15 @@ export default function AdminSubscriptionServicesPage() {
                 </div>
             )}
 
+            <AdminPagination
+                page={page}
+                totalPages={totalPages}
+                total={total}
+                lang={lang}
+                onPageChange={setPage}
+            />
             {isModalOpen && (
-                <div className="fixed inset-0 z-101 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
+                <div role="dialog" aria-modal="true" aria-label={lang === 'ar' ? "حوار" : "Dialog"} className="fixed inset-0 z-101 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
                     <motion.div
                         initial={{ scale: 0.98, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
@@ -309,23 +331,23 @@ export default function AdminSubscriptionServicesPage() {
                                       ? "خدمة جديدة"
                                       : "New service"}
                             </h2>
-                            <button
+                            <Button aria-label={lang === 'ar' ? "إغلاق" : "Close"} variant="bare"
                                 type="button"
                                 onClick={() => setIsModalOpen(false)}
                                 className="p-2 rounded-lg hover:bg-accent/50"
                             >
                                 <X className="w-4 h-4" />
-                            </button>
+                            </Button>
                         </div>
                         <form onSubmit={submit} className="p-4 space-y-3">
                             {!editingId && (
                                 <div className="space-y-1">
-                                    <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                    <Label variant="bare" htmlFor="subscription-services-field-1" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
                                         {lang === "ar"
                                             ? "المفتاح (اختياري)"
                                             : "Key (optional)"}
-                                    </label>
-                                    <input
+                                    </Label>
+                                    <Input variant="bare" id="subscription-services-field-1"
                                         className="w-full bg-secondary border border-border rounded-xl py-2.5 px-3 text-sm font-mono text-foreground outline-none focus:border-[#0066FF]"
                                         placeholder="MANAGED_IT"
                                         value={form.key}
@@ -344,10 +366,10 @@ export default function AdminSubscriptionServicesPage() {
                                 </p>
                             )}
                             <div className="space-y-1">
-                                <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                <Label variant="bare" htmlFor="subscription-services-field-2" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
                                     EN
-                                </label>
-                                <input
+                                </Label>
+                                <Input variant="bare" id="subscription-services-field-2"
                                     required
                                     className="w-full bg-secondary border border-border rounded-xl py-2.5 px-3 text-sm text-foreground outline-none focus:border-[#0066FF]"
                                     value={form.nameEn}
@@ -360,10 +382,10 @@ export default function AdminSubscriptionServicesPage() {
                                 />
                             </div>
                             <div className="space-y-1">
-                                <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                <Label variant="bare" htmlFor="subscription-services-field-3" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
                                     عربي
-                                </label>
-                                <input
+                                </Label>
+                                <Input variant="bare" id="subscription-services-field-3"
                                     required
                                     className="w-full bg-secondary border border-border rounded-xl py-2.5 px-3 text-sm text-foreground outline-none focus:border-[#0066FF]"
                                     dir="rtl"
@@ -378,10 +400,10 @@ export default function AdminSubscriptionServicesPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1">
-                                    <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                    <Label variant="bare" htmlFor="subscription-services-field-4" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
                                         {lang === "ar" ? "ترتيب" : "Sort"}
-                                    </label>
-                                    <input
+                                    </Label>
+                                    <Input variant="bare" id="subscription-services-field-4"
                                         type="number"
                                         className="w-full bg-secondary border border-border rounded-xl py-2.5 px-3 text-sm text-foreground outline-none focus:border-[#0066FF]"
                                         value={form.sortOrder}
@@ -394,8 +416,8 @@ export default function AdminSubscriptionServicesPage() {
                                     />
                                 </div>
                                 <div className="space-y-1 flex flex-col justify-end">
-                                    <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
-                                        <input
+                                    <Label variant="bare" htmlFor="subscription-services-field-5" className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
+                                        <Input variant="bare" id="subscription-services-field-5"
                                             type="checkbox"
                                             checked={form.active}
                                             onChange={(e) =>
@@ -407,7 +429,7 @@ export default function AdminSubscriptionServicesPage() {
                                             className="rounded border-border"
                                         />
                                         {lang === "ar" ? "نشطة" : "Active"}
-                                    </label>
+                                    </Label>
                                 </div>
                             </div>
                             <div className="flex gap-2 pt-2">

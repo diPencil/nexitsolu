@@ -145,10 +145,8 @@ export default function ArticleClient({ article, relatedArticles }: ArticleClien
                                     <p className="text-muted-foreground text-sm leading-relaxed relative">
                                         {isAr ? "خبراؤنا جاهزون لمساعدتك في تأمين وتطوير بنيتك التحتية بأحدث التقنيات وتقديم حلول مخصصة لأعمالك." : "Our experts are ready to help you secure and evolve your infrastructure with the latest technologies and custom solutions."}
                                     </p>
-                                    <Link href="/contact" className="relative flex items-center justify-center gap-3 w-full py-4 rounded-2xl bg-primary text-primary-foreground font-bold hover:bg-[#0052cc] transition-all shadow-lg shadow-[#0066FF]/25 overflow-hidden group/btn">
+                                    <Link href="/contact" className="nexit-primary relative flex w-full overflow-hidden group/btn">
                                         <span className="relative z-10">{isAr ? "تواصل معنا اليوم" : "Contact Us Today"}</span>
-                                        <ArrowRight className={`w-4 h-4 relative z-10 transition-transform group-hover/btn:translate-x-1 ${isAr ? "rotate-180 group-hover/btn:-translate-x-1" : ""}`} />
-                                        <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover/btn:translate-x-full transition-transform duration-1000" />
                                     </Link>
                                 </motion.div>
                             </div>

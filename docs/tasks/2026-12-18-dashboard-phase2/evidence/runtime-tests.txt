@@ -1,0 +1,81 @@
+PASS home 200 got 200
+PASS cart page 200 got 200
+PASS temp admin login 
+PASS customer login 
+PASS unauth admin API 401 at middleware got 401
+PASS customer admin API 403 at middleware got 403
+PASS public shipping zones GET still 200 got 200
+PASS smtp test GET 405 no side effect got 405
+INFO stats before newQuotationRequests=0 activeSubs=3 expiredSubs=1
+PASS public lead created 201 got 201 
+PASS lead appears in admin list got 200 count=1
+PASS stats new lead badge count +1 before=0 after=1
+PASS admin notified on new lead QUOTATION_REQUEST
+PASS lead invalid status 400 got 400
+PASS lead manual CONVERTED blocked 409 got 409
+PASS lead status update REVIEWED got 200
+PASS convert guest lead without customer 409 got 409 No customer account exists for phase2-test-1797553467771-lead@example.invalid. Pick an existing customer or create the customer first, then convert.
+PASS convert request to quotation 201 got 201 
+PASS converted quotation amount 1000 EGP amount=1000
+PASS request marked CONVERTED 
+PASS second conversion blocked 409 got 409
+PASS lead detail shows converted quotation got QTN-MXS8XQJM
+PASS converted lead terminal 409 got 409
+PASS invoice from unapproved quotation 409 got 409
+PASS quotation approve ok got 200
+PASS convert approved quotation to invoice 201 got 201 
+PASS converted invoice amount 1000 amount=1000
+PASS double billing same quotation blocked 409 got 409 Quotation QTN-MXS8XQJM was already invoiced as INV-MXS8XT87 (PENDING). Invoicing it again would double-bill the customer. Cancel that invoice first if it must be re-issued.
+PASS active shipping zone exists cairo
+PASS checkout creates order got 200 
+PASS COD paidAmount honest 0 paidAmount=0
+PASS checkout retry same key same order got 200 id match=true
+PASS exactly one order for checkout key count=1
+PASS stock decremented once only stock=9
+PASS invoice linked to order created got 200 
+PASS second invoice for same order blocked 409 got 409
+PASS invoice order wrong customer blocked 409 got 409
+PASS invoice for cancelled order blocked 409 got 409
+PASS active subscription service exists IT_ACCELERATORS
+PASS subscription created ACTIVE got 200 eff=ACTIVE
+PASS renew early extends from current endDate +2mo got 200 deltaDays=59
+PASS renew zero months 400 got 400
+PASS expired reads EXPIRED in admin list eff=EXPIRED
+PASS expired reads EXPIRED for customer eff=EXPIRED
+PASS renew expired extends from today got 200 end=2027-01-18T00:25:02.013Z
+PASS subscription end ok got 200
+PASS reactivate without duration 409 got 409
+PASS reactivate via renew with months ok got 200
+PASS review rating over 5 rejected 400 got 400
+PASS review created PENDING got 200 
+PASS pending review not public count=0
+PASS own pending review visible to author 
+PASS duplicate review blocked 409 got 409
+PASS admin review text edit blocked 409 got 409
+PASS admin review rating edit blocked 409 got 409
+PASS review text and rating unchanged 
+PASS pending review approve ok got 200
+PASS admin reply ok got 200
+PASS reply retry does not duplicate message count=1
+PASS review message edit blocked 409 got 409
+PASS customer message opens ticket got 200 
+PASS admin reply to open ticket ok got 200
+PASS ticket close ok with closedAt got 200
+PASS admin reply to closed ticket blocked 409 got 409
+PASS customer reply to closed ticket blocked 409 got 409
+PASS customer new message opens new ticket got 200
+PASS managed IT start review ok got 200
+PASS managed IT accept ok got 200
+PASS managed IT accepted decision final 409 got 409
+PASS managed IT accepted delete blocked 409 got 409
+PASS replied contact delete blocked 409 got 409
+PASS closed tech request delete blocked 409 got 409
+PASS admin products include hidden got 200
+PASS public products exclude hidden got 200
+PASS product invalid image URL 400 got 400
+PASS customer notifications readable got 200 count=8
+PASS cancelled invoice send 409 without internals got 409
+CLEANUP marker users remaining=0 marker products remaining=0 marker requests remaining=0 marker notifications remaining=0
+RESULT 76 pass, 0 fail
+TEST_EXIT 0
+HOME 200

@@ -4,10 +4,11 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { User, Mail, Lock, ArrowRight, Loader2, UserPlus, Phone, MapPin, AtSign } from "lucide-react"
+import { User, Mail, Lock, Loader2, UserPlus, Phone, MapPin, AtSign } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
+import { readPublicError } from "@/lib/shared/public-form-error"
 
 export default function RegisterPage() {
     const { lang } = useLanguage()
@@ -37,8 +38,13 @@ export default function RegisterPage() {
                 toast.success(lang === 'ar' ? "تم إنشاء الحساب بنجاح!" : "Account created successfully!")
                 router.push("/login")
             } else {
-                const errText = await res.text()
-                toast.error(errText || (lang === 'ar' ? "فشل إنشاء الحساب." : "Failed to create account."))
+                toast.error(
+                    await readPublicError(
+                        res,
+                        lang,
+                        lang === 'ar' ? "فشل إنشاء الحساب." : "Failed to create account."
+                    )
+                )
             }
         } catch (err) {
             toast.error(lang === 'ar' ? "حدث خطأ ما." : "Something went wrong.")
@@ -158,7 +164,8 @@ export default function RegisterPage() {
                             <input
                                 type="password"
                                 required
-                                placeholder={lang === 'ar' ? 'كلمة المرور' : 'Password'}
+                                minLength={8}
+                                placeholder={lang === 'ar' ? 'كلمة المرور (8 أحرف على الأقل)' : 'Password (at least 8 characters)'}
                                 className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-6' : 'pl-12 pr-6'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
                                 value={formData.password}
                                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -173,7 +180,6 @@ export default function RegisterPage() {
                             {isLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : (
                                 <span className="flex items-center gap-2">
                                     {lang === 'ar' ? 'إنشاء حساب' : 'Create Account'}
-                                    <ArrowRight className={`w-5 h-5 transition-transform group-hover:translate-x-1 ${lang === 'ar' ? 'rotate-180' : ''}`} />
                                 </span>
                             )}
                         </Button>

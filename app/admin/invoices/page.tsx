@@ -1,29 +1,22 @@
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, useRef, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { motion, AnimatePresence } from "motion/react"
-import {
-    FileText,
-    Search,
-    Plus,
-    Loader2,
-    Eye,
-    Trash2,
-    X,
-    Calendar,
-    DollarSign,
-    Minus,
-    CheckCircle2,
-    Edit2,
-    Mail,
-    FileDown
-} from "lucide-react"
+import { FileText, Plus, Loader2, Eye, Trash2, X, DollarSign, Edit2, Mail, FileDown } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
 import Image from "next/image"
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/forms/select"
+import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch"
+import { AdminPagination, type PaginatedList } from "@/components/feedback/admin-pagination"
+import { Input } from "@/components/ui/forms/input"
+import { Label } from "@/components/ui/forms/label"
+import { NativeSelect } from "@/components/ui/forms/native-select"
+import { Textarea } from "@/components/ui/forms/textarea"
+import { currencyLabel, statusLabel } from "@/lib/shared/admin-labels"
 
 function AdminInvoicesContent() {
     const { lang } = useLanguage()
@@ -31,7 +24,14 @@ function AdminInvoicesContent() {
     const urlUserId = searchParams.get("userId")
     const [invoices, setInvoices] = useState<any[]>([])
     const [companies, setCompanies] = useState<any[]>([])
+    const [orders, setOrders] = useState<any[]>([])
+    const [confirmSend, setConfirmSend] = useState<any>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [search, setSearch] = useState("")
+    const [page, setPage] = useState(1)
+    const [listTotal, setListTotal] = useState(0)
+    const [totalPages, setTotalPages] = useState(1)
+    const [allCount, setAllCount] = useState(0)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [viewInvoice, setViewInvoice] = useState<any>(null)
     const [editInvoice, setEditInvoice] = useState<any>(null)
@@ -39,11 +39,12 @@ function AdminInvoicesContent() {
     
     // Form state
     const [formData, setFormData] = useState({
-        invoiceNo: `INV-${Date.now().toString().slice(-6)}`,
+        invoiceNo: "",
         userId: "",
         notes: "",
         dueDate: "",
         status: "PENDING",
+        orderId: "",
         tax: 0,
         discount: 0
     })
@@ -57,22 +58,58 @@ function AdminInvoicesContent() {
     useEffect(() => {
         fetchInvoices()
         fetchCompanies()
+        fetchOrders()
     }, [])
 
+    const fetchOrders = async () => {
+        const result = await adminFetch<unknown[]>("/api/admin/orders")
+        if (result.ok) setOrders(ensureArray(result.data))
+    }
+
+    const deepLinkHandledRef = useRef(false)
     useEffect(() => {
+        // Open the create modal once for a deep link, and only when
+        // the linked user is actually in the picker list.
+        if (deepLinkHandledRef.current) return
         if (urlUserId && companies.length > 0) {
-            setFormData(prev => ({ ...prev, userId: urlUserId }))
-            setIsModalOpen(true)
+            deepLinkHandledRef.current = true
+            if (companies.some((c: any) => c.id === urlUserId)) {
+                setFormData(prev => ({ ...prev, userId: urlUserId }))
+                setIsModalOpen(true)
+            }
         }
     }, [urlUserId, companies])
 
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchInvoices()
+        }, 300)
+        return () => clearTimeout(timer)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, search])
+
     const fetchInvoices = async () => {
         try {
-            const res = await fetch("/api/admin/invoices")
-            const data = await res.json()
-            setInvoices(Array.isArray(data) ? data : [])
-        } catch (err) {
-            console.error("Failed to fetch invoices")
+            const params = new URLSearchParams({
+                page: String(page),
+                pageSize: "20",
+            })
+            if (search.trim()) params.set("search", search.trim())
+            const result = await adminFetch<PaginatedList<any>>(
+                `/api/admin/invoices?${params.toString()}`
+            )
+            if (!result.ok || !result.data) {
+                setInvoices([])
+                setListTotal(0)
+                setTotalPages(1)
+                toastAdminError(result.error, lang === 'ar' ? "فشل تحميل القائمة" : "Failed to load the list")
+                return
+            }
+            setInvoices(ensureArray(result.data.items))
+            setListTotal(result.data.total ?? 0)
+            setTotalPages(result.data.totalPages ?? 1)
+            const summary = result.data.summary as { allCount?: number } | undefined
+            setAllCount(summary?.allCount ?? result.data.total ?? 0)
         } finally {
             setIsLoading(false)
         }
@@ -80,13 +117,15 @@ function AdminInvoicesContent() {
 
     const fetchCompanies = async () => {
         try {
-            const res = await fetch("/api/admin/customers")
-            const data = await res.json()
-            if (Array.isArray(data)) {
-                setCompanies(data.filter(u => u.role === "COMPANY"))
+            const result = await adminFetch<any[]>("/api/admin/customers")
+            if (!result.ok) {
+                setCompanies([])
+                toastAdminError(result.error, lang === 'ar' ? "فشل تحميل العملاء" : "Failed to load customers")
+                return
             }
+            setCompanies(ensureArray<any>(result.data).filter(u => u.role === "COMPANY"))
         } catch (err) {
-            console.error("Failed to fetch companies")
+            toast.error(lang === 'ar' ? "فشل تحميل العملاء" : "Failed to load customers")
         }
     }
 
@@ -113,19 +152,23 @@ function AdminInvoicesContent() {
 
     const { subtotal, taxAmount, total } = calculateTotals()
 
+    const [isSaving, setIsSaving] = useState(false)
+
     const handleCreateInvoice = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (isSaving) return
+        setIsSaving(true)
 
         const isEditing = !!editInvoice;
         if (!formData.userId) {
             toast.error(lang === 'ar' ? "يرجى ملء جميع الحقول المطلوبة" : "Please fill all required fields")
-            return
+            { setIsSaving(false); return; }
         }
 
         // Validate items
         if (invoiceItems.some(i => !i.description || Number(i.price) < 0 || Number(i.quantity) < 1)) {
             toast.error(lang === 'ar' ? "يرجى مراجعة تفاصيل العناصر" : "Please check item details")
-            return
+            { setIsSaving(false); return; }
         }
 
         try {
@@ -138,13 +181,17 @@ function AdminInvoicesContent() {
                 items: invoiceItems
             }
 
-            const res = await fetch("/api/admin/invoices", {
+            const result = await adminFetch("/api/admin/invoices", {
                 method: isEditing ? "PATCH" : "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(isEditing ? { ...payload, id: editInvoice.id } : payload)
             })
 
-            if (res.ok) {
+            if (!result.ok) {
+                toastAdminError(result.error, lang === 'ar' ? "فشل حفظ الفاتورة" : "Failed to save invoice")
+                return
+            }
+            {
                 toast.success(isEditing 
                     ? (lang === 'ar' ? "تم تحديث الفاتورة بنجاح" : "Invoice updated successfully")
                     : (lang === 'ar' ? "تم إنشاء الفاتورة بنجاح" : "Invoice created successfully")
@@ -152,29 +199,33 @@ function AdminInvoicesContent() {
                 setIsModalOpen(false)
                 setEditInvoice(null)
                 setFormData({
-                    invoiceNo: `INV-${Date.now().toString().slice(-6)}`,
+                    invoiceNo: "",
                     userId: "",
                     notes: "",
                     dueDate: "",
                     status: "PENDING",
+                    orderId: "",
                     tax: 0,
                     discount: 0
                 })
                 setInvoiceItems([{ description: "", price: 0, quantity: 1 }])
                 fetchInvoices()
-            } else {
-                const error = await res.json()
-                toast.error(error.message || "Failed to create invoice")
             }
         } catch (err) {
-            toast.error("Something went wrong")
+            toast.error(lang === 'ar' ? "حدث خطأ ما" : "Something went wrong")
+        } finally {
+            setIsSaving(false)
         }
     }
 
     const handleDeleteInvoice = async (id: string) => {
         try {
-            const res = await fetch(`/api/admin/invoices?id=${id}`, { method: "DELETE" })
-            if (res.ok) {
+            const result = await adminFetch(`/api/admin/invoices?id=${id}`, { method: "DELETE" })
+            if (!result.ok) {
+                toastAdminError(result.error, lang === 'ar' ? "فشل الحذف" : "Failed to delete")
+                return
+            }
+            {
                 toast.success(lang === 'ar' ? "تم الحذف بنجاح" : "Invoice deleted successfully")
                 fetchInvoices()
                 setConfirmAction({ isOpen: false, id: null, action: null })
@@ -186,13 +237,17 @@ function AdminInvoicesContent() {
 
     const handleStatusUpdate = async (id: string, newStatus: string) => {
         try {
-            const res = await fetch("/api/admin/invoices", {
+            const result = await adminFetch("/api/admin/invoices", {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ id, status: newStatus })
             })
 
-            if (res.ok) {
+            if (!result.ok) {
+                toastAdminError(result.error, lang === 'ar' ? "فشل تحديث الحالة" : "Failed to update status")
+                return
+            }
+            {
                 toast.success(lang === 'ar' ? "تم تحديث الحالة بنجاح" : "Status updated successfully")
                 fetchInvoices()
                 setConfirmAction({ isOpen: false, id: null, action: null })
@@ -201,26 +256,25 @@ function AdminInvoicesContent() {
                 }
             }
         } catch (err) {
-            toast.error("Failed to update status")
+            toast.error(lang === 'ar' ? "فشل تحديث الحالة" : "Failed to update status")
         }
     }
 
     const sendEmail = async (id: string) => {
         setIsSendingMail(id)
         try {
-            const res = await fetch("/api/admin/invoices/send", {
+            const result = await adminFetch("/api/admin/invoices/send", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ id })
             })
-            const data = await res.json()
-            if (res.ok) {
+            if (result.ok) {
                 toast.success(lang === 'ar' ? "تم إرسال الإيميل بنجاح" : "Email sent successfully")
             } else {
-                toast.error(data.error || "Failed to send email")
+                toastAdminError(result.error, lang === 'ar' ? "فشل إرسال الإيميل" : "Failed to send email")
             }
         } catch (err) {
-            toast.error("Error sending email")
+            toast.error(lang === 'ar' ? "خطأ في إرسال الإيميل" : "Error sending email")
         } finally {
             setIsSendingMail(null)
         }
@@ -241,10 +295,10 @@ function AdminInvoicesContent() {
                 toast.success(lang === 'ar' ? "تم تنزيل PDF" : "PDF downloaded")
             } else {
                 const err = await res.json().catch(() => ({}))
-                toast.error(err.error || "Failed to download PDF")
+                toast.error(err.error || err.message || (lang === 'ar' ? "فشل تنزيل PDF" : "Failed to download PDF"))
             }
         } catch (err) {
-            toast.error("Error downloading PDF")
+            toast.error(lang === 'ar' ? "خطأ في تنزيل PDF" : "Error downloading PDF")
         }
     }
 
@@ -264,18 +318,19 @@ function AdminInvoicesContent() {
                 <div className="flex items-center gap-4">
                     <div className="hidden sm:flex items-center gap-2 bg-background border border-border px-4 py-2 rounded-2xl">
                         <FileText className="w-4 h-4 text-primary" />
-                        <span className="text-sm font-bold">{invoices.length}</span>
+                        <span className="text-sm font-bold">{allCount}</span>
                         <span className="text-xs text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'فاتورة' : 'invoices'}</span>
                     </div>
                     <Button
                         onClick={() => {
                             setEditInvoice(null)
                             setFormData({
-                                invoiceNo: `INV-${Date.now().toString().slice(-6)}`,
+                                invoiceNo: "",
                                 userId: "",
                                 notes: "",
                                 dueDate: "",
                                 status: "PENDING",
+                                orderId: "",
                                 tax: 0,
                                 discount: 0
                             })
@@ -289,6 +344,15 @@ function AdminInvoicesContent() {
                     </Button>
                 </div>
             </div>
+
+            <Input
+                type="text"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+                placeholder={lang === 'ar' ? 'ابحث برقم الفاتورة أو العميل...' : 'Search by invoice number or customer...'}
+                className="w-full sm:w-80 rounded-2xl"
+                aria-label={lang === 'ar' ? 'بحث' : 'Search'}
+            />
 
             {/* Invoices List */}
             <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-none">
@@ -334,10 +398,10 @@ function AdminInvoicesContent() {
                                             </div>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className="text-sm font-bold">{inv.amount} EGP</span>
+                                            <span className="text-sm font-bold">{inv.amount} {currencyLabel(lang)}</span>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <select
+                                            <NativeSelect aria-label={lang === 'ar' ? "حالة الفاتورة" : "Invoice status"}
                                                 value={inv.status}
                                                 onChange={(e) => {
                                                     e.stopPropagation()
@@ -350,32 +414,32 @@ function AdminInvoicesContent() {
                                                 }}
                                                 className={`text-[10px] px-2.5 py-1 rounded-md border font-bold outline-none cursor-pointer ${statusColors[inv.status] || statusColors.PENDING}`}
                                             >
-                                                <option className="bg-background text-yellow-500" value="PENDING">{lang === 'ar' ? 'معلق (PENDING)' : 'PENDING'}</option>
-                                                <option className="bg-background text-green-500" value="PAID">{lang === 'ar' ? 'مدفوع (PAID)' : 'PAID'}</option>
-                                                <option className="bg-background text-red-500" value="CANCELLED">{lang === 'ar' ? 'ملغى (CANCELLED)' : 'CANCELLED'}</option>
-                                            </select>
+                                                <option className="bg-background text-yellow-500" value="PENDING">{statusLabel('PENDING', lang)}</option>
+                                                <option className="bg-background text-green-500" value="PAID">{statusLabel('PAID', lang)}</option>
+                                                <option className="bg-background text-red-500" value="CANCELLED">{statusLabel('CANCELLED', lang)}</option>
+                                            </NativeSelect>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className="text-xs text-muted-foreground">{new Date(inv.createdAt).toLocaleDateString()}</span>
+                                            <span className="text-xs text-muted-foreground">{new Date(inv.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
                                         </td>
                                         <td className="px-6 py-4 text-end">
                                             <div className="flex items-center justify-end gap-2">
-                                                <button
-                                                    onClick={(e) => { e.stopPropagation(); sendEmail(inv.id); }}
+                                                <Button variant="bare"
+                                                    onClick={(e) => { e.stopPropagation(); setConfirmSend(inv); }}
                                                     disabled={isSendingMail === inv.id}
                                                     title={lang === 'ar' ? 'إرسال إيميل' : 'Send Email'}
                                                     className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-500 hover:bg-blue-500/20 transition-all disabled:opacity-50"
                                                 >
                                                     {isSendingMail === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button aria-label={lang === 'ar' ? 'تنزيل PDF' : 'Download PDF'} variant="bare"
                                                     onClick={(e) => { e.stopPropagation(); downloadPdf(inv.id, inv.invoiceNo); }}
                                                     title={lang === 'ar' ? 'تنزيل PDF' : 'Download PDF'}
                                                     className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20 transition-all"
                                                 >
                                                     <FileDown className="w-3.5 h-3.5" />
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button aria-label={lang === 'ar' ? "تعديل" : "Edit"} variant="bare"
                                                     onClick={(e) => { 
                                                         e.stopPropagation(); 
                                                         setEditInvoice(inv);
@@ -385,6 +449,7 @@ function AdminInvoicesContent() {
                                                             notes: inv.notes || "",
                                                             dueDate: inv.dueDate ? new Date(inv.dueDate).toISOString().split('T')[0] : "",
                                                             status: inv.status || "PENDING",
+                                                            orderId: inv.orderId || "",
                                                             tax: inv.tax || 0,
                                                             discount: inv.discount || 0
                                                         });
@@ -394,19 +459,19 @@ function AdminInvoicesContent() {
                                                     className="p-2 rounded-lg bg-background border border-border text-muted-foreground hover:text-foreground transition-all"
                                                 >
                                                     <Edit2 className="w-3.5 h-3.5" />
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button aria-label={lang === 'ar' ? "عرض التفاصيل" : "View details"} variant="bare"
                                                     onClick={(e) => { e.stopPropagation(); setViewInvoice(inv); }}
                                                     className="p-2 rounded-lg bg-background border border-border text-muted-foreground hover:text-foreground transition-all"
                                                 >
                                                     <Eye className="w-3.5 h-3.5" />
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button aria-label={lang === 'ar' ? "حذف" : "Delete"} variant="bare"
                                                     onClick={(e) => { e.stopPropagation(); setConfirmAction({ isOpen: true, id: inv.id, action: 'delete' }); }}
                                                     className="p-2 rounded-lg bg-background border border-border text-muted-foreground hover:text-red-500 transition-all font-medium"
                                                 >
                                                     <Trash2 className="w-3.5 h-3.5" />
-                                                </button>
+                                                </Button>
                                             </div>
                                         </td>
                                     </motion.tr>
@@ -418,9 +483,16 @@ function AdminInvoicesContent() {
             </div>
 
             {/* Create Invoice Modal */}
+            <AdminPagination
+                page={page}
+                totalPages={totalPages}
+                total={listTotal}
+                lang={lang}
+                onPageChange={setPage}
+            />
             <AnimatePresence>
                 {isModalOpen && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xl bg-background/80">
+                    <div role="dialog" aria-modal="true" aria-label={lang === 'ar' ? "حوار" : "Dialog"} className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xl bg-background/80">
                         <motion.div
                             initial={{ scale: 0.95, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
@@ -432,7 +504,7 @@ function AdminInvoicesContent() {
                                     {editInvoice ? (
                                         <>
                                             <img
-                                                src="https://nexitsolu.com/nexit-logo.png"
+                                                src="/nexit-logo.png"
                                                 alt="Nexit"
                                                 width={100}
                                                 height={30}
@@ -458,24 +530,24 @@ function AdminInvoicesContent() {
                                     <div className="h-6 w-px bg-border" />
                                     <h3 className="font-bold">{editInvoice ? (lang === 'ar' ? 'تعديل الفاتورة' : 'Edit Invoice') : (lang === 'ar' ? 'إنشاء فاتورة جديدة' : 'Create New Invoice')}</h3>
                                 </div>
-                                <button onClick={() => { setIsModalOpen(false); setEditInvoice(null); }} className="p-2 hover:bg-muted rounded-lg transition-all"><X className="w-4 h-4" /></button>
+                                <Button aria-label={lang === 'ar' ? "إغلاق" : "Close"} variant="bare" onClick={() => { setIsModalOpen(false); setEditInvoice(null); }} className="p-2 hover:bg-muted rounded-lg transition-all"><X className="w-4 h-4" /></Button>
                             </div>
                             <form onSubmit={handleCreateInvoice} className="p-6 space-y-6">
                                 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'رقم الفاتورة' : 'Invoice Number'}</label>
-                                        <input
+                                        <Label variant="bare" htmlFor="invoices-field-1" className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'رقم الفاتورة' : 'Invoice Number'}</Label>
+                                        <Input variant="bare" id="invoices-field-1"
                                             type="text"
                                             value={formData.invoiceNo}
                                             onChange={e => setFormData({ ...formData, invoiceNo: e.target.value })}
+                                            placeholder={lang === 'ar' ? 'اتركه فارغاً ليصدر النظام الرقم التالي' : 'Leave blank and the system issues the next number'}
                                             className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:border-primary outline-none transition-all"
-                                            required
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'الحالة' : 'Status'}</label>
-                                        <select
+                                        <Label variant="bare" htmlFor="invoices-field-2" className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'الحالة' : 'Status'}</Label>
+                                        <NativeSelect id="invoices-field-2"
                                             value={formData.status}
                                             onChange={e => setFormData({ ...formData, status: e.target.value })}
                                             className={`w-full bg-background border rounded-xl px-4 py-3 text-sm focus:border-primary outline-none transition-all ${
@@ -484,17 +556,17 @@ function AdminInvoicesContent() {
                                                 'text-yellow-500 border-yellow-500/20'
                                             }`}
                                         >
-                                            <option value="PENDING">{lang === 'ar' ? 'معلق (PENDING)' : 'PENDING'}</option>
-                                            <option value="PAID">{lang === 'ar' ? 'مدفوع (PAID)' : 'PAID'}</option>
-                                            <option value="CANCELLED">{lang === 'ar' ? 'ملغى (CANCELLED)' : 'CANCELLED'}</option>
-                                        </select>
+                                            <option value="PENDING">{statusLabel('PENDING', lang)}</option>
+                                            <option value="PAID">{statusLabel('PAID', lang)}</option>
+                                            <option value="CANCELLED">{statusLabel('CANCELLED', lang)}</option>
+                                        </NativeSelect>
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'اختر الشركة' : 'Select Company'}</label>
-                                        <select
+                                        <Label variant="bare" htmlFor="invoices-field-3" className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'اختر الشركة' : 'Select Company'}</Label>
+                                        <NativeSelect id="invoices-field-3"
                                             value={formData.userId}
                                             onChange={e => setFormData({ ...formData, userId: e.target.value })}
                                             className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:border-primary outline-none transition-all"
@@ -504,11 +576,11 @@ function AdminInvoicesContent() {
                                             {companies.map(c => (
                                                 <option key={c.id} value={c.id}>{c.name} ({c.email})</option>
                                             ))}
-                                        </select>
+                                        </NativeSelect>
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'تاريخ الاستحقاق' : 'Due Date'}</label>
-                                        <input
+                                        <Label variant="bare" htmlFor="invoices-field-4" className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'تاريخ الاستحقاق' : 'Due Date'}</Label>
+                                        <Input variant="bare" id="invoices-field-4"
                                             type="date"
                                             value={formData.dueDate}
                                             onChange={e => setFormData({ ...formData, dueDate: e.target.value })}
@@ -517,24 +589,57 @@ function AdminInvoicesContent() {
                                     </div>
                                 </div>
 
+                                <div className="space-y-2">
+                                    <Label variant="bare" htmlFor="invoices-field-5" className="text-xs text-muted-foreground font-bold uppercase">
+                                        {lang === 'ar' ? 'ربط بطلب (اختياري)' : 'Link to order (optional)'}
+                                    </Label>
+                                    <Select
+                                        value={formData.orderId || "NONE"}
+                                        onValueChange={(value) => setFormData({ ...formData, orderId: value === "NONE" ? "" : value })}
+                                        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                                    >
+                                        <SelectTrigger id="invoices-field-5" className="w-full bg-background border-border rounded-xl h-auto px-4 py-3 text-sm">
+                                            <SelectValue placeholder={lang === 'ar' ? 'بدون طلب مرتبط' : 'No linked order'} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="NONE">
+                                                {lang === 'ar' ? 'بدون طلب مرتبط' : 'No linked order'}
+                                            </SelectItem>
+                                            {orders
+                                                .filter((o) => !formData.userId || o.userId === formData.userId)
+                                                .filter((o) => o.status !== 'CANCELLED')
+                                                .map((o) => (
+                                                    <SelectItem key={o.id} value={o.id}>
+                                                        {o.orderNumber || o.id} - {o.total} {currencyLabel(lang)} - {statusLabel(o.status, lang)}
+                                                    </SelectItem>
+                                                ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="text-[10px] text-muted-foreground">
+                                        {lang === 'ar'
+                                            ? 'طلب واحد له فاتورة واحدة غير ملغاة، لمنع الفوترة المزدوجة.'
+                                            : 'One order carries one non-cancelled invoice, preventing double billing.'}
+                                    </p>
+                                </div>
+
                                 {/* Items Section */}
                                 <div className="space-y-4 pt-4 border-t border-border">
                                     <div className="flex justify-between items-center">
                                         <h4 className="text-sm font-bold uppercase tracking-widest text-primary">{lang === 'ar' ? 'عناصر الفاتورة' : 'Invoice Items'}</h4>
-                                        <button 
+                                        <Button variant="bare" 
                                             type="button" 
                                             onClick={addItem}
                                             className="text-xs flex items-center gap-1 bg-muted hover:bg-muted/80 px-3 py-1.5 rounded-lg transition-colors border border-border font-medium"
                                         >
                                             <Plus className="w-3 h-3" /> {lang === 'ar' ? 'إضافة عنصر' : 'Add Item'}
-                                        </button>
+                                        </Button>
                                     </div>
 
                                     <div className="space-y-3">
                                         {invoiceItems.map((item, index) => (
                                             <div key={index} className="flex gap-3 items-start bg-muted/50 p-3 rounded-xl border border-border">
                                                 <div className="flex-1 space-y-2">
-                                                    <input
+                                                    <Input aria-label={lang === 'ar' ? 'وصف المنتج / الخدمة' : 'Service / Product Description'} variant="bare"
                                                         type="text"
                                                         placeholder={lang === 'ar' ? 'وصف المنتج / الخدمة' : 'Service / Product Description'}
                                                         value={item.description}
@@ -544,7 +649,7 @@ function AdminInvoicesContent() {
                                                     />
                                                 </div>
                                                 <div className="w-24 space-y-2">
-                                                    <input
+                                                    <Input aria-label={lang === 'ar' ? 'السعر' : 'Price'} variant="bare"
                                                         type="number"
                                                         placeholder={lang === 'ar' ? 'السعر' : 'Price'}
                                                         value={item.price}
@@ -555,7 +660,7 @@ function AdminInvoicesContent() {
                                                     />
                                                 </div>
                                                 <div className="w-20 space-y-2">
-                                                    <input
+                                                    <Input aria-label={lang === 'ar' ? 'الكمية' : 'Qty'} variant="bare"
                                                         type="number"
                                                         placeholder={lang === 'ar' ? 'الكمية' : 'Qty'}
                                                         value={item.quantity}
@@ -565,14 +670,14 @@ function AdminInvoicesContent() {
                                                         required
                                                     />
                                                 </div>
-                                                <button 
+                                                <Button aria-label={lang === 'ar' ? "حذف" : "Delete"} variant="bare" 
                                                     type="button" 
                                                     onClick={() => removeItem(index)}
                                                     disabled={invoiceItems.length === 1}
                                                     className={`p-2 rounded-lg mt-0.5 border border-transparent transition-colors ${invoiceItems.length === 1 ? 'opacity-30 cursor-not-allowed text-muted-foreground' : 'text-muted-foreground hover:bg-red-500/10 hover:text-red-500 border-border'}`}
                                                 >
                                                     <Trash2 className="w-4 h-4" />
-                                                </button>
+                                                </Button>
                                             </div>
                                         ))}
                                     </div>
@@ -582,8 +687,8 @@ function AdminInvoicesContent() {
                                 <div className="grid grid-cols-2 gap-6 pt-4 border-t border-border">
                                     <div className="space-y-4">
                                         <div className="space-y-2">
-                                            <label className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'الخصم (EGP)' : 'Discount (EGP)'}</label>
-                                            <input
+                                            <Label variant="bare" htmlFor="invoices-field-6" className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'الخصم (EGP)' : 'Discount (EGP)'}</Label>
+                                            <Input variant="bare" id="invoices-field-6"
                                                 type="number"
                                                 value={formData.discount}
                                                 onChange={e => setFormData({ ...formData, discount: Number(e.target.value) })}
@@ -592,8 +697,8 @@ function AdminInvoicesContent() {
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'الضريبة (%)' : 'Tax (%)'}</label>
-                                            <input
+                                            <Label variant="bare" htmlFor="invoices-field-7" className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'الضريبة (%)' : 'Tax (%)'}</Label>
+                                            <Input variant="bare" id="invoices-field-7"
                                                 type="number"
                                                 value={formData.tax}
                                                 onChange={e => setFormData({ ...formData, tax: Number(e.target.value) })}
@@ -603,8 +708,8 @@ function AdminInvoicesContent() {
                                             />
                                         </div>
                                         <div className="space-y-2 pb-4">
-                                            <label className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'ملاحظات' : 'Notes'}</label>
-                                            <textarea
+                                            <Label variant="bare" htmlFor="invoices-field-8" className="text-xs text-muted-foreground font-bold uppercase">{lang === 'ar' ? 'ملاحظات' : 'Notes'}</Label>
+                                            <Textarea variant="bare" id="invoices-field-8"
                                                 value={formData.notes}
                                                 onChange={e => setFormData({ ...formData, notes: e.target.value })}
                                                 className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm focus:border-primary outline-none transition-all min-h-[80px]"
@@ -615,20 +720,20 @@ function AdminInvoicesContent() {
                                     <div className="bg-muted/40 rounded-2xl p-6 border border-border flex flex-col justify-center space-y-4 mb-4">
                                         <div className="flex justify-between items-center text-sm">
                                             <span className="text-muted-foreground font-medium">{lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal'}</span>
-                                            <span className="font-bold">{subtotal.toFixed(2)} EGP</span>
+                                            <span className="font-bold">{subtotal.toFixed(2)} {currencyLabel(lang)}</span>
                                         </div>
                                         
                                         {Number(formData.discount) > 0 && (
                                             <div className="flex justify-between items-center text-sm text-emerald-500">
                                                 <span className="font-medium">{lang === 'ar' ? 'الخصم' : 'Discount'}</span>
-                                                <span className="font-bold">- {Number(formData.discount).toFixed(2)} EGP</span>
+                                                <span className="font-bold">- {Number(formData.discount).toFixed(2)} {currencyLabel(lang)}</span>
                                             </div>
                                         )}
                                         
                                         {Number(formData.tax) > 0 && (
                                             <div className="flex justify-between items-center text-sm text-yellow-500">
                                                 <span className="font-medium">{lang === 'ar' ? 'الضريبة' : 'Tax'} ({formData.tax}%)</span>
-                                                <span className="font-bold">+ {taxAmount.toFixed(2)} EGP</span>
+                                                <span className="font-bold">+ {taxAmount.toFixed(2)} {currencyLabel(lang)}</span>
                                             </div>
                                         )}
                                         
@@ -639,15 +744,15 @@ function AdminInvoicesContent() {
                                     </div>
                                 </div>
 
-                                <button
-                                    type="submit"
-                                    className="w-full bg-primary text-primary-foreground py-4 rounded-xl font-bold hover:bg-primary/90 transition-all shadow-lg sticky bottom-0"
+                                <Button variant="bare"
+                                    type="submit" disabled={isSaving}
+                                    className="nexit-primary w-full"
                                 >
                                     {editInvoice 
                                         ? (lang === 'ar' ? 'حفظ التعديلات' : 'Save Changes')
                                         : (lang === 'ar' ? 'إنشاء وإرسال الفاتورة' : 'Create & Send Invoice')
                                     }
-                                </button>
+                                </Button>
                             </form>
                         </motion.div>
                     </div>
@@ -657,7 +762,7 @@ function AdminInvoicesContent() {
             {/* View Invoice Modal */}
             <AnimatePresence>
                 {viewInvoice && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xl bg-background/80" onClick={() => setViewInvoice(null)}>
+                    <div role="dialog" aria-modal="true" aria-label={lang === 'ar' ? "حوار" : "Dialog"} className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xl bg-background/80" onClick={() => setViewInvoice(null)}>
                         <motion.div
                             initial={{ scale: 0.95, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
@@ -673,9 +778,9 @@ function AdminInvoicesContent() {
                                             {/* Nexit Logo - light mode uses branded external logo, dark mode keeps the current mark */}
                                             <div className="relative w-[160px] h-[50px]">
                                                 <img 
-                                                    src="https://nexitsolu.com/nexit-logo.png" 
+                                                    src="/nexit-logo.png" 
                                                     alt="Nexit Solutions Logo" 
-                                                    className="absolute inset-0 w-full h-full object-contain dark:hidden print:hidden"
+                                                    className="absolute inset-0 w-full h-full object-contain dark:hidden print:hidden" onError={(e) => { e.currentTarget.style.display = "none" }}
                                                 />
                                                 <Image 
                                                     src="/nexitlogo.png" 
@@ -700,12 +805,12 @@ function AdminInvoicesContent() {
                                     </div>
                                     <div className="text-end space-y-1 mt-4">
                                         <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest">{lang === 'ar' ? 'تاريخ الإصدار' : 'Issue Date'}</p>
-                                        <p className="text-sm font-medium border-b border-border pb-2">{new Date(viewInvoice.createdAt).toLocaleDateString()}</p>
+                                        <p className="text-sm font-medium border-b border-border pb-2">{new Date(viewInvoice.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
                                         
                                         {viewInvoice.dueDate && (
                                             <div className="pt-2">
                                                 <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest mt-4">{lang === 'ar' ? 'تاريخ الاستحقاق' : 'Due Date'}</p>
-                                                <p className="text-sm font-medium text-red-500">{new Date(viewInvoice.dueDate).toLocaleDateString()}</p>
+                                                <p className="text-sm font-medium text-red-500">{new Date(viewInvoice.dueDate).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
                                             </div>
                                         )}
                                     </div>
@@ -759,27 +864,27 @@ function AdminInvoicesContent() {
                                         {viewInvoice.subtotal !== null && viewInvoice.subtotal !== undefined && (
                                             <div className="flex justify-between text-sm">
                                                 <span className="text-muted-foreground font-medium">{lang === 'ar' ? 'المجموع الفرعي:' : 'Subtotal:'}</span>
-                                                <span className="font-bold text-foreground">{viewInvoice.subtotal.toFixed(2)} EGP</span>
+                                                <span className="font-bold text-foreground">{Number(viewInvoice.subtotal || 0).toFixed(2)} {currencyLabel(lang)}</span>
                                             </div>
                                         )}
                                         {viewInvoice.discount > 0 && (
                                             <div className="flex justify-between text-sm">
                                                 <span className="text-emerald-500 font-medium">{lang === 'ar' ? 'الخصم:' : 'Discount:'}</span>
-                                                <span className="font-bold text-emerald-500">- {viewInvoice.discount.toFixed(2)} EGP</span>
+                                                <span className="font-bold text-emerald-500">- {Number(viewInvoice.discount || 0).toFixed(2)} {currencyLabel(lang)}</span>
                                             </div>
                                         )}
                                         {viewInvoice.tax > 0 && (
                                             <div className="flex justify-between text-sm">
                                                 <span className="text-yellow-500 font-medium">{lang === 'ar' ? 'الضريبة:' : `Tax (${viewInvoice.tax}%):`}</span>
                                                 <span className="font-bold text-yellow-500">
-                                                    + {viewInvoice.subtotal ? ((viewInvoice.subtotal * viewInvoice.tax) / 100).toFixed(2) : 'Included'} EGP
+                                                    + {viewInvoice.subtotal ? ((viewInvoice.subtotal * viewInvoice.tax) / 100).toFixed(2) : 'Included'} {currencyLabel(lang)}
                                                 </span>
                                             </div>
                                         )}
                                         
                                         <div className="pt-4 border-t border-border flex justify-between items-center mt-2">
                                             <span className="text-xs text-muted-foreground font-bold uppercase tracking-widest">{lang === 'ar' ? 'الإجمالي النهائي' : 'Grand Total'}</span>
-                                            <span className="text-3xl font-black text-primary">{viewInvoice.amount} EGP</span>
+                                            <span className="text-3xl font-black text-primary">{viewInvoice.amount} {currencyLabel(lang)}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -798,12 +903,12 @@ function AdminInvoicesContent() {
                             <div className="p-2.5 bg-muted border-t border-border flex flex-wrap justify-between gap-2 items-center rounded-b-3xl">
                                 <div className="flex items-center gap-2">
                                     <span className={`px-2.5 py-0.5 rounded-full text-[8px] font-black tracking-[0.2em] uppercase border ${statusColors[viewInvoice.status]}`}>
-                                        {viewInvoice.status}
+                                        {statusLabel(viewInvoice.status, lang)}
                                     </span>
                                     
                                     {/* Quick Status Update inside View */}
                                     {viewInvoice.status === 'PENDING' && (
-                                        <button 
+                                        <Button variant="bare" 
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 setConfirmAction({
@@ -816,45 +921,62 @@ function AdminInvoicesContent() {
                                             className="text-[8px] font-bold uppercase tracking-[0.18em] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors border border-emerald-500/10"
                                         >
                                             {lang === 'ar' ? 'تحديد كمدفوع' : 'Mark as Paid'}
-                                        </button>
+                                        </Button>
                                     )}
                                 </div>
 
                                 <div className="flex gap-1 flex-wrap justify-end">
-                                    <button 
+                                    <Button variant="bare" 
                                         onClick={() => setViewInvoice(null)}
                                         className="px-3 py-1.5 rounded-lg border border-border text-[11px] text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-all font-bold"
                                     >
                                         {lang === 'ar' ? 'إغلاق' : 'Close'}
-                                    </button>
-                                    <button 
+                                    </Button>
+                                    <Button variant="bare" 
                                         onClick={() => downloadPdf(viewInvoice.id, viewInvoice.invoiceNo)}
                                         className="flex items-center gap-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1.5 rounded-lg text-[11px] font-bold hover:bg-emerald-500/20 transition-all"
                                     >
                                         <FileDown className="w-3 h-3" />
                                         {lang === 'ar' ? 'تحميل PDF' : 'Download PDF'}
-                                    </button>
-                                    <button 
-                                        onClick={() => sendEmail(viewInvoice.id)}
+                                    </Button>
+                                    <Button variant="bare" 
+                                        onClick={() => setConfirmSend(viewInvoice)}
                                         disabled={isSendingMail === viewInvoice.id}
                                         className="flex items-center gap-1 bg-blue-500/10 text-blue-500 border border-blue-500/20 px-3 py-1.5 rounded-lg text-[11px] font-bold hover:bg-blue-500/20 transition-all disabled:opacity-50"
                                     >
                                         {isSendingMail === viewInvoice.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Mail className="w-3 h-3" />}
                                         {lang === 'ar' ? 'إرسال بالبريد' : 'Send via Email'}
-                                    </button>
-                                    <button 
+                                    </Button>
+                                    <Button variant="bare" 
                                         onClick={() => window.print()}
-                                        className="flex items-center gap-1 bg-[#0066FF] text-foreground px-3 py-1.5 rounded-lg text-[11px] font-bold hover:bg-blue-600 transition-all shadow-lg shadow-blue-500/20"
+                                        className="nexit-primary nexit-primary-sm flex"
                                     >
                                         <DollarSign className="w-3 h-3" />
                                         {lang === 'ar' ? 'طباعة' : 'Print PDF'}
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
                         </motion.div>
                     </div>
                 )}
             </AnimatePresence>
+
+            <ConfirmDialog
+                isOpen={!!confirmSend}
+                onConfirm={() => {
+                    if (confirmSend) sendEmail(confirmSend.id)
+                    setConfirmSend(null)
+                }}
+                onCancel={() => setConfirmSend(null)}
+                title={lang === 'ar' ? 'إرسال الفاتورة بالبريد؟' : 'Send invoice by email?'}
+                message={confirmSend
+                    ? (lang === 'ar'
+                        ? `سيتم إرسال الفاتورة ${confirmSend.invoiceNo} إلى ${confirmSend.user?.name || ''} (${confirmSend.user?.email || ''}).`
+                        : `Invoice ${confirmSend.invoiceNo} will be emailed to ${confirmSend.user?.name || ''} (${confirmSend.user?.email || ''}).`)
+                    : ''}
+                confirmText={lang === 'ar' ? 'إرسال' : 'Send'}
+                cancelText={lang === 'ar' ? 'إلغاء' : 'Cancel'}
+            />
 
             <ConfirmDialog 
                 isOpen={confirmAction.isOpen}

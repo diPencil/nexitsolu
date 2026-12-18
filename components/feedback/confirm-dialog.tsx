@@ -1,6 +1,8 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
 import { motion, AnimatePresence } from "framer-motion"
+import { Button } from "@/components/ui/actions/button"
 import { AlertTriangle, Trash2, X } from "lucide-react"
 
 interface ConfirmDialogProps {
@@ -26,6 +28,32 @@ export function ConfirmDialog({
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
+    const [busy, setBusy] = useState(false)
+    const cancelRef = useRef<HTMLButtonElement>(null)
+    const previouslyFocused = useRef<HTMLElement | null>(null)
+
+    useEffect(() => {
+        if (!isOpen) return
+        setBusy(false)
+        previouslyFocused.current = document.activeElement as HTMLElement | null
+        cancelRef.current?.focus()
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") onCancel()
+        }
+        document.addEventListener("keydown", onKey)
+        return () => {
+            document.removeEventListener("keydown", onKey)
+            previouslyFocused.current?.focus?.()
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen])
+
+    const handleConfirm = () => {
+        if (busy) return
+        setBusy(true)
+        onConfirm()
+    }
+
     return (
         <AnimatePresence>
             {isOpen && (
@@ -46,17 +74,22 @@ export function ConfirmDialog({
                         exit={{ scale: 0.85, opacity: 0, y: 20 }}
                         transition={{ type: "spring", stiffness: 400, damping: 30 }}
                         className="relative w-full max-w-sm bg-popover border border-border rounded-3xl shadow-2xl overflow-hidden"
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-label={title}
+                        aria-describedby="confirm-dialog-message"
                     >
                         {/* Glow */}
                         <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-40 h-20 blur-[60px] pointer-events-none ${danger ? 'bg-red-500/20' : 'bg-[#0066FF]/20'}`} />
 
                         {/* Close X */}
-                        <button
+                        <Button variant="bare"
                             onClick={onCancel}
-                            className="absolute top-4 right-4 p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all z-10"
+                            aria-label={cancelText}
+                            className="absolute top-4 inset-e-4 p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-all z-10"
                         >
                             <X className="w-4 h-4" />
-                        </button>
+                        </Button>
 
                         <div className="p-6 pt-8 text-center relative z-20">
                             {/* Icon */}
@@ -71,25 +104,29 @@ export function ConfirmDialog({
                             <h2 className="text-xl font-bold text-foreground mb-2">{title}</h2>
 
                             {/* Message */}
-                            <p className="text-sm text-muted-foreground leading-relaxed mb-8">{message}</p>
+                            <p id="confirm-dialog-message" className="text-sm text-muted-foreground leading-relaxed mb-8">{message}</p>
 
                             {/* Buttons */}
                             <div className="grid grid-cols-2 gap-3">
-                                <button
+                                <Button variant="bare"
+                                    ref={cancelRef}
                                     onClick={onCancel}
-                                    className="h-12 rounded-2xl border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all font-bold text-sm"
+                                    disabled={busy}
+                                    className="h-12 rounded-2xl border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all font-bold text-sm disabled:opacity-50"
                                 >
                                     {cancelText}
-                                </button>
-                                <button
-                                    onClick={() => { onConfirm(); }}
+                                </Button>
+                                <Button variant="bare"
+                                    onClick={handleConfirm}
+                                    disabled={busy}
+                                    aria-busy={busy}
                                     className={`h-12 rounded-2xl font-bold text-sm text-foreground transition-all ${danger
                                         ? 'bg-red-500 hover:bg-red-400 shadow-[0_0_25px_rgba(239,68,68,0.3)] hover:shadow-[0_0_35px_rgba(239,68,68,0.4)]'
                                         : 'bg-[#0066FF] hover:bg-blue-500 shadow-[0_0_25px_rgba(0,102,255,0.3)]'
                                     }`}
                                 >
                                     {confirmText}
-                                </button>
+                                </Button>
                             </div>
                         </div>
                     </motion.div>

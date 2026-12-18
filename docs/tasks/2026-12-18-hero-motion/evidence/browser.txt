@@ -1,0 +1,13 @@
+200 NexIT Solutions | Innovative Software & System Integration
+en dark 1440 [ '', 524, 1440, 'static', '/contact/#contact-form', '/nexbot/' ]
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForFunction: Timeout 12000ms exceeded.
+    at [stdin]:15:44 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

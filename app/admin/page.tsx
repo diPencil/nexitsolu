@@ -2,27 +2,16 @@
 
 import { motion } from "framer-motion"
 import { useState, useEffect } from "react"
-import {
-    Users,
-    ShoppingCart,
-    Package,
-    TrendingUp,
-    ArrowUpRight,
-    DollarSign,
-    Eye,
-    Loader2,
-    Clock,
-    CheckCircle2,
-    MessageCircle,
-    Briefcase,
-    ShieldCheck
-} from "lucide-react"
+import { Users, ShoppingCart, Package, TrendingUp, Loader2, Clock, MessageCircle, Briefcase, ShieldCheck } from "lucide-react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
+import { adminFetch, ensureArray } from "@/lib/shared/admin-fetch"
+import { statusLabel } from "@/lib/shared/admin-labels"
 
 export default function AdminDashboard() {
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
     const [data, setData] = useState<any>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [statsError, setStatsError] = useState<string | null>(null)
 
     useEffect(() => {
         fetchStats()
@@ -30,11 +19,18 @@ export default function AdminDashboard() {
 
     const fetchStats = async () => {
         try {
-            const res = await fetch("/api/admin/stats")
-            const json = await res.json()
-            setData(json)
-        } catch (err) {
-            console.error("Failed to fetch stats")
+            const result = await adminFetch<any>("/api/admin/stats")
+            if (!result.ok || !result.data?.stats) {
+                setStatsError(result.error)
+                setData(null)
+                return
+            }
+            setStatsError(null)
+            setData({
+                ...result.data,
+                recentOrders: ensureArray(result.data.recentOrders),
+                topCustomers: ensureArray(result.data.topCustomers),
+            })
         } finally {
             setIsLoading(false)
         }
@@ -42,8 +38,9 @@ export default function AdminDashboard() {
 
     const stats = data ? [
         {
-            label: lang === 'ar' ? 'إجمالي الإيرادات' : 'Total Revenue',
-            value: `${data?.stats?.totalRevenue?.toLocaleString() || '0'} ${lang === 'ar' ? 'ج.م' : 'EGP'}`,
+            label: t('admin.phase1.revenue_collected'),
+            sublabel: `${t('admin.phase1.revenue_orders')} ${(data?.stats?.revenueOrdersCollected ?? 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} + ${t('admin.phase1.revenue_invoices')} ${(data?.stats?.revenueInvoicesPaid ?? 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} + ${t('admin.phase1.revenue_subscriptions')} ${(data?.stats?.revenueSubscriptions ?? 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} ${lang === 'ar' ? 'ج.م' : 'EGP'} · ${t('admin.phase1.booked_gross')} ${(data?.stats?.bookedGross ?? 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} ${lang === 'ar' ? 'ج.م' : 'EGP'}`, 
+            value: `${data?.stats?.totalRevenue?.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') || '0'} ${lang === 'ar' ? 'ج.م' : 'EGP'}`,
             icon: TrendingUp,
             color: 'from-emerald-500 to-green-600',
             bgColor: 'bg-emerald-500/10',
@@ -99,6 +96,13 @@ export default function AdminDashboard() {
                 <p className="text-muted-foreground text-sm">{lang === 'ar' ? 'تابع أداء متجر نكست والطلبات.' : 'Track NexIT Store performance and orders.'}</p>
             </div>
 
+            {statsError !== null || (!isLoading && !data) ? (
+                <div className="p-5 rounded-2xl bg-card border border-red-500/30 text-sm text-red-500" role="alert">
+                    {t('admin.phase0.stats_failed')}
+                    {statsError ? <span className="block mt-1 text-xs text-muted-foreground">{statsError}</span> : null}
+                </div>
+            ) : null}
+
             {/* Stats Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {stats.map((stat, i) => (
@@ -126,6 +130,9 @@ export default function AdminDashboard() {
                             <div>
                                 <p className="text-muted-foreground text-xs mb-1">{stat.label}</p>
                                 <p className="text-xl font-bold text-foreground group-hover:text-primary transition-all">{stat.value}</p>
+                                {'sublabel' in stat && stat.sublabel ? (
+                                    <p className="text-muted-foreground/70 text-[10px] mt-1 leading-relaxed">{stat.sublabel}</p>
+                                ) : null}
                             </div>
                         </div>
 
@@ -163,7 +170,7 @@ export default function AdminDashboard() {
                                     <div>
                                         <p className="text-sm font-medium">{order.user?.name || 'Customer'}</p>
                                         <p className="text-[10px] text-muted-foreground/60">
-                                            {new Date(order.createdAt).toLocaleDateString()} • {order.items?.length || 0} {lang === 'ar' ? 'قطع' : 'items'}
+                                            {new Date(order.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')} • {order.items?.length || 0} {lang === 'ar' ? 'قطع' : 'items'}
                                         </p>
                                     </div>
                                 </div>
@@ -171,7 +178,7 @@ export default function AdminDashboard() {
                                     <div>
                                         <p className="text-sm font-bold">{order.total} {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
                                         <span className={`text-[9px] px-2 py-0.5 rounded-full border font-bold ${statusColors[order.status] || statusColors.PENDING}`}>
-                                            {order.status}
+                                            {statusLabel(order.status, lang)}
                                         </span>
                                     </div>
                                 </div>
@@ -231,7 +238,7 @@ export default function AdminDashboard() {
             {/* Quick Actions */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-4">
                 {[
-                    { label: lang === 'ar' ? 'إضافة منتج' : 'Add Product', href: '/admin/products', icon: Package, color: 'from-blue-500/10 to-cyan-500/10 hover:from-blue-500/20 hover:to-cyan-500/20 border-blue-500/10' },
+                    { label: lang === 'ar' ? 'إضافة منتج' : 'Add Product', href: '/admin/products/new', icon: Package, color: 'from-blue-500/10 to-cyan-500/10 hover:from-blue-500/20 hover:to-cyan-500/20 border-blue-500/10' },
                     { label: lang === 'ar' ? 'عرض الطلبات' : 'View Orders', href: '/admin/orders', icon: ShoppingCart, color: 'from-purple-500/10 to-pink-500/10 hover:from-purple-500/20 hover:to-pink-500/20 border-purple-500/10' },
                     { label: lang === 'ar' ? 'إدارة العملاء' : 'Manage Customers', href: '/admin/customers', icon: Users, color: 'from-emerald-500/10 to-green-500/10 hover:from-emerald-500/20 hover:to-green-500/20 border-emerald-500/10' },
                     { label: lang === 'ar' ? 'الاشتراكات' : 'Subscriptions', href: '/admin/subscriptions', icon: Briefcase, color: 'from-purple-500/10 to-indigo-500/10 hover:from-purple-500/20 hover:to-indigo-500/20 border-purple-500/10' },

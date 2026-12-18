@@ -24,6 +24,7 @@ import { toast } from "sonner"
 import Link from "next/link"
 import { Card } from "@/components/ui/data-display/card"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
+import { readPublicError } from "@/lib/shared/public-form-error"
 
 export default function QuotationRequestPage() {
     const { lang, t } = useLanguage()
@@ -51,10 +52,16 @@ export default function QuotationRequestPage() {
                 setIsSubmitted(true)
                 toast.success(lang === 'ar' ? "تم إرسال طلبك بنجاح" : "Your request has been sent successfully")
             } else {
-                toast.error("Failed to send request")
+                toast.error(
+                    await readPublicError(
+                        res,
+                        lang,
+                        lang === 'ar' ? "فشل إرسال الطلب" : "Failed to send request"
+                    )
+                )
             }
         } catch (err) {
-            toast.error("Something went wrong")
+            toast.error(lang === 'ar' ? "حدث خطأ ما" : "Something went wrong")
         } finally {
             setIsLoading(false)
         }
@@ -256,7 +263,7 @@ export default function QuotationRequestPage() {
                             <button
                                 type="submit"
                                 disabled={isLoading}
-                                className="w-full bg-accent text-white py-6 rounded-3xl font-black text-sm uppercase tracking-[0.3em] hover:bg-accent/90 hover:scale-[1.02] transition-all flex items-center justify-center gap-6 active:scale-[0.98] disabled:opacity-50 shadow-4xl shadow-accent/20 group"
+                                className="nexit-primary nexit-primary-lg w-full flex disabled:opacity-50 group"
                             >
                                 {isLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : <Send className="w-6 h-6 group-hover:translate-x-2 group-hover:-translate-y-2 transition-transform duration-500" />}
                                 {lang === 'ar' ? 'تقديم الطلب الآن' : 'Initialize Proposal'}

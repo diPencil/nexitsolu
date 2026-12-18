@@ -1,0 +1,14 @@
+Phase 3 static checks on Windows, 2026-12-18
+- npx tsc --noEmit: exactly the 3 baseline errors, 0 new
+  (profile-dashboard-client TS2367, components/sections/tools TS2304,
+  lib/activity/activity-log TS2322). Full output in runtime-and-tsc.log.
+- python docs/scripts/verify-project.py: PASS (0 failures, 0 warnings)
+- python docs/scripts/check-ui-controls.py: TOTAL 179 raw controls,
+  unchanged from the Phase 2 count, RESULT PASS
+- Em dash scan over all Phase 3 changed files: 0
+- Home http://localhost:3000/ : 200 before, during, and after tests
+- Sampled pages 200: /login/ /register/ /contact/ /admin/customers/
+  /admin/orders/ ; public GET /api/admin/shipping/ 200 unauthenticated;
+  /api/admin/customers/ and /api/admin/orders/?page=1 401 unauthenticated
+- Build was NOT run. No schema change, no migration, no db push.
+- package.json build script is now: prisma generate && next build

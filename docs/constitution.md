@@ -1,4 +1,4 @@
-# Constitution — Engineering Laws
+# Constitution, Engineering Laws
 
 This constitution governs all work in this repository. It is binding on AI
 agents, human developers, and automated tools. Entry point:
@@ -20,11 +20,11 @@ agents, human developers, and automated tools. Entry point:
 
 ## 2. Folder contracts (current layout, established 2026-12-17)
 
-- `lib/{activity,ai,auth,cart,db,i18n,messaging,shared,subscriptions}` —
+- `lib/{activity,ai,auth,cart,db,i18n,messaging,shared,subscriptions}`, 
   no loose files in the `lib/` root; every file belongs to a domain folder.
 - `components/{cart,chat,feedback,layout,profile,providers,sections,types}`
   plus `components/ui/{actions,data-display,feedback,forms,hooks,layout,
-  navigation,overlays}` — no loose files in the `components/` or
+  navigation,overlays}`, no loose files in the `components/` or
   `components/ui/` roots.
 - New files go into the owning domain/category folder. A new category needs
   a recorded reason in the task report and an update to
@@ -48,7 +48,7 @@ agents, human developers, and automated tools. Entry point:
    internal cost fields, stack traces, or other users' data. Public
    endpoints return the minimum fields.
 6. **Rate limiting** on authentication, public forms, and AI endpoints is
-   required before public production exposure (currently missing — see the
+   required before public production exposure (currently missing, see the
    [risk register](workflow.md)).
 7. **Realtime channels** carrying user data must be private/presence
    channels with server authorization, never guessable public channels.
@@ -68,7 +68,7 @@ agents, human developers, and automated tools. Entry point:
    in transactions. Partial completion must not corrupt money or stock.
 4. Money-moving and order-creating operations must be idempotent or
    duplicate-safe (unique constraints, idempotency keys, race-safe number
-   generation — never `count() + offset`).
+   generation, never `count() + offset`).
 5. Money is stored as `Float` today: legacy debt. Target is `Decimal` with
    an explicit currency. New money fields must not deepen the debt without
    an owner-approved reason recorded in the task report.

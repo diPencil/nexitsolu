@@ -1,0 +1,38 @@
+check-ui-controls: raw <input>/<select>/<textarea> outside components/ui
+[WARN] app\admin\activity\page.tsx: input=2
+[WARN] app\admin\companies\page.tsx: input=8, select=1
+[WARN] app\admin\contact-messages\page.tsx: input=1
+[WARN] app\admin\customers\page.tsx: input=8, select=1
+[WARN] app\admin\internal-expenses\page.tsx: input=3, select=1, textarea=1
+[WARN] app\admin\invoices\page.tsx: input=7, select=3, textarea=1
+[WARN] app\admin\managed-it\page.tsx: input=1
+[WARN] app\admin\messages\page.tsx: input=2
+[WARN] app\admin\orders\page.tsx: select=1
+[WARN] app\admin\products\new\page.tsx: input=6, select=1, textarea=5
+[WARN] app\admin\products\page.tsx: input=13, select=2, textarea=5
+[WARN] app\admin\purchases\page.tsx: input=5, select=3
+[WARN] app\admin\quotations\page.tsx: input=7, select=5, textarea=1
+[WARN] app\admin\reviews\page.tsx: input=3, textarea=1
+[WARN] app\admin\settings\page.tsx: input=7, select=1
+[WARN] app\admin\subscription-plans\page.tsx: input=5, select=1
+[WARN] app\admin\subscription-services\page.tsx: input=5
+[WARN] app\admin\subscriptions\page.tsx: input=4, select=4
+[WARN] app\admin\suppliers\page.tsx: input=5, textarea=1
+[WARN] app\admin\tech-support\page.tsx: input=1
+[WARN] app\login\page.tsx: input=2
+[WARN] app\nexbot\NexBotClient.tsx: input=2
+[WARN] app\quotation\request\page.tsx: input=3, select=1, textarea=1
+[WARN] app\register\corporate\page.tsx: input=6, select=2
+[WARN] app\register\page.tsx: input=5, select=1
+[WARN] app\services\managed-it\managed-it-client.tsx: input=6
+[WARN] app\store\[id]\page.tsx: select=1
+[WARN] app\store\checkout\page.tsx: input=3, select=1, textarea=1
+[WARN] app\store\page.tsx: input=1
+[WARN] components\chat\chat-bubble.tsx: input=1
+[WARN] components\chat\nexbot-ai.tsx: input=1
+[WARN] components\layout\footer.tsx: input=1
+[WARN] components\profile\profile-dashboard-client.tsx: input=7, select=1
+[WARN] components\sections\ReviewsSection.tsx: input=1, textarea=1
+TOTAL: 181 raw controls in 34 files (input=132, select=31, textarea=18)
+These are legacy-debt warnings unless introduced by the current task; see docs/DESIGN_SYSTEM.md form controls contract.
+RESULT: PASS (warnings reported above)

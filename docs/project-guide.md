@@ -9,19 +9,19 @@ Data model: [ERD.md](ERD.md). Risks: [workflow.md](workflow.md).
 
 A hybrid platform for an Egyptian IT company, in one Next.js application:
 
-- **B2B marketing site** — services (IT accelerators, digital, software,
+- **B2B marketing site**, services (IT accelerators, digital, software,
   hardware, hosting/VPS, managed IT), resources, case studies, tools pages.
-- **B2C store** — hardware catalog in EGP, cart, checkout with manual payment
+- **B2C store**, hardware catalog in EGP, cart, checkout with manual payment
   (cash on delivery, e-wallets, InstaPay with self-reported transaction ID;
   no payment gateway).
-- **Customer/company portal** — orders, tracking, support messages,
+- **Customer/company portal**, orders, tracking, support messages,
   favorites/wishlist, and for company accounts: invoices, subscriptions,
   managed-IT contracts.
-- **Admin dashboard** — products/categories/shipping zones, orders,
+- **Admin dashboard**, products/categories/shipping zones, orders,
   invoices, quotations, customers, companies, subscriptions and catalogs,
   managed-IT and tech-support inboxes, suppliers, purchases, internal
   expenses, reviews, messages, activity log (mini-ERP).
-- **NexBot** — AI chat backed by Google Gemini with a static knowledge base.
+- **NexBot**, AI chat backed by Google Gemini with a static knowledge base.
 
 Scale at audit (2026-12-17): 81 public pages, 21 admin pages, 64 API
 routes, 26 Prisma models. Bilingual English/Arabic with RTL, dark theme by
@@ -46,7 +46,7 @@ hardcoded in code.
 | Tests / CI | None | Recorded risk; add with first feature tasks |
 
 `framer-motion` is imported widely but is not a direct dependency (works via
-transitive hoisting; `motion` is the declared dependency) — recorded debt.
+transitive hoisting; `motion` is the declared dependency), recorded debt.
 
 ## Running locally
 
@@ -58,7 +58,7 @@ npm run dev
 ```
 
 Environment variable **names** (values never committed; `.env.example` is
-incomplete and still documents a SQLite URL — known debt):
+incomplete and still documents a SQLite URL, known debt):
 
 - `DATABASE_URL`
 - `NEXTAUTH_URL`, `NEXTAUTH_SECRET`
@@ -68,7 +68,7 @@ incomplete and still documents a SQLite URL — known debt):
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`,
   `SMTP_FROM`
 
-## Build and deployment — read the warning
+## Build and deployment, read the warning
 
 - `npm run build` = `prisma generate && prisma db push --accept-data-loss &&
   next build`. **The db push step can drop data.** Never run the build

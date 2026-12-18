@@ -1,0 +1,12 @@
+verify-project: root=D:\Development\Nexit\Nexitweb
+[PASS] required governance files exist -- 14 files
+[PASS] required governance directories exist -- 5 dirs
+[PASS] internal markdown links resolve -- 93 links checked
+[PASS] governance docs are English (no Arabic script) -- clean
+[PASS] skills.lock.json parses -- 5 skills pinned
+[FAIL] skill 21st-ai HEAD matches lock -- head= lock=d5a739a8848d
+[FAIL] skill agent-skills HEAD matches lock -- head= lock=57d90c8b288b
+[FAIL] skill rea HEAD matches lock -- head= lock=2a5d7e5ba063
+[FAIL] skill ui-ux-pro-max HEAD matches lock -- head= lock=b8120d26abb9
+[FAIL] skill security-audit HEAD matches lock -- head= lock=ff8913ca9000
+RESULT: FAIL (5 failures, 0 warnings)

@@ -16,7 +16,14 @@ export async function PATCH(
         }
 
         const body = await req.json();
-        const { customerReply } = body;
+        const customerReply =
+            typeof body?.customerReply === "string" ? body.customerReply.trim() : "";
+        if (!customerReply || customerReply.length > 5000) {
+            return NextResponse.json(
+                { error: "Reply is required and must be 5000 characters or less" },
+                { status: 400 }
+            );
+        }
 
         // Verify ownership
         const existingReview = await prisma.review.findUnique({
@@ -35,6 +42,13 @@ export async function PATCH(
             return new NextResponse("No admin reply to respond to", { status: 400 });
         }
 
+        if (existingReview.customerReply === customerReply) {
+            const same = await prisma.review.findUnique({
+                where: { id },
+                include: { messages: { orderBy: { createdAt: 'asc' } } },
+            });
+            return NextResponse.json(same);
+        }
         // Also create a message in the thread
         await prisma.reviewMessage.create({
             data: {

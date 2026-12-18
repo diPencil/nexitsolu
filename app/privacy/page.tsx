@@ -106,8 +106,8 @@ export default function PrivacyPage() {
                         </div>
                         <p className="text-text-primary text-xl md:text-2xl font-black tracking-tight max-w-2xl mx-auto uppercase">
                             {lang === "ar"
-                                ? "آخر تحديث: مارس 2026 — لأي استفسارات تتعلق بالخصوصية، تواصل معنا على"
-                                : "Last updated: March 2026 — Secure diagnostic inquiries should be directed to"}
+                                ? "آخر تحديث: مارس 2026، لأي استفسارات تتعلق بالخصوصية، تواصل معنا على"
+                                : "Last updated: March 2026, Secure diagnostic inquiries should be directed to"}
                             <br/>
                             <a href="mailto:privacy@nexitsolu.com" className="text-accent hover:border-b-2 border-accent transition-all inline-block mt-4 lowercase">privacy@nexitsolu.com</a>
                         </p>

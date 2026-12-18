@@ -2,7 +2,28 @@ import * as React from 'react'
 
 import { cn } from '@/lib/shared/utils'
 
-function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
+function Input({
+  className,
+  type,
+  variant = 'default',
+  ...props
+}: React.ComponentProps<'input'> & { variant?: 'default' | 'bare' }) {
+  // The bare variant renders exactly the caller classes (plus a
+  // visible keyboard focus ring) so approved admin forms keep their
+  // look while using the design-system component.
+  if (variant === 'bare') {
+    return (
+      <input
+        type={type}
+        data-slot="input"
+        className={cn(
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+          className,
+        )}
+        {...props}
+      />
+    )
+  }
   return (
     <input
       type={type}

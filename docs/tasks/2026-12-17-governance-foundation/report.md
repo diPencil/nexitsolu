@@ -1,4 +1,4 @@
-# Report — Governance Foundation (2026-12-17)
+# Report, Governance Foundation (2026-12-17)
 
 ## Delivered
 
@@ -41,11 +41,11 @@ references only and never override governance.
 Run on the project machine (Windows, Python 3.12.10) on 2026-12-17; real
 output in `evidence/verify-output.txt`:
 
-- `python docs/scripts/verify-project.py` — **PASS** (0 failures,
+- `python docs/scripts/verify-project.py`, **PASS** (0 failures,
   6 warnings): 14 required files, 5 directories, 84 internal links
   resolve, docs English-clean, skills lock parses with 5 pins. The
   6 warnings are the pending skills vendoring (above).
-- `python docs/scripts/check-ui-controls.py` — **PASS with legacy
+- `python docs/scripts/check-ui-controls.py`, **PASS with legacy
   warnings**: 181 raw controls in 34 files (input=132, select=31,
   textarea=18) outside `components/ui`. Recorded as debt; new violations
   block delivery.

@@ -1,0 +1,23 @@
+200 NexIT Solutions | Innovative Software & System Integration
+mp4 206
+en dark 1440 [ 'ltr', 524, 1440, 0.9787, '/contact/#contact-form', '/nexbot/' ]
+[ 25, true, false, 1.0657 ]
+en dark 390 [ 'ltr', 693, 390, 3.9901, '/contact/#contact-form', '/nexbot/' ]
+Invalid or unexpected token
+200 NexIT Solutions | Innovative Software & System Integration
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForSelector: Timeout 15000ms exceeded.
+Call log:
+  - waiting for locator('html[lang=ar].light .nexit-hero') to be visible
+
+    at [stdin]:9:9 {
+  log: [
+    "  - waiting for locator('html[lang=ar].light .nexit-hero') to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

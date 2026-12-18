@@ -105,3 +105,28 @@ must not be used.
 Every data surface defines loading, empty, error, and success states.
 Dead controls (buttons that do nothing) are defects, not decoration; see
 the [workflow.md](workflow.md) risk register for known instances.
+
+## Home hero pattern
+
+The home hero maps the light video onto NexIT blue (#0066FF) in both
+themes. Reduced motion and media failures use a static light texture.
+The decorative area scales to 20vw on desktop and 31svh on mobile within
+bounds. Keep white text below the bright bands, with a bottom-aligned
+7:5 grid on desktop, mirrored for Arabic. Stack content on smaller screens
+and use full-width actions on phones. Global navigation stays independent.
+
+## Primary actions
+
+Use Button from components/ui/actions/button.tsx with the default variant.
+For navigation, wrap a single Link with Button asChild. Use sm for compact
+cards, lg for prominent calls to action and display for the supplied
+full-scale 8px border and 50px arrow. Existing native buttons and links can
+share the nexit-primary class and an optional nexit-primary-sm or
+nexit-primary-lg modifier. Do not append another directional icon. Give
+icon-only controls an icon size and choose explicit secondary, destructive,
+outline, ghost or link variants when appropriate.
+
+The scoped stylesheet in components/ui/actions/primary-button.css credits
+vinodjangid07. Its decorative SVG mirrors in RTL, with motion disabled
+under reduced motion. The requested hover blue has 3.98:1 contrast against
+white, below the 4.5:1 target for small text. Normal contrast is 4.66:1.

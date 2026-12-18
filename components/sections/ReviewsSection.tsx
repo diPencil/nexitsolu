@@ -169,7 +169,7 @@ export default function ReviewsSection({
                                 <button
                                     type="submit"
                                     disabled={isSubmitting || !comment.trim()}
-                                    className="w-full bg-[#0066FF] hover:bg-white hover:text-[#0066FF] text-foreground font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="nexit-primary w-full flex disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     <Send className={`w-4 h-4 ${lang === 'ar' ? 'rotate-180' : ''}`} />
                                     {isSubmitting 
@@ -300,7 +300,7 @@ export default function ReviewsSection({
                                                 <button
                                                     onClick={() => handleSubmitCustomerReply(review.id)}
                                                     disabled={isSubmittingReply[review.id] || !customerReplyText[review.id]?.trim()}
-                                                    className="bg-[#0066FF] hover:bg-white hover:text-[#0066FF] text-foreground px-6 rounded-2xl text-[10px] font-black transition-all disabled:opacity-50 shadow-lg shadow-blue-500/10 active:scale-95"
+                                                    className="nexit-primary nexit-primary-sm disabled:opacity-50"
                                                 >
                                                     {isSubmittingReply[review.id] ? "..." : (lang === 'ar' ? 'إرسال' : 'Send')}
                                                 </button>

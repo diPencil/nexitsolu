@@ -1,23 +1,22 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import {
-    Wallet,
-    Plus,
-    Loader2,
-    Trash2,
-    Pencil,
-    X,
-    Calendar,
-    Tag,
-} from "lucide-react"
+import { Wallet, Plus, Loader2, Trash2, Pencil, X, Calendar, Tag } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
+import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch"
+import { AdminPagination, type PaginatedList } from "@/components/feedback/admin-pagination"
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
+import { Input } from "@/components/ui/forms/input"
+import { Label } from "@/components/ui/forms/label"
+import { NativeSelect } from "@/components/ui/forms/native-select"
+import { Textarea } from "@/components/ui/forms/textarea"
+import { currencyLabel } from "@/lib/shared/admin-labels"
 
 const CATEGORIES = [
-    { value: "", en: "— None —", ar: "— بدون —" },
+    { value: "", en: "None", ar: "بدون" },
     { value: "WAREHOUSE", en: "Warehouse / storage", ar: "مستودع / تخزين" },
     { value: "TRANSPORT", en: "Transport / delivery", ar: "نقل / توصيل" },
     { value: "SHARED", en: "Shared / partners", ar: "مشترك / شركاء" },
@@ -40,7 +39,14 @@ export default function InternalExpensesPage() {
     const [isLoading, setIsLoading] = useState(true)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
+    const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
     const [editingId, setEditingId] = useState<string | null>(null)
+    const [search, setSearch] = useState("")
+    const [page, setPage] = useState(1)
+    const [total, setTotal] = useState(0)
+    const [totalPages, setTotalPages] = useState(1)
+    const [allCount, setAllCount] = useState(0)
+    const [totalAmount, setTotalAmount] = useState(0)
 
     const [form, setForm] = useState({
         title: "",
@@ -53,12 +59,28 @@ export default function InternalExpensesPage() {
     const load = async () => {
         setIsLoading(true)
         try {
-            const res = await fetch("/api/admin/internal-expenses")
-            if (res.ok) {
-                const data = await res.json()
-                setRows(Array.isArray(data) ? data : [])
+            const params = new URLSearchParams({
+                page: String(page),
+                pageSize: "20",
+            })
+            if (search.trim()) params.set("search", search.trim())
+            const result = await adminFetch<PaginatedList<ExpenseRow>>(
+                `/api/admin/internal-expenses?${params.toString()}`
+            )
+            if (result.ok && result.data) {
+                setRows(ensureArray<ExpenseRow>(result.data.items))
+                setTotal(result.data.total ?? 0)
+                setTotalPages(result.data.totalPages ?? 1)
+                const summary = result.data.summary as
+                    | { totalAmount?: number; allCount?: number }
+                    | undefined
+                setTotalAmount(summary?.totalAmount ?? 0)
+                setAllCount(summary?.allCount ?? result.data.total ?? 0)
             } else {
-                toast.error(lang === "ar" ? "فشل التحميل" : "Failed to load")
+                setRows([])
+                setTotal(0)
+                setTotalPages(1)
+                toastAdminError(result.error, lang === "ar" ? "فشل التحميل" : "Failed to load")
             }
         } catch {
             toast.error(lang === "ar" ? "فشل التحميل" : "Failed to load")
@@ -68,13 +90,16 @@ export default function InternalExpensesPage() {
     }
 
     useEffect(() => {
-        load()
-    }, [])
+        const timer = setTimeout(() => {
+            load()
+        }, 300)
+        return () => clearTimeout(timer)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, search])
 
-    const totalRecorded = useMemo(
-        () => rows.reduce((s, r) => s + Number(r.amount || 0), 0),
-        [rows]
-    )
+    // Whole-ledger total comes from the server summary (Phase 3),
+    // so it stays correct while only one page is loaded.
+    const totalRecorded = totalAmount
 
     const openCreate = () => {
         setEditingId(null)
@@ -123,20 +148,19 @@ export default function InternalExpensesPage() {
                 category: form.category || null,
                 notes: form.notes.trim() || null,
             }
-            const res = editingId
-                ? await fetch("/api/admin/internal-expenses", {
+            const result = editingId
+                ? await adminFetch("/api/admin/internal-expenses", {
                       method: "PATCH",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ id: editingId, ...payload }),
                   })
-                : await fetch("/api/admin/internal-expenses", {
+                : await adminFetch("/api/admin/internal-expenses", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify(payload),
                   })
-            const errBody = await res.json().catch(() => ({}))
-            if (!res.ok) {
-                toast.error(errBody.error || "Error")
+            if (!result.ok) {
+                toastAdminError(result.error, lang === "ar" ? "فشل الحفظ" : "Failed to save")
                 return
             }
             toast.success(
@@ -151,40 +175,32 @@ export default function InternalExpensesPage() {
             setIsModalOpen(false)
             load()
         } catch {
-            toast.error("Error")
+            toast.error(lang === "ar" ? "حدث خطأ" : "Error")
         } finally {
             setIsSaving(false)
         }
     }
 
     const remove = async (id: string) => {
-        if (
-            !confirm(
-                lang === "ar"
-                    ? "حذف هذا المصروف؟"
-                    : "Delete this expense record?"
-            )
-        )
-            return
         try {
-            const res = await fetch(
+            const result = await adminFetch(
                 `/api/admin/internal-expenses?id=${encodeURIComponent(id)}`,
                 { method: "DELETE" }
             )
-            if (res.ok) {
+            if (result.ok) {
                 toast.success(lang === "ar" ? "تم الحذف" : "Deleted")
+                setConfirmDeleteId(null)
                 load()
             } else {
-                const err = await res.json().catch(() => ({}))
-                toast.error(err.error || "Error")
+                toastAdminError(result.error, lang === "ar" ? "فشل الحذف" : "Failed to delete")
             }
         } catch {
-            toast.error("Error")
+            toast.error(lang === "ar" ? "فشل الحذف" : "Failed to delete")
         }
     }
 
     const categoryLabel = (code: string | null) => {
-        if (!code) return "—"
+        if (!code) return "-"
         const c = CATEGORIES.find((x) => x.value === code)
         if (!c) return code
         return lang === "ar" ? c.ar : c.en
@@ -197,8 +213,8 @@ export default function InternalExpensesPage() {
                     <h1 className="text-3xl font-bold">{lang === "ar" ? "مصروفات خاصة" : "Internal expenses"}</h1>
                     <p className="text-muted-foreground mt-2 max-w-xl text-sm leading-relaxed">
                         {lang === "ar"
-                            ? "مصروفات تشغيلية أو مشتركة بينكم (مستودع، نقل، …) — سجل مالي منفصل؛ لا تغيّر مخزون المنتجات ولا تستبدل «المشتريات» من الموردين."
-                            : "Shared or operational costs (warehouse, transport, etc.). Separate ledger — does not change product stock; not a substitute for Purchases from suppliers."}
+                            ? "مصروفات تشغيلية أو مشتركة بينكم (مستودع، نقل، …)، سجل مالي منفصل؛ لا تغيّر مخزون المنتجات ولا تستبدل «المشتريات» من الموردين."
+                            : "Shared or operational costs (warehouse, transport, etc.). Separate ledger, does not change product stock; not a substitute for Purchases from suppliers."}
                     </p>
                 </div>
                 <Button
@@ -220,7 +236,7 @@ export default function InternalExpensesPage() {
                             lang === "ar" ? "ar-EG" : "en-US",
                             { minimumFractionDigits: 2, maximumFractionDigits: 2 }
                         )}{" "}
-                        EGP
+                        {currencyLabel(lang)}
                     </p>
                 </div>
                 <div className="bg-card border border-border rounded-2xl p-6">
@@ -228,10 +244,19 @@ export default function InternalExpensesPage() {
                         {lang === "ar" ? "عدد السجلات" : "Entries"}
                     </p>
                     <p className="text-2xl font-black text-[#0066FF] mt-2">
-                        {rows.length}
+                        {allCount}
                     </p>
                 </div>
             </div>
+
+            <Input
+                type="text"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+                placeholder={lang === "ar" ? "ابحث بالبيان أو التصنيف..." : "Search by title or category..."}
+                className="w-full sm:w-80 rounded-2xl"
+                aria-label={lang === "ar" ? "بحث في المصروفات" : "Search expenses"}
+            />
 
             <div className="bg-card border border-border rounded-2xl overflow-hidden">
                 {isLoading ? (
@@ -296,26 +321,26 @@ export default function InternalExpensesPage() {
                                             {categoryLabel(r.category)}
                                         </td>
                                         <td className="px-4 py-3 text-end font-bold text-emerald-400 whitespace-nowrap">
-                                            {Number(r.amount).toFixed(2)} EGP
+                                            {Number(r.amount).toFixed(2)} {currencyLabel(lang)}
                                         </td>
                                         <td className="px-4 py-3 text-end">
                                             <div className="flex justify-end gap-1">
-                                                <button
+                                                <Button aria-label={lang === "ar" ? "تعديل" : "Edit"} variant="bare"
                                                     type="button"
                                                     onClick={() => openEdit(r)}
                                                     className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent/50"
                                                     title={lang === "ar" ? "تعديل" : "Edit"}
                                                 >
                                                     <Pencil className="w-3.5 h-3.5" />
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button aria-label={lang === "ar" ? "حذف" : "Delete"} variant="bare"
                                                     type="button"
-                                                    onClick={() => remove(r.id)}
+                                                    onClick={() => setConfirmDeleteId(r.id)}
                                                     className="p-2 rounded-lg border border-border text-muted-foreground hover:text-red-400 hover:bg-red-500/10"
                                                     title={lang === "ar" ? "حذف" : "Delete"}
                                                 >
                                                     <Trash2 className="w-3.5 h-3.5" />
-                                                </button>
+                                                </Button>
                                             </div>
                                         </td>
                                     </motion.tr>
@@ -326,8 +351,15 @@ export default function InternalExpensesPage() {
                 )}
             </div>
 
+            <AdminPagination
+                page={page}
+                totalPages={totalPages}
+                total={total}
+                lang={lang}
+                onPageChange={setPage}
+            />
             {isModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
+                <div role="dialog" aria-modal="true" aria-label={lang === 'ar' ? "حوار" : "Dialog"} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
                     <motion.div
                         initial={{ scale: 0.96, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
@@ -344,20 +376,20 @@ export default function InternalExpensesPage() {
                                       ? "مصروف جديد"
                                       : "New expense"}
                             </h3>
-                            <button
+                            <Button aria-label={lang === 'ar' ? "إغلاق" : "Close"} variant="bare"
                                 type="button"
                                 onClick={() => setIsModalOpen(false)}
                                 className="p-2 rounded-lg hover:bg-accent/50"
                             >
                                 <X className="w-4 h-4" />
-                            </button>
+                            </Button>
                         </div>
                         <form onSubmit={submit} className="p-5 space-y-4">
                             <div>
-                                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                                <Label variant="bare" htmlFor="internal-expenses-field-1" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
                                     {lang === "ar" ? "البيان" : "Title"}
-                                </label>
-                                <input
+                                </Label>
+                                <Input variant="bare" id="internal-expenses-field-1"
                                     required
                                     value={form.title}
                                     onChange={(e) =>
@@ -376,10 +408,10 @@ export default function InternalExpensesPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                                    <Label variant="bare" htmlFor="internal-expenses-field-2" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
                                         {lang === "ar" ? "المبلغ (EGP)" : "Amount (EGP)"}
-                                    </label>
-                                    <input
+                                    </Label>
+                                    <Input variant="bare" id="internal-expenses-field-2"
                                         required
                                         type="number"
                                         step="0.01"
@@ -395,11 +427,11 @@ export default function InternalExpensesPage() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1">
+                                    <Label variant="bare" htmlFor="internal-expenses-field-3" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1">
                                         <Calendar className="w-3 h-3" />
                                         {lang === "ar" ? "التاريخ" : "Date"}
-                                    </label>
-                                    <input
+                                    </Label>
+                                    <Input variant="bare" id="internal-expenses-field-3"
                                         type="date"
                                         value={form.spentAt}
                                         onChange={(e) =>
@@ -413,11 +445,11 @@ export default function InternalExpensesPage() {
                                 </div>
                             </div>
                             <div>
-                                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1">
+                                <Label variant="bare" htmlFor="internal-expenses-field-4" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1">
                                     <Tag className="w-3 h-3" />
                                     {lang === "ar" ? "التصنيف" : "Category"}
-                                </label>
-                                <select
+                                </Label>
+                                <NativeSelect id="internal-expenses-field-4"
                                     value={form.category}
                                     onChange={(e) =>
                                         setForm((f) => ({
@@ -432,13 +464,13 @@ export default function InternalExpensesPage() {
                                             {lang === "ar" ? c.ar : c.en}
                                         </option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             </div>
                             <div>
-                                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                                <Label variant="bare" htmlFor="internal-expenses-field-5" className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
                                     {lang === "ar" ? "ملاحظات" : "Notes"}
-                                </label>
-                                <textarea
+                                </Label>
+                                <Textarea variant="bare" id="internal-expenses-field-5"
                                     value={form.notes}
                                     onChange={(e) =>
                                         setForm((f) => ({
@@ -467,6 +499,17 @@ export default function InternalExpensesPage() {
                     </motion.div>
                 </div>
             )}
+            <ConfirmDialog
+                isOpen={confirmDeleteId !== null}
+                onConfirm={() => confirmDeleteId && remove(confirmDeleteId)}
+                onCancel={() => setConfirmDeleteId(null)}
+                title={lang === "ar" ? "حذف المصروف؟" : "Delete expense?"}
+                message={lang === "ar" ? "هل أنت متأكد من حذف هذا المصروف نهائياً؟" : "Are you sure you want to permanently delete this expense record?"}
+                confirmText={lang === "ar" ? "حذف" : "Delete"}
+                cancelText={lang === "ar" ? "إلغاء" : "Cancel"}
+                danger
+            />
+
         </div>
     )
 }

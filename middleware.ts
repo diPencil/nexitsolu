@@ -77,6 +77,32 @@ export async function middleware(request: NextRequest) {
     const logSecret = process.env["ACTIVITY_LOG_INTERNAL_SECRET"];
     const authSecret = process.env["NEXTAUTH_SECRET"];
 
+    // Phase 2 (B-16) defense in depth: every /api/admin route needs
+    // an ADMIN token at the edge, so a future route that forgets its
+    // inline check is not public by default. Inline route checks
+    // stay the authority. One deliberate exception: GET shipping
+    // zones is the public checkout data source.
+    const isPublicShippingRead =
+        method === "GET" && pathname.replace(/\/+$/, "") === "/api/admin/shipping";
+    if (pathname.startsWith("/api/admin/") && !isPublicShippingRead) {
+        if (!authSecret) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+        let role: unknown = null;
+        try {
+            const token = await getToken({ req: request, secret: authSecret });
+            role = token?.role ?? null;
+            if (!token) {
+                return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+            }
+        } catch {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+        if (role !== "ADMIN") {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+    }
+
     if (!logSecret || !authSecret) {
         return NextResponse.next();
     }

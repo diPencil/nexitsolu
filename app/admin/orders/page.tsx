@@ -2,41 +2,65 @@
 
 import { useState, useEffect } from "react"
 import { motion } from "motion/react"
-import {
-    ShoppingCart,
-    Search,
-    Filter,
-    Eye,
-    Loader2,
-    Clock,
-    Package,
-    ChevronDown,
-    X
-} from "lucide-react"
+import { ShoppingCart, Eye, Loader2, Package, X } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
+import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch"
+import { AdminPagination, type PaginatedList } from "@/components/feedback/admin-pagination"
+import { Input } from "@/components/ui/forms/input"
+import { NativeSelect } from "@/components/ui/forms/native-select"
+import { statusLabel } from "@/lib/shared/admin-labels"
 
 export default function AdminOrders() {
     const { lang } = useLanguage()
     const [orders, setOrders] = useState<any[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [filter, setFilter] = useState("ALL")
+    const [search, setSearch] = useState("")
+    const [page, setPage] = useState(1)
+    const [total, setTotal] = useState(0)
+    const [totalPages, setTotalPages] = useState(1)
+    const [countsByStatus, setCountsByStatus] = useState<Record<string, number>>({})
+    const [allCount, setAllCount] = useState(0)
     const [selectedOrder, setSelectedOrder] = useState<any>(null)
     const [confirmStatus, setConfirmStatus] = useState<{ isOpen: boolean, id: string | null, status: string }>({ isOpen: false, id: null, status: "" })
 
     useEffect(() => {
-        fetchOrders()
-    }, [])
+        const timer = setTimeout(() => {
+            fetchOrders()
+        }, 300)
+        return () => clearTimeout(timer)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, search, filter])
 
     const fetchOrders = async () => {
         try {
-            const res = await fetch("/api/admin/orders")
-            const data = await res.json()
-            setOrders(Array.isArray(data) ? data : [])
-        } catch (err) {
-            console.error("Failed to fetch orders")
+            const params = new URLSearchParams({
+                page: String(page),
+                pageSize: "20",
+            })
+            if (filter !== "ALL") params.set("status", filter)
+            if (search.trim()) params.set("search", search.trim())
+            const result = await adminFetch<PaginatedList<any>>(
+                `/api/admin/orders?${params.toString()}`
+            )
+            if (!result.ok || !result.data) {
+                setOrders([])
+                setTotal(0)
+                setTotalPages(1)
+                toastAdminError(result.error, lang === 'ar' ? "فشل تحميل الطلبات" : "Failed to load orders")
+                return
+            }
+            setOrders(ensureArray(result.data.items))
+            setTotal(result.data.total ?? 0)
+            setTotalPages(result.data.totalPages ?? 1)
+            const summary = result.data.summary as
+                | { countsByStatus?: Record<string, number>; allCount?: number }
+                | undefined
+            setCountsByStatus(summary?.countsByStatus ?? {})
+            setAllCount(summary?.allCount ?? result.data.total ?? 0)
         } finally {
             setIsLoading(false)
         }
@@ -60,7 +84,17 @@ export default function AdminOrders() {
     }
 
     const statusFilters = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']
-    const filteredOrders = filter === 'ALL' ? orders : orders.filter(o => o.status === filter)
+    // Mirrors lib/shared/status-transitions.ts (order table). The server
+    // enforces the same table; the UI simply does not offer illegal jumps.
+    const nextStatuses: Record<string, string[]> = {
+        PENDING: ['PROCESSING', 'CANCELLED'],
+        PROCESSING: ['SHIPPED', 'CANCELLED'],
+        SHIPPED: ['DELIVERED'],
+        DELIVERED: [],
+        CANCELLED: [],
+    }
+    // Status filter, search, and pagination happen on the server (Phase 3).
+    const filteredOrders = orders
 
     return (
         <div className="space-y-6">
@@ -73,18 +107,26 @@ export default function AdminOrders() {
                 <div className="flex items-center gap-4">
                     <div className="hidden sm:flex items-center gap-2 bg-white/5 border border-border px-4 py-2 rounded-2xl">
                         <ShoppingCart className="w-4 h-4 text-[#0066FF]" />
-                        <span className="text-sm font-bold">{orders.length}</span>
+                        <span className="text-sm font-bold">{allCount}</span>
                         <span className="text-xs text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'طلب' : 'orders'}</span>
                     </div>
                 </div>
             </div>
 
             {/* Filters */}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+                <Input
+                    type="text"
+                    value={search}
+                    onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+                    placeholder={lang === 'ar' ? 'ابحث برقم الطلب أو العميل أو الهاتف...' : 'Search by order number, customer, or phone...'}
+                    className="w-full sm:w-80 rounded-2xl"
+                    aria-label={lang === 'ar' ? 'بحث في الطلبات' : 'Search orders'}
+                />
                 {statusFilters.map(s => (
-                    <button
+                    <Button aria-label={lang === 'ar' ? "تصفية" : "Filter"} variant="bare"
                         key={s}
-                        onClick={() => setFilter(s)}
+                        onClick={() => { setFilter(s); setPage(1) }}
                         className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${filter === s
                                 ? 'bg-[#0066FF] text-primary-foreground'
                                 : 'bg-secondary text-muted-foreground hover:text-foreground border border-border'
@@ -92,9 +134,9 @@ export default function AdminOrders() {
                     >
                         {statusLabels[s]?.[lang] || s}
                         {s !== 'ALL' && (
-                            <span className="ml-1.5 opacity-60">({orders.filter(o => o.status === s).length})</span>
+                            <span className="ms-1.5 opacity-60">({countsByStatus[s] ?? 0})</span>
                         )}
-                    </button>
+                    </Button>
                 ))}
             </div>
 
@@ -153,15 +195,15 @@ export default function AdminOrders() {
                                             </span>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className="text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleDateString()}</span>
+                                            <span className="text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
                                         </td>
                                         <td className="px-6 py-4 text-end">
-                                            <button
+                                            <Button aria-label={lang === 'ar' ? "عرض التفاصيل" : "View details"} variant="bare"
                                                 onClick={() => setSelectedOrder(order)}
                                                 className="p-2 rounded-lg bg-muted border border-border text-muted-foreground hover:text-foreground transition-all"
                                             >
                                                 <Eye className="w-3.5 h-3.5" />
-                                            </button>
+                                            </Button>
                                         </td>
                                     </motion.tr>
                                 ))}
@@ -171,9 +213,16 @@ export default function AdminOrders() {
                 )}
             </div>
 
+            <AdminPagination
+                page={page}
+                totalPages={totalPages}
+                total={total}
+                lang={lang}
+                onPageChange={setPage}
+            />
             {/* Order Detail Modal */}
             {selectedOrder && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm bg-black/50" onClick={() => setSelectedOrder(null)}>
+                <div role="dialog" aria-modal="true" aria-label={lang === 'ar' ? "حوار" : "Dialog"} className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm bg-black/50" onClick={() => setSelectedOrder(null)}>
                     <motion.div
                         initial={{ scale: 0.95, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
@@ -183,9 +232,9 @@ export default function AdminOrders() {
                         <div className="p-6 border-b border-border flex items-center justify-between">
                             <div>
                                 <h3 className="font-bold">{lang === 'ar' ? 'الطلب' : 'Order'} #{selectedOrder.id.slice(-6).toUpperCase()}</h3>
-                                <p className="text-xs text-muted-foreground">{new Date(selectedOrder.createdAt).toLocaleString()}</p>
+                                <p className="text-xs text-muted-foreground">{new Date(selectedOrder.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
                             </div>
-                            <button onClick={() => setSelectedOrder(null)} className="p-2 hover:bg-accent/50 rounded-lg"><X className="w-4 h-4" /></button>
+                            <Button aria-label={lang === 'ar' ? "إغلاق" : "Close"} variant="bare" onClick={() => setSelectedOrder(null)} className="p-2 hover:bg-accent/50 rounded-lg"><X className="w-4 h-4" /></Button>
                         </div>
                         <div className="p-6 space-y-4">
                             <div className="flex justify-between items-center">
@@ -198,7 +247,7 @@ export default function AdminOrders() {
                             </div>
                             <div className="flex justify-between items-center">
                                 <span className="text-sm text-muted-foreground">{lang === 'ar' ? 'الحالة' : 'Status'}</span>
-                                <select 
+                                <NativeSelect aria-label={lang === 'ar' ? "حالة الطلب" : "Order status"} 
                                     className={`text-[10px] px-2.5 py-1 rounded-md border font-bold bg-transparent outline-none cursor-pointer ${statusColors[selectedOrder.status]}`}
                                     value={selectedOrder.status}
                                     onChange={(e) => {
@@ -209,10 +258,10 @@ export default function AdminOrders() {
                                         })
                                     }}
                                 >
-                                    {Object.keys(statusColors).map(s => (
+                                    {[selectedOrder.status, ...(nextStatuses[selectedOrder.status] || [])].map(s => (
                                         <option key={s} value={s} className="bg-background text-foreground">{statusLabels[s]?.[lang] || s}</option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             </div>
                             <div className="flex justify-between items-center">
                                 <span className="text-sm text-muted-foreground">{lang === 'ar' ? 'كود التتبع' : 'Tracking Code'}</span>
@@ -252,7 +301,7 @@ export default function AdminOrders() {
                             </div>
                             <div className="flex justify-between items-center">
                                 <span className="text-sm text-muted-foreground">{lang === 'ar' ? 'المدفوع إلكترونياً' : 'Paid Amount'}</span>
-                                 <span className="text-sm font-bold text-emerald-500">{selectedOrder.paidAmount || selectedOrder.total} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
+                                 <span className="text-sm font-bold text-emerald-500">{selectedOrder.paidAmount ?? 0} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                             </div>
                             <div className="border-t border-border pt-4">
                                 <p className="text-xs text-muted-foreground font-bold mb-3 uppercase">{lang === 'ar' ? 'المنتجات' : 'Items'}</p>
@@ -275,31 +324,27 @@ export default function AdminOrders() {
                 isOpen={confirmStatus.isOpen}
                 onConfirm={async () => {
                     if (!confirmStatus.id) return
-                    try {
-                        const res = await fetch('/api/admin/orders', {
-                            method: 'PATCH',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ id: confirmStatus.id, status: confirmStatus.status })
-                        })
-                        if (res.ok) {
-                            const updated = await res.json()
-                            if (selectedOrder && selectedOrder.id === confirmStatus.id) {
-                                setSelectedOrder(updated)
-                            }
-                            fetchOrders()
-                            toast.success(lang === 'ar' ? "تم تحديث الحالة بنجاح" : "Status updated successfully")
-                        }
-                    } catch (err) {
-                        toast.error(lang === 'ar' ? "فشل تحديث الحالة" : "Failed to update status")
-                    } finally {
-                        setConfirmStatus({ isOpen: false, id: null, status: "" })
+                    const result = await adminFetch<any>('/api/admin/orders', {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: confirmStatus.id, status: confirmStatus.status })
+                    })
+                    if (!result.ok) {
+                        toastAdminError(result.error, lang === 'ar' ? "فشل تحديث الحالة" : "Failed to update status")
+                        return
                     }
+                    if (selectedOrder && selectedOrder.id === confirmStatus.id && result.data) {
+                        setSelectedOrder(result.data)
+                    }
+                    fetchOrders()
+                    toast.success(lang === 'ar' ? "تم تحديث الحالة بنجاح" : "Status updated successfully")
+                    setConfirmStatus({ isOpen: false, id: null, status: "" })
                 }}
                 onCancel={() => setConfirmStatus({ isOpen: false, id: null, status: "" })}
                 title={lang === 'ar' ? 'تحديث حالة الطلب؟' : 'Update Order Status?'}
                 message={lang === 'ar' 
-                    ? `هل أنت متأكد من تغيير حالة الطلب إلى ${confirmStatus.status}؟` 
-                    : `Are you sure you want to change order status to ${confirmStatus.status}?`
+                    ? `هل أنت متأكد من تغيير حالة الطلب إلى ${statusLabel(confirmStatus.status, lang)}؟` 
+                    : `Are you sure you want to change order status to ${statusLabel(confirmStatus.status, lang)}?`
                 }
                 confirmText={lang === 'ar' ? 'تأكيد' : 'Confirm'}
                 cancelText={lang === 'ar' ? 'إلغاء' : 'Cancel'}

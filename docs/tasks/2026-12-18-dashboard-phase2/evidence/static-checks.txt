@@ -1,0 +1,27 @@
+Phase 2 static checks on Windows working copy, 2026-12-18.
+
+TypeScript (npx tsc --noEmit): exactly the 3 pre-existing baseline
+errors, 0 new:
+- components/profile/profile-dashboard-client.tsx(101,28) TS2367
+- components/sections/tools.tsx(72,10) TS2304
+- lib/activity/activity-log.ts(40,17) TS2322
+
+verify-project.py: RESULT PASS (0 failures, 0 warnings),
+105 internal markdown links checked.
+
+check-ui-controls.py: TOTAL 179 raw controls in 34 files
+(input=131, select=31, textarea=17), below the 181 baseline.
+RESULT PASS with legacy warnings.
+
+Em dash scan on changed files: 0 occurrences.
+
+Page smoke (dev server left running): home 200, /store/cart/ 200,
+/store/checkout/ 200, /admin/quotation-requests/ 200,
+/admin/subscriptions/ 200, /admin/reviews/ 200,
+/admin/invoices/ 200, /admin/quotations/ 200,
+/admin/products/new/ 200, /admin/messages/ 200,
+/admin/managed-it/ 200.
+
+Git: HEAD ce49977, working copy status 137 entries after applying
+Phase 2 (119 pre-existing entries preserved, 18 new paths).
+No commit, no push, no schema change, no migration, no build.

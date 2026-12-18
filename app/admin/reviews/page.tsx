@@ -3,28 +3,33 @@
 import { useState, useEffect } from "react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { Card, CardContent } from "@/components/ui/data-display/card"
-import { ExternalLink, Star, Trash2, CheckCircle, EyeOff, MessageSquare, RotateCcw, ShieldAlert, CircleSlash, XCircle, User } from "lucide-react"
+import { ExternalLink, Star, Trash2, CheckCircle, EyeOff, MessageSquare, RotateCcw, ShieldAlert, XCircle, User } from "lucide-react"
 import Link from "next/link"
 import { format } from "date-fns"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/navigation/tabs"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
-import { useSession } from "next-auth/react"
+import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch"
+import { AdminPagination, type PaginatedList } from "@/components/feedback/admin-pagination"
+import { Input } from "@/components/ui/forms/input"
+import { Button } from "@/components/ui/actions/button"
+import { statusLabel } from "@/lib/shared/admin-labels"
 
 type ReviewStatus = "APPROVED" | "HIDDEN" | "TRASHED"
 
 export default function AdminReviews() {
     const { lang } = useLanguage()
-    const { data: session } = useSession()
     const [reviews, setReviews] = useState<any[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [replyText, setReplyText] = useState<{ [key: string]: string }>({})
     const [activeTab, setActiveTab] = useState<string>("active")
-    const [editingCommentIds, setEditingCommentIds] = useState<Set<string>>(new Set())
+    const [search, setSearch] = useState("")
+    const [page, setPage] = useState(1)
+    const [total, setTotal] = useState(0)
+    const [totalPages, setTotalPages] = useState(1)
+    const [allCount, setAllCount] = useState(0)
+    const [countsByStatus, setCountsByStatus] = useState<Record<string, number>>({})
     const [editingReplyIds, setEditingReplyIds] = useState<Set<string>>(new Set())
-    const [commentText, setCommentText] = useState<{ [key: string]: string }>({})
-    const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
-    const [editingMessageText, setEditingMessageText] = useState<{ [key: string]: string }>({})
     const [confirmModal, setConfirmModal] = useState<{
         isOpen: boolean;
         title: string;
@@ -46,32 +51,62 @@ export default function AdminReviews() {
     const fetchReviews = async () => {
         try {
             setIsLoading(true)
-            const res = await fetch("/api/admin/reviews")
-            if (res.ok) {
-                const data = await res.json()
-                setReviews(data)
+            const statusByTab: Record<string, string> = {
+                active: "APPROVED",
+                pending: "PENDING",
+                hidden: "HIDDEN",
+                trash: "TRASHED",
             }
-        } catch (error) {
-            console.error("Failed to fetch reviews", error)
-            toast.error(lang === 'ar' ? 'فشل تحميل التقييمات' : 'Failed to load reviews')
+            const params = new URLSearchParams({
+                page: String(page),
+                pageSize: "20",
+                status: statusByTab[activeTab] ?? "APPROVED",
+            })
+            if (search.trim()) params.set("search", search.trim())
+            const result = await adminFetch<PaginatedList<any>>(
+                `/api/admin/reviews?${params.toString()}`
+            )
+            if (!result.ok || !result.data) {
+                setReviews([])
+                setTotal(0)
+                setTotalPages(1)
+                toastAdminError(result.error, lang === 'ar' ? 'فشل تحميل التقييمات' : 'Failed to load reviews')
+                return
+            }
+            setReviews(ensureArray(result.data.items))
+            setTotal(result.data.total ?? 0)
+            setTotalPages(result.data.totalPages ?? 1)
+            const summary = result.data.summary as
+                | { countsByStatus?: Record<string, number>; allCount?: number }
+                | undefined
+            setCountsByStatus(summary?.countsByStatus ?? {})
+            setAllCount(summary?.allCount ?? result.data.total ?? 0)
         } finally {
             setIsLoading(false)
         }
     }
 
     useEffect(() => {
-        fetchReviews()
-    }, [])
+        const timer = setTimeout(() => {
+            fetchReviews()
+        }, 300)
+        return () => clearTimeout(timer)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, search, activeTab])
 
-    const handleUpdateStatus = async (id: string, status: ReviewStatus) => {
+    const handleUpdateStatus = async (id: string, status: ReviewStatus): Promise<boolean> => {
         try {
-            const res = await fetch(`/api/admin/reviews/${id}`, {
+            const result = await adminFetch(`/api/admin/reviews/${id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ status })
             })
-            if (res.ok) {
-                setReviews(prev => prev.map(r => r.id === id ? { ...r, status } : r))
+            if (!result.ok) {
+                toastAdminError(result.error, lang === 'ar' ? 'فشل تحديث حالة التقييم' : 'Failed to update review status')
+                return false
+            }
+            {
+                fetchReviews()
                 
                 let message = ""
                 if (status === "APPROVED") message = lang === 'ar' ? 'تمت الموافقة على التقييم' : 'Review approved'
@@ -79,9 +114,11 @@ export default function AdminReviews() {
                 if (status === "TRASHED") message = lang === 'ar' ? 'تم نقل التقييم إلى السلة' : 'Review moved to trash'
                 
                 toast.success(message)
+                return true
             }
         } catch (error) {
             toast.error(lang === 'ar' ? 'حدث خطأ ما' : 'Something went wrong')
+            return false
         }
     }
 
@@ -96,15 +133,16 @@ export default function AdminReviews() {
             icon: <Trash2 className="w-8 h-8 text-red-500" />,
             onConfirm: async () => {
                 try {
-                    const res = await fetch(`/api/admin/reviews/${id}`, { method: "DELETE" })
-                    if (res.ok) {
-                        setReviews(prev => prev.filter(r => r.id !== id))
-                        toast.success(lang === 'ar' ? 'تم الحذف نهائياً' : 'Deleted permanently')
+                    const result = await adminFetch(`/api/admin/reviews/${id}`, { method: "DELETE" })
+                    if (!result.ok) {
+                        toastAdminError(result.error, lang === 'ar' ? 'فشل الحذف' : 'Failed to delete')
+                        return
                     }
+                    setReviews(prev => prev.filter(r => r.id !== id))
+                    toast.success(lang === 'ar' ? 'تم الحذف نهائياً' : 'Deleted permanently')
+                    setConfirmModal(prev => ({ ...prev, isOpen: false }))
                 } catch (error) {
                     toast.error(lang === 'ar' ? 'فشل الحذف' : 'Failed to delete')
-                } finally {
-                    setConfirmModal(prev => ({ ...prev, isOpen: false }))
                 }
             }
         })
@@ -145,9 +183,11 @@ export default function AdminReviews() {
             cancelText: lang === 'ar' ? 'إلغاء' : 'Cancel',
             danger,
             icon,
-            onConfirm: () => {
-                handleUpdateStatus(id, status)
-                setConfirmModal(prev => ({ ...prev, isOpen: false }))
+            onConfirm: async () => {
+                const done = await handleUpdateStatus(id, status)
+                if (done) {
+                    setConfirmModal(prev => ({ ...prev, isOpen: false }))
+                }
             }
         })
     }
@@ -157,13 +197,17 @@ export default function AdminReviews() {
         if (!text?.trim()) return
 
         try {
-            const res = await fetch(`/api/admin/reviews/${id}`, {
+            const result = await adminFetch<any>(`/api/admin/reviews/${id}`, {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ reply: text })
             })
-            if (res.ok) {
-                const updatedReview = await res.json()
+            if (!result.ok || !result.data) {
+                toastAdminError(result.error, lang === 'ar' ? 'فشل حفظ الرد' : 'Failed to save reply')
+                return
+            }
+            {
+                const updatedReview = result.data
                 setReviews(prev => prev.map(r => r.id === id ? { 
                     ...r, 
                     reply: updatedReview.reply,
@@ -182,56 +226,6 @@ export default function AdminReviews() {
         }
     }
 
-    const handleUpdateComment = async (id: string) => {
-        const text = commentText[id]
-        if (!text?.trim()) return
-
-        try {
-            const res = await fetch(`/api/admin/reviews/${id}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ comment: text })
-            })
-            if (res.ok) {
-                const updatedReview = await res.json()
-                setReviews(prev => prev.map(r => r.id === id ? { ...r, comment: updatedReview.comment } : r))
-                setEditingCommentIds(prev => {
-                    const next = new Set(prev)
-                    next.delete(id)
-                    return next
-                })
-                toast.success(lang === 'ar' ? 'تم تحديث التعليق بنجاح' : 'Comment updated successfully')
-            }
-        } catch (error) {
-            toast.error(lang === 'ar' ? 'فشل تحديث التعليق' : 'Failed to update comment')
-        }
-    }
-
-    const handleUpdateMessageContent = async (messageId: string, reviewId: string) => {
-        try {
-            const content = editingMessageText[messageId]
-            if (!content?.trim()) return
-
-            const res = await fetch(`/api/admin/reviews/messages/${messageId}`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ content })
-            })
-
-            if (res.ok) {
-                const updatedMessage = await res.json()
-                setReviews(prev => prev.map(r => r.id === reviewId ? {
-                    ...r,
-                    messages: r.messages.map((m: any) => m.id === messageId ? updatedMessage : m)
-                } : r))
-                setEditingMessageId(null)
-                toast.success(lang === 'ar' ? 'تم تحديث الرسالة' : 'Message updated')
-            }
-        } catch (error) {
-            toast.error(lang === 'ar' ? 'فشل تحديث الرسالة' : 'Failed to update message')
-        }
-    }
-
     const handleDeleteMessage = async (messageId: string, reviewId: string) => {
         setConfirmModal({
             isOpen: true,
@@ -243,14 +237,17 @@ export default function AdminReviews() {
             icon: <Trash2 className="w-8 h-8 text-red-500" />,
             onConfirm: async () => {
                 try {
-                    const res = await fetch(`/api/admin/reviews/messages/${messageId}`, { method: "DELETE" })
-                    if (res.ok) {
-                        setReviews(prev => prev.map(r => r.id === reviewId ? {
-                            ...r,
-                            messages: r.messages.filter((m: any) => m.id !== messageId)
-                        } : r))
-                        toast.success(lang === 'ar' ? 'تم حذف الرسالة' : 'Message deleted')
+                    const result = await adminFetch(`/api/admin/reviews/messages/${messageId}`, { method: "DELETE" })
+                    if (!result.ok) {
+                        toastAdminError(result.error, lang === 'ar' ? 'فشل حذف الرسالة' : 'Failed to delete message')
+                        return
                     }
+                    setReviews(prev => prev.map(r => r.id === reviewId ? {
+                        ...r,
+                        messages: ensureArray<any>(r.messages).filter((m: any) => m.id !== messageId)
+                    } : r))
+                    toast.success(lang === 'ar' ? 'تم حذف الرسالة' : 'Message deleted')
+                    setConfirmModal(prev => ({ ...prev, isOpen: false }))
                 } catch (error) {
                     toast.error(lang === 'ar' ? 'فشل حذف الرسالة' : 'Failed to delete message')
                 }
@@ -258,13 +255,9 @@ export default function AdminReviews() {
         })
     }
 
-    const filteredReviews = (status: string) => {
-        if (status === "active") return reviews.filter(r => r.status === "APPROVED")
-        if (status === "pending") return reviews.filter(r => r.status === "PENDING")
-        if (status === "hidden") return reviews.filter(r => r.status === "HIDDEN")
-        if (status === "trash") return reviews.filter(r => r.status === "TRASHED")
-        return reviews
-    }
+    // Tab filter, search, and pagination happen on the server (Phase 3);
+    // the loaded page already belongs to the active tab.
+    const filteredReviews = (_status: string) => reviews
 
     if (isLoading) {
         return (
@@ -291,29 +284,38 @@ export default function AdminReviews() {
                 <div className="flex items-center gap-4">
                     <div className="hidden sm:flex items-center gap-2 bg-white/5 border border-border px-4 py-2 rounded-2xl">
                         <Star className="w-4 h-4 text-[#0066FF]" />
-                        <span className="text-sm font-bold">{reviews.length}</span>
+                        <span className="text-sm font-bold">{allCount}</span>
                         <span className="text-xs text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'تقييم' : 'reviews'}</span>
                     </div>
                 </div>
             </div>
 
-            <Tabs defaultValue="active" onValueChange={setActiveTab} className="w-full">
+            <Input
+                type="text"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+                placeholder={lang === 'ar' ? 'ابحث في التقييمات أو العميل أو المنتج...' : 'Search reviews, customer, or product...'}
+                className="w-full sm:w-80 rounded-2xl"
+                aria-label={lang === 'ar' ? 'بحث في التقييمات' : 'Search reviews'}
+            />
+
+            <Tabs defaultValue="active" onValueChange={(value) => { setActiveTab(value); setPage(1) }} className="w-full">
                 <TabsList className="bg-muted border border-border p-1 rounded-2xl h-auto w-full flex flex-wrap gap-2">
                     <TabsTrigger value="active" className="px-6 py-2.5 rounded-xl data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all text-xs font-black">
                         {lang === 'ar' ? 'النشطة' : 'Active'}
-                        <span className="ml-2 bg-background/10 px-2 py-0.5 rounded-full text-[10px]">{reviews.filter(r => r.status === 'APPROVED').length}</span>
+                        <span className="ms-2 bg-background/10 px-2 py-0.5 rounded-full text-[10px]">{countsByStatus['APPROVED'] ?? 0}</span>
                     </TabsTrigger>
                     <TabsTrigger value="pending" className="px-6 py-2.5 rounded-xl data-[state=active]:bg-purple-500 data-[state=active]:text-white transition-all text-xs font-black">
                         {lang === 'ar' ? 'المعلقة' : 'Pending'}
-                        <span className="ml-2 bg-background/10 px-2 py-0.5 rounded-full text-[10px]">{reviews.filter(r => r.status === 'PENDING').length}</span>
+                        <span className="ms-2 bg-background/10 px-2 py-0.5 rounded-full text-[10px]">{countsByStatus['PENDING'] ?? 0}</span>
                     </TabsTrigger>
                     <TabsTrigger value="hidden" className="px-6 py-2.5 rounded-xl data-[state=active]:bg-yellow-500 data-[state=active]:text-black transition-all text-xs font-black">
                         {lang === 'ar' ? 'المخفية' : 'Hidden'}
-                        <span className="ml-2 bg-black/20 px-2 py-0.5 rounded-full text-[10px]">{reviews.filter(r => r.status === 'HIDDEN').length}</span>
+                        <span className="ms-2 bg-black/20 px-2 py-0.5 rounded-full text-[10px]">{countsByStatus['HIDDEN'] ?? 0}</span>
                     </TabsTrigger>
                     <TabsTrigger value="trash" className="px-6 py-2.5 rounded-xl data-[state=active]:bg-red-500 data-[state=active]:text-white transition-all text-xs font-black">
                         {lang === 'ar' ? 'السلة' : 'Trash'}
-                        <span className="ml-2 bg-background/10 px-2 py-0.5 rounded-full text-[10px]">{reviews.filter(r => r.status === 'TRASHED').length}</span>
+                        <span className="ms-2 bg-background/10 px-2 py-0.5 rounded-full text-[10px]">{countsByStatus['TRASHED'] ?? 0}</span>
                     </TabsTrigger>
                 </TabsList>
 
@@ -326,18 +328,8 @@ export default function AdminReviews() {
                         handleReply={handleReply} 
                         confirmStatusUpdate={confirmStatusUpdate} 
                         handleDeletePermanently={handleDeletePermanently}
-                        commentText={commentText}
-                        setCommentText={setCommentText}
-                        editingCommentIds={editingCommentIds}
-                        setEditingCommentIds={setEditingCommentIds}
                         editingReplyIds={editingReplyIds}
                         setEditingReplyIds={setEditingReplyIds}
-                        handleUpdateComment={handleUpdateComment}
-                        editingMessageId={editingMessageId}
-                        setEditingMessageId={setEditingMessageId}
-                        editingMessageText={editingMessageText}
-                        setEditingMessageText={setEditingMessageText}
-                        handleUpdateMessageContent={handleUpdateMessageContent}
                         handleDeleteMessage={handleDeleteMessage}
                     />
                 </TabsContent>
@@ -350,18 +342,8 @@ export default function AdminReviews() {
                         handleReply={handleReply} 
                         confirmStatusUpdate={confirmStatusUpdate} 
                         handleDeletePermanently={handleDeletePermanently}
-                        commentText={commentText}
-                        setCommentText={setCommentText}
-                        editingCommentIds={editingCommentIds}
-                        setEditingCommentIds={setEditingCommentIds}
                         editingReplyIds={editingReplyIds}
                         setEditingReplyIds={setEditingReplyIds}
-                        handleUpdateComment={handleUpdateComment}
-                        editingMessageId={editingMessageId}
-                        setEditingMessageId={setEditingMessageId}
-                        editingMessageText={editingMessageText}
-                        setEditingMessageText={setEditingMessageText}
-                        handleUpdateMessageContent={handleUpdateMessageContent}
                         handleDeleteMessage={handleDeleteMessage}
                     />
                 </TabsContent>
@@ -374,18 +356,8 @@ export default function AdminReviews() {
                         handleReply={handleReply} 
                         confirmStatusUpdate={confirmStatusUpdate} 
                         handleDeletePermanently={handleDeletePermanently}
-                        commentText={commentText}
-                        setCommentText={setCommentText}
-                        editingCommentIds={editingCommentIds}
-                        setEditingCommentIds={setEditingCommentIds}
                         editingReplyIds={editingReplyIds}
                         setEditingReplyIds={setEditingReplyIds}
-                        handleUpdateComment={handleUpdateComment}
-                        editingMessageId={editingMessageId}
-                        setEditingMessageId={setEditingMessageId}
-                        editingMessageText={editingMessageText}
-                        setEditingMessageText={setEditingMessageText}
-                        handleUpdateMessageContent={handleUpdateMessageContent}
                         handleDeleteMessage={handleDeleteMessage}
                     />
                 </TabsContent>
@@ -398,22 +370,20 @@ export default function AdminReviews() {
                         handleReply={handleReply} 
                         confirmStatusUpdate={confirmStatusUpdate} 
                         handleDeletePermanently={handleDeletePermanently}
-                        commentText={commentText}
-                        setCommentText={setCommentText}
-                        editingCommentIds={editingCommentIds}
-                        setEditingCommentIds={setEditingCommentIds}
                         editingReplyIds={editingReplyIds}
                         setEditingReplyIds={setEditingReplyIds}
-                        handleUpdateComment={handleUpdateComment}
-                        editingMessageId={editingMessageId}
-                        setEditingMessageId={setEditingMessageId}
-                        editingMessageText={editingMessageText}
-                        setEditingMessageText={setEditingMessageText}
-                        handleUpdateMessageContent={handleUpdateMessageContent}
                         handleDeleteMessage={handleDeleteMessage}
                     />
                 </TabsContent>
             </Tabs>
+
+            <AdminPagination
+                page={page}
+                totalPages={totalPages}
+                total={total}
+                lang={lang}
+                onPageChange={setPage}
+            />
 
             <ConfirmDialog 
                 isOpen={confirmModal.isOpen}
@@ -438,18 +408,8 @@ function ReviewList({
     handleReply, 
     confirmStatusUpdate, 
     handleDeletePermanently,
-    commentText,
-    setCommentText,
-    editingCommentIds,
-    setEditingCommentIds,
     editingReplyIds,
     setEditingReplyIds,
-    handleUpdateComment,
-    editingMessageId,
-    setEditingMessageId,
-    editingMessageText,
-    setEditingMessageText,
-    handleUpdateMessageContent,
     handleDeleteMessage
 }: { 
     list: any[], 
@@ -459,18 +419,8 @@ function ReviewList({
     handleReply: (id: string) => void, 
     confirmStatusUpdate: (id: string, status: ReviewStatus) => void, 
     handleDeletePermanently: (id: string) => void,
-    commentText: { [key: string]: string },
-    setCommentText: React.Dispatch<React.SetStateAction<{ [key: string]: string }>>,
-    editingCommentIds: Set<string>,
-    setEditingCommentIds: React.Dispatch<React.SetStateAction<Set<string>>>,
     editingReplyIds: Set<string>,
     setEditingReplyIds: React.Dispatch<React.SetStateAction<Set<string>>>,
-    handleUpdateComment: (id: string) => void,
-    editingMessageId: string | null,
-    setEditingMessageId: React.Dispatch<React.SetStateAction<string | null>>,
-    editingMessageText: { [key: string]: string },
-    setEditingMessageText: React.Dispatch<React.SetStateAction<{ [key: string]: string }>>,
-    handleUpdateMessageContent: (messageId: string, reviewId: string) => void,
     handleDeleteMessage: (messageId: string, reviewId: string) => void
 }) {
     return (
@@ -516,53 +466,14 @@ function ReviewList({
                                             review.status === 'HIDDEN' ? 'bg-yellow-500/10 text-yellow-500' : 
                                             'bg-red-500/10 text-red-500'
                                         }`}>
-                                            {review.status}
+                                            {statusLabel(review.status, lang)}
                                         </span>
                                     </div>
 
-                                    <div className="relative group/comment mt-3">
-                                        {editingCommentIds.has(review.id) ? (
-                                            <div className="flex gap-2">
-                                                <textarea
-                                                    value={commentText[review.id] || ""}
-                                                    onChange={(e) => setCommentText(prev => ({ ...prev, [review.id]: e.target.value }))}
-                                                    className="flex-1 bg-background border border-primary/30 rounded-2xl p-4 text-[13px] text-foreground focus:outline-none min-h-[80px]"
-                                                />
-                                                <div className="flex flex-col gap-2">
-                                                    <button 
-                                                        onClick={() => handleUpdateComment(review.id)}
-                                                        className="p-2 bg-emerald-500 rounded-xl text-primary-foreground transition-all hover:scale-105"
-                                                    >
-                                                        <CheckCircle className="w-4 h-4" />
-                                                    </button>
-                                                    <button 
-                                                        onClick={() => setEditingCommentIds(prev => {
-                                                            const next = new Set(prev)
-                                                            next.delete(review.id)
-                                                            return next
-                                                        })}
-                                                        className="p-2 bg-muted rounded-xl text-primary-foreground transition-all hover:scale-105"
-                                                    >
-                                                        <XCircle className="w-4 h-4" />
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            <div className="relative group/content">
-                                                <p className="text-foreground bg-muted/40 p-4 rounded-2xl text-[13px] leading-relaxed border border-border">
-                                                    "{review.comment}"
-                                                </p>
-                                                <button 
-                                                    onClick={() => {
-                                                        setCommentText(prev => ({ ...prev, [review.id]: review.comment }))
-                                                        setEditingCommentIds(prev => new Set(prev).add(review.id))
-                                                    }}
-                                                    className="absolute top-2 right-2 p-1.5 bg-muted rounded-lg text-muted-foreground opacity-0 group-hover/content:opacity-100 transition-all hover:text-foreground"
-                                                >
-                                                    <MessageSquare className="w-3 h-3" />
-                                                </button>
-                                            </div>
-                                        )}
+                                    <div className="relative mt-3">
+                                        <p className="text-foreground bg-muted/40 p-4 rounded-2xl text-[13px] leading-relaxed border border-border">
+                                            "{review.comment}"
+                                        </p>
                                     </div>
 
                                     <div className="mt-4 border-r-2 md:border-r-0 md:border-l-2 border-[#0066FF]/20 pr-4 md:pr-0 md:pl-4 transition-all space-y-4">
@@ -578,19 +489,6 @@ function ReviewList({
                                                         key={msg.id} 
                                                         className="w-full relative group/msg"
                                                     >
-                                                        {editingMessageId === msg.id ? (
-                                                            <div className="flex gap-2 w-full p-2 bg-background border border-primary/30 rounded-xl">
-                                                                <input 
-                                                                    className="flex-1 bg-transparent px-2 text-[13px] text-foreground outline-none"
-                                                                    value={editingMessageText[msg.id] || ''}
-                                                                    onChange={(e) => setEditingMessageText(prev => ({ ...prev, [msg.id]: e.target.value }))}
-                                                                    onKeyDown={(e) => e.key === 'Enter' && handleUpdateMessageContent(msg.id, review.id)}
-                                                                    autoFocus
-                                                                />
-                                                                <button onClick={() => handleUpdateMessageContent(msg.id, review.id)} className="p-1 px-3 bg-[#0066FF] rounded-lg text-primary-foreground font-bold text-[10px]">Save</button>
-                                                                <button onClick={() => setEditingMessageId(null)} className="p-1 px-3 bg-muted rounded-lg text-primary-foreground font-bold text-[10px]">Cancel</button>
-                                                            </div>
-                                                        ) : (
                                                             <div className={`w-full p-4 rounded-xl text-[13px] border relative ${
                                                                 msg.role === 'ADMIN' 
                                                                     ? 'bg-[#0066FF]/5 text-[#0066FF] border-[#0066FF]/20' 
@@ -607,22 +505,15 @@ function ReviewList({
                                                                     </div>
                                                                     <div className="flex items-center gap-3">
                                                                         {/* Tooltips or actions on hover */}
-                                                                        <div className="flex gap-1 opacity-0 group-hover/msg:opacity-100 transition-opacity">
-                                                                            <button 
-                                                                                onClick={() => {
-                                                                                    setEditingMessageText(prev => ({ ...prev, [msg.id]: msg.content }))
-                                                                                    setEditingMessageId(msg.id)
-                                                                                }}
-                                                                                className="p-1 hover:bg-accent rounded-lg text-muted-foreground hover:text-white"
-                                                                            >
-                                                                                <MessageSquare className="w-3 h-3" />
-                                                                            </button>
-                                                                            <button 
+                                                                        <div className="flex gap-1 opacity-100 md:opacity-0 md:group-hover/msg:opacity-100 focus-within:opacity-100 transition-opacity">
+                                                                            {msg.role === 'ADMIN' && (
+                                                                            <Button aria-label={lang === 'ar' ? "حذف" : "Delete"} variant="bare"
                                                                                 onClick={() => handleDeleteMessage(msg.id, review.id)}
                                                                                 className="p-1 hover:bg-accent rounded-lg text-muted-foreground hover:text-red-500"
                                                                             >
                                                                                 <Trash2 className="w-3 h-3" />
-                                                                            </button>
+                                                                            </Button>
+                                                                            )}
                                                                         </div>
                                                                         <div className="text-[10px] opacity-40 font-mono">
                                                                             {format(new Date(msg.createdAt), 'dd/MM/yyyy HH:mm')}
@@ -631,16 +522,15 @@ function ReviewList({
                                                                 </div>
                                                                 <p className="font-medium">"{msg.content}"</p>
                                                             </div>
-                                                        )}
                                                     </div>
                                                 ))}
                                             </div>
                                         )}
 
-                                        {/* New Reply Input (Always visible for approved reviews) */}
-                                        {review.status === 'APPROVED' && !editingReplyIds.has(review.id) && (
+                                        {/* Reply input: approve, hide, or reply. Customer text is never edited. */}
+                                        {(review.status === 'APPROVED' || review.status === 'PENDING') && !editingReplyIds.has(review.id) && (
                                             <div className="flex gap-2 bg-muted/40 p-2 rounded-2xl border border-border">
-                                                <input 
+                                                <Input aria-label={lang === 'ar' ? "أضف رداً جديداً هنا..." : "Add a new reply to discussion..."} variant="bare" 
                                                     type="text" 
                                                     placeholder={lang === 'ar' ? "أضف رداً جديداً هنا..." : "Add a new reply to discussion..."}
                                                     className="flex-1 bg-transparent px-3 py-2 text-xs text-foreground focus:outline-none"
@@ -648,44 +538,44 @@ function ReviewList({
                                                     onChange={(e) => setReplyText(prev => ({ ...prev, [review.id]: e.target.value }))}
                                                     onKeyDown={(e) => e.key === 'Enter' && handleReply(review.id)}
                                                 />
-                                                <button 
+                                                <Button variant="bare" 
                                                     onClick={() => handleReply(review.id)}
-                                                    className="px-6 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-[10px] font-black transition-all shadow-none active:scale-95"
+                                                    className="nexit-primary nexit-primary-sm"
                                                 >
                                                     {lang === 'ar' ? 'إرسال' : 'Send'}
-                                                </button>
+                                                </Button>
                                             </div>
                                         )}
 
                                         {/* Legacy/Edit Mode Toggle */}
                                         {review.reply && !editingReplyIds.has(review.id) ? (
                                             <div className="hidden"> {/* Hidden because we use threaded view now, but keep logic if needed */}
-                                                <button 
+                                                <Button variant="bare" 
                                                     onClick={() => {
                                                         setReplyText(prev => ({ ...prev, [review.id]: review.reply }))
                                                         setEditingReplyIds(prev => new Set(prev).add(review.id))
                                                     }}
                                                 >
                                                     Edit
-                                                </button>
+                                                </Button>
                                             </div>
                                         ) : editingReplyIds.has(review.id) && (
                                             /* This part handles editing an existing admin reply if we want to keep that feature */
                                             <div className="flex gap-2 bg-muted/40 p-2 rounded-2xl border border-[#0066FF]/30">
-                                                <input 
+                                                <Input variant="bare" aria-label={lang === 'ar' ? "تعديل الرد" : "Edit reply"}
                                                     type="text" 
                                                     className="flex-1 bg-transparent px-3 py-2 text-xs text-foreground focus:outline-none"
                                                     value={replyText[review.id] || ''}
                                                     onChange={(e) => setReplyText(prev => ({ ...prev, [review.id]: e.target.value }))}
                                                 />
                                                 <div className="flex gap-1">
-                                                    <button 
+                                                    <Button variant="bare" 
                                                         onClick={() => handleReply(review.id)}
                                                         className="px-4 bg-emerald-500 text-primary-foreground rounded-xl text-[10px] font-black"
                                                     >
                                                         {lang === 'ar' ? 'حفظ' : 'Save'}
-                                                    </button>
-                                                    <button 
+                                                    </Button>
+                                                    <Button variant="bare" 
                                                         onClick={() => setEditingReplyIds(prev => {
                                                             const next = new Set(prev)
                                                             next.delete(review.id)
@@ -694,7 +584,7 @@ function ReviewList({
                                                         className="px-4 bg-muted text-primary-foreground rounded-xl text-[10px] font-black"
                                                     >
                                                         {lang === 'ar' ? 'إلغاء' : 'Cancel'}
-                                                    </button>
+                                                    </Button>
                                                 </div>
                                             </div>
                                         )}
@@ -705,66 +595,66 @@ function ReviewList({
                                 <div className="flex flex-row md:flex-col gap-2 shrink-0 md:border-l border-border/10 pt-4 md:pt-0 md:pl-6 justify-center">
                                     {review.status === 'PENDING' ? (
                                         <div className="flex flex-row md:flex-col gap-2 w-full">
-                                            <button 
+                                            <Button variant="bare" 
                                                 onClick={() => confirmStatusUpdate(review.id, 'APPROVED')}
                                                 className="flex-1 flex items-center justify-center gap-2 px-5 py-3 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500 hover:text-white rounded-2xl text-[11px] font-black transition-all"
                                             >
                                                 <CheckCircle className="w-4 h-4" />
                                                 {lang === 'ar' ? 'قبول' : 'Approve'}
-                                            </button>
-                                            <button 
+                                            </Button>
+                                            <Button variant="bare" 
                                                 onClick={() => confirmStatusUpdate(review.id, 'TRASHED')}
                                                 className="flex-1 flex items-center justify-center gap-2 px-5 py-3 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-2xl text-[11px] font-black transition-all"
                                             >
                                                 <XCircle className="w-4 h-4" />
                                                 {lang === 'ar' ? 'رفض' : 'Reject'}
-                                            </button>
+                                            </Button>
                                         </div>
                                     ) : review.status === 'APPROVED' ? (
-                                        <button 
+                                        <Button variant="bare" 
                                             onClick={() => confirmStatusUpdate(review.id, 'HIDDEN')}
                                             className="flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-3 bg-background border border-border text-yellow-500 hover:bg-yellow-500 hover:text-primary-foreground rounded-2xl text-[11px] font-black transition-all group/btn"
                                             title={lang === 'ar' ? 'إخفاء عن العامة' : 'Hide from public'}
                                         >
                                             <EyeOff className="w-4 h-4" />
                                             {lang === 'ar' ? 'إخفاء' : 'Hide'}
-                                        </button>
+                                        </Button>
                                     ) : (
-                                        <button 
+                                        <Button variant="bare" 
                                             onClick={() => confirmStatusUpdate(review.id, 'APPROVED')}
                                             className="flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-3 bg-background border border-border text-emerald-500 hover:bg-emerald-500 hover:text-primary-foreground rounded-2xl text-[11px] font-black transition-all"
                                         >
                                             <CheckCircle className="w-4 h-4" />
                                             {lang === 'ar' ? 'موافقة' : 'Approve'}
-                                        </button>
+                                        </Button>
                                     )}
 
                                     {review.status !== 'TRASHED' && review.status !== 'PENDING' && (
-                                        <button 
+                                        <Button variant="bare" 
                                             onClick={() => confirmStatusUpdate(review.id, 'TRASHED')}
                                             className="flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-3 bg-background border border-border text-red-400 hover:bg-red-500 hover:text-primary-foreground rounded-2xl text-[11px] font-black transition-all"
                                         >
                                             <Trash2 className="w-4 h-4" />
                                             {lang === 'ar' ? 'سلة المهملات' : 'Trash'}
-                                        </button>
+                                        </Button>
                                     )}
                                     
                                     {review.status === 'TRASHED' && (
                                         <div className="flex flex-row md:flex-col gap-2 w-full">
-                                            <button 
+                                            <Button variant="bare" 
                                                 onClick={() => confirmStatusUpdate(review.id, 'APPROVED')}
                                                 className="flex-1 flex items-center justify-center gap-2 px-5 py-3 bg-background border border-border text-blue-400 hover:bg-blue-500 hover:text-primary-foreground rounded-2xl text-[11px] font-black transition-all"
                                             >
                                                 <RotateCcw className="w-4 h-4" />
                                                 {lang === 'ar' ? 'استعادة' : 'Restore'}
-                                            </button>
-                                            <button 
+                                            </Button>
+                                            <Button variant="bare" 
                                                 onClick={() => handleDeletePermanently(review.id)}
                                                 className="flex-1 flex items-center justify-center gap-2 px-5 py-3 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-2xl text-[11px] font-black transition-all"
                                             >
                                                 <Trash2 className="w-4 h-4" />
                                                 {lang === 'ar' ? 'حذف نهائي' : 'Hard Delete'}
-                                            </button>
+                                            </Button>
                                         </div>
                                     )}
                                 </div>

@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/db/prisma"
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth/auth"
 import { sendMail } from "@/lib/messaging/mail"
+import { escapeHtml } from "@/lib/shared/document-totals"
 import {
     logBusinessActivity,
     sessionUser,
 } from "@/lib/activity/log-business-activity"
+import { requireAdmin } from "@/lib/shared/require-admin";
+import { parseBody, requiredString, z } from "@/lib/shared/validation";
 
 function num(v: unknown): number {
     if (typeof v === "number" && Number.isFinite(v)) return v
@@ -16,12 +17,16 @@ function num(v: unknown): number {
 
 export async function POST(req: Request) {
     try {
-        const session = await getServerSession(authOptions)
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 })
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-        const { id } = await req.json()
+        const parsed = await parseBody(
+            req,
+            z.object({ id: requiredString(100, "Document id") })
+        )
+        if (!parsed.ok) return parsed.response
+        const { id } = parsed.data
         const q = await prisma.quotation.findUnique({
             where: { id },
             include: { user: { select: { id: true, name: true, email: true, phone: true, governorate: true } } }
@@ -29,6 +34,14 @@ export async function POST(req: Request) {
 
         if (!q || !q.user) {
             return NextResponse.json({ error: "Quotation or user not found" }, { status: 404 })
+        }
+        // Phase 1 (B-09): sending must never reset a decided quotation
+        // back to SENT. Only PENDING or SENT quotations can be emailed.
+        if (q.status !== "PENDING" && q.status !== "SENT") {
+            return NextResponse.json(
+                { error: `This quotation is ${q.status} and cannot be sent. Create a new quotation instead.` },
+                { status: 409 }
+            )
         }
 
         const items = Array.isArray(q.items) ? (q.items as Record<string, unknown>[]) : []
@@ -42,8 +55,8 @@ export async function POST(req: Request) {
                     <p style="color: #666; margin: 5px 0 0;">Innovative Systems & Digital Transformation</p>
                 </div>
                 
-                <h2>Quotation details: ${q.quotationNo}</h2>
-                <p>Hello ${q.user.name},</p>
+                <h2>Quotation details: ${escapeHtml(q.quotationNo)}</h2>
+                <p>Hello ${escapeHtml(q.user.name)},</p>
                 <p>We are pleased to provide you with the following quotation for the requested services/products. Please find the details below:</p>
                 
                 <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
@@ -59,7 +72,7 @@ export async function POST(req: Request) {
                         ${items.map((item) => {
                             const qty = num(item.quantity)
                             const price = num(item.price)
-                            const desc = String(item.description ?? "")
+                            const desc = escapeHtml(item.description ?? "")
                             return `
                             <tr>
                                 <td style="padding: 12px; border: 1px solid #ddd;">${desc}</td>
@@ -95,7 +108,7 @@ export async function POST(req: Request) {
                 ${q.notes ? `
                 <div style="background: #f9f9f9; padding: 15px; border-radius: 4px; border-left: 4px solid #0066FF; margin-bottom: 20px;">
                     <p style="margin: 0; font-weight: bold; font-size: 0.9em; color: #0066FF;">ADDITIONAL NOTES:</p>
-                    <p style="margin: 5px 0 0; color: #555; white-space: pre-wrap;">${q.notes}</p>
+                    <p style="margin: 5px 0 0; color: #555; white-space: pre-wrap;">${escapeHtml(q.notes)}</p>
                 </div>` : ''}
                 
                 ${q.validUntil ? `<p style="color: #ef4444; font-weight: bold;">* This quotation is valid until: ${new Date(q.validUntil).toLocaleDateString()}</p>` : ''}
@@ -113,7 +126,7 @@ export async function POST(req: Request) {
             })
             await logBusinessActivity(sessionUser(session), {
                 action: "QUOTATION_EMAIL_SENT",
-                summary: `Emailed quotation ${q.quotationNo} to ${q.user.email}`,
+                summary: `Emailed quotation ${escapeHtml(q.quotationNo)} to ${q.user.email}`,
                 resourceType: "Quotation",
                 resourceId: q.id,
                 req,
@@ -121,16 +134,15 @@ export async function POST(req: Request) {
             return NextResponse.json({ message: "Quotation sent successfully" })
         } else {
             console.error("Mail send failed:", result.error)
-            const error = result.error as any
-            return NextResponse.json({
-                error: error?.message || String(result.error) || "Failed to send email",
-                code: error?.code || null,
-                response: error?.response || null,
-            }, { status: 500 })
+            // SMTP internals stay in the server log (B-11).
+            return NextResponse.json(
+                { error: "Failed to send email. Check the mail configuration and try again." },
+                { status: 500 }
+            )
         }
 
     } catch (error: any) {
         console.error("API error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
     }
 }

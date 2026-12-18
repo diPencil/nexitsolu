@@ -1,64 +1,30 @@
 "use client"
 
-import { useState } from "react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
-import { useSession } from "next-auth/react"
 import { useCart } from "@/lib/cart/cart-context"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, ShieldCheck, Truck, CreditCard, Loader2 } from "lucide-react"
+import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, ShieldCheck, Truck, CreditCard } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
 
 export default function CartPage() {
     const { lang } = useLanguage()
-    const { data: session, status } = useSession()
     const router = useRouter()
     const { items, removeItem, updateQuantity, clearCart, totalItems, totalPrice } = useCart()
-    const [isCheckingOut, setIsCheckingOut] = useState(false)
 
-    const handleCheckout = async () => {
-        if (status !== "authenticated") {
-            router.push("/login")
-            return
-        }
-
+    // Phase 2 (C-12): one checkout path. The cart page used to post
+    // a partial payload straight to the order API, which always
+    // rejected it. Checkout now happens only on the checkout page,
+    // which collects shipping and payment and creates the order.
+    const handleCheckout = () => {
         if (items.length === 0) {
             toast.error(lang === 'ar' ? 'السلة فارغة' : 'Cart is empty')
             return
         }
-
-        setIsCheckingOut(true)
-        try {
-            const res = await fetch("/api/orders", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    items: items.map(item => ({
-                        productId: item.id,
-                        quantity: item.quantity,
-                        price: item.discountPrice || item.price
-                    })),
-                    total: totalPrice
-                })
-            })
-
-            if (res.ok) {
-                const order = await res.json()
-                clearCart()
-                toast.success(lang === 'ar' ? `تم إنشاء الطلب بنجاح! رقم الطلب: ${order.orderNumber}` : `Order placed successfully! Order #${order.orderNumber}`)
-                router.push("/profile")
-            } else {
-                const err = await res.json()
-                toast.error(err.error || (lang === 'ar' ? 'حدث خطأ أثناء إنشاء الطلب' : 'Failed to place order'))
-            }
-        } catch (error) {
-            toast.error(lang === 'ar' ? 'حدث خطأ في الاتصال' : 'Connection error')
-        } finally {
-            setIsCheckingOut(false)
-        }
+        router.push("/store/checkout")
     }
 
     return (
@@ -200,35 +166,29 @@ export default function CartPage() {
                                     </div>
                                     <div className="flex justify-between text-muted-foreground">
                                         <span>{lang === 'ar' ? 'الشحن' : 'Shipping'}</span>
-                                        <span className="text-green-400 font-bold">{lang === 'ar' ? 'مجاني' : 'Free'}</span>
+                                        <span className="text-foreground font-bold">{lang === 'ar' ? 'يُحسب عند إتمام الشراء' : 'Calculated at checkout'}</span>
                                     </div>
                                     <div className="h-px bg-border" />
                                     <div className="flex justify-between text-foreground text-lg font-bold">
-                                        <span>{lang === 'ar' ? 'الإجمالي' : 'Total'}</span>
+                                        <span>{lang === 'ar' ? 'المجموع قبل الشحن' : 'Subtotal before shipping'}</span>
                                         <span className="text-[#0066FF]">{totalPrice.toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                                     </div>
                                 </div>
 
                                 <Button
                                     onClick={handleCheckout}
-                                    disabled={isCheckingOut || items.length === 0}
+                                    disabled={items.length === 0}
                                     className="w-full h-14 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground font-black text-base shadow-[0_0_40px_rgba(0,102,255,0.3)] transition-all disabled:opacity-50"
                                 >
-                                    {isCheckingOut ? (
-                                        <Loader2 className="w-5 h-5 animate-spin" />
-                                    ) : (
-                                        <>
-                                            <CreditCard className={`w-5 h-5 ${lang === 'ar' ? 'ml-2' : 'mr-2'}`} />
-                                            {lang === 'ar' ? 'إتمام الشراء' : 'Checkout'}
-                                        </>
-                                    )}
+                                    <CreditCard className={`w-5 h-5 ${lang === 'ar' ? 'ml-2' : 'mr-2'}`} />
+                                    {lang === 'ar' ? 'إتمام الشراء' : 'Checkout'}
                                 </Button>
 
                                 {/* Trust Badges */}
                                 <div className="space-y-3 pt-4 border-t border-border">
                                     {[
                                         { icon: ShieldCheck, text: lang === 'ar' ? 'دفع آمن ومشفر' : 'Secure Checkout' },
-                                        { icon: Truck, text: lang === 'ar' ? 'شحن مجاني' : 'Free Shipping' },
+                                        { icon: Truck, text: lang === 'ar' ? 'شحن لجميع المحافظات' : 'Shipping to all governorates' },
                                     ].map((badge, i) => (
                                         <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
                                             <badge.icon className="w-4 h-4 text-green-500 shrink-0" />

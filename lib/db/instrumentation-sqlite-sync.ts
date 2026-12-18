@@ -35,7 +35,7 @@ export function syncSqliteSchemaIfNeeded(): void {
         console.info("[nexit] Prisma: schema synced (runtime db push).");
     } catch (e) {
         console.error(
-            "[nexit] Prisma: runtime db push failed — check DATABASE_URL and prisma/ on the server.",
+            "[nexit] Prisma: runtime db push failed, check DATABASE_URL and prisma/ on the server.",
             e
         );
     }

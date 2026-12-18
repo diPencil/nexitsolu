@@ -44,34 +44,34 @@ All cloned 2026-12-17 from branch `main`.
 
 ## What is actually in each repository (verified by reading)
 
-- **21st-ai** — Skill Markdown pack for the 21st.dev platform: search,
+- **21st-ai**, Skill Markdown pack for the 21st.dev platform: search,
   install, and publish React/shadcn components, themes, and templates via
   the `21st` CLI and MCP server. Ships a default `21st` skill plus optional
   registry, design-sync, video, and hosted-AI generation packs. Executable
   surface: the external `@21st-dev/cli` / MCP server (not in-repo code).
   Note: publishing components/themes from this project would exfiltrate
-  project design/code — owner approval required, default is no.
-- **agent-skills** — 26 production engineering skills across
+  project design/code, owner approval required, default is no.
+- **agent-skills**, 26 production engineering skills across
   define/plan/build/verify/review/ship (spec, TDD, code review and quality,
   code simplification, performance, accessibility, API design, and more),
   plus commands, agents, hooks, references, and scripts. Executable
-  surface: `scripts/` and `hooks/` in-repo — do not run without approval.
-- **rea** — "Reverse Engineer Anything": a full tool, not just skills.
+  surface: `scripts/` and `hooks/` in-repo, do not run without approval.
+- **rea**, "Reverse Engineer Anything": a full tool, not just skills.
   Connects agents to native-binary, JavaScript/Electron, .NET, and website
   inspection (Hopper/Ghidra/IDA class tooling), with bridge/native code,
   an `install.sh`, and npm setup (`rea-agents`). Executable surface: large;
   setup installs software. Owner approval and a size decision required
   before any vendoring or use.
-- **ui-ux-pro-max** — Design-intelligence skill: searchable catalog of UI
+- **ui-ux-pro-max**, Design-intelligence skill: searchable catalog of UI
   styles (80 claimed), color palettes, font pairings, UX reasoning rules,
   with a CLI and Python tooling. Executable surface: `cli/` and Python
-  scripts — do not run without approval. Catalog output must still obey
+  scripts, do not run without approval. Catalog output must still obey
   the project [design system](../DESIGN_SYSTEM.md) tokens.
-- **security-audit** — Cloudflare's coding-agent security auditor: whole-
+- **security-audit**, Cloudflare's coding-agent security auditor: whole-
   codebase audit, per-change CI review, and a six-phase isolated-agent
   workflow that reproduces findings in a sandbox; includes container
   setup and bench code. Its own README says to run it in a disposable
   container and start the agent outside the target repo. Executable
-  surface: skill scripts and containers — owner approval and container
+  surface: skill scripts and containers, owner approval and container
   isolation required before any run. Directly relevant to closing risks
   R-01 to R-15 in [../workflow.md](../workflow.md).

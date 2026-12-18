@@ -3,20 +3,18 @@
 import { Button } from "@/components/ui/actions/button"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/navigation/tabs"
 import { GlowingEffect } from "@/components/ui/data-display/glowing-effect"
-import { CircleArrowRight, ArrowRight, CheckCircle2, Server, Smartphone, Cloud, ShieldCheck, Database, Layout, Star, Quote, ArrowUpRight, ChevronLeft, ChevronRight, ShoppingBag, Sparkles, Bot, Heart, Share2 } from "lucide-react"
+import { ArrowRight, CheckCircle2, Server, Smartphone, Cloud, ShieldCheck, Database, Layout, Star, Quote, ArrowUpRight, ChevronLeft, ChevronRight, ShoppingBag, Sparkles, Bot, Heart, Share2 } from "lucide-react"
 import { useEffect, useState, useRef } from "react"
-import Script from "next/script"
 import Image from "next/image"
 import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
-import { useRouter } from "next/navigation"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
+import { HeroSection } from "@/components/sections/hero"
 
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { CASE_STUDIES_DATA } from "./resources/case-studies/case-studies-data"
 import { ARTICLES_CONTENT } from "./resources/tech-insights/articles-data"
 
-const SplineViewer = "spline-viewer" as any
 
 const CATEGORIES_MAP: Record<string, any> = {
     "workstations": { ar: "أجهزة العمل", en: "Workstations" },
@@ -28,8 +26,6 @@ const CATEGORIES_MAP: Record<string, any> = {
 }
 
 export default function Home() {
-  const router = useRouter()
-  const [scrollProgress, setScrollProgress] = useState(0)
   const [activeStep, setActiveStep] = useState(0)
   const [products, setProducts] = useState<any[]>([])
   const [dbCategories, setDbCategories] = useState<any[]>([])
@@ -107,13 +103,6 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
-    const handleScroll = () => {
-      const scrollY = window.scrollY
-      const viewportHeight = window.innerHeight
-      const progress = Math.min(scrollY / viewportHeight, 1)
-      setScrollProgress(progress)
-    }
-
     const handleStepScroll = () => {
       const stepsSection = document.getElementById("process-steps")
       if (!stepsSection) return
@@ -127,16 +116,11 @@ export default function Home() {
       }
     }
 
-    window.addEventListener("scroll", handleScroll)
     window.addEventListener("scroll", handleStepScroll)
     return () => {
-      window.removeEventListener("scroll", handleScroll)
       window.removeEventListener("scroll", handleStepScroll)
     }
   }, [])
-
-  const linesOpacity = 1 - scrollProgress
-  const linesScale = 1 - scrollProgress * 0.3
 
   const techIcons = [
     { name: "Workstations", arName: "محطات العمل", icon: Server },
@@ -178,98 +162,7 @@ export default function Home() {
 
   return (
     <main dir={lang === "ar" ? "rtl" : "ltr"} className="relative bg-background text-foreground selection:bg-primary/80 selection:text-primary-foreground pb-16 md:pb-32 overflow-x-hidden">
-      <Script
-        src="https://unpkg.com/@splinetool/viewer@1.0.17/build/spline-viewer.js"
-        type="module"
-        strategy="afterInteractive"
-      />
-
-      {/* Hero Lines Background */}
-      <div
-        className="fixed inset-0 z-0 w-screen h-screen pointer-events-none transition-all duration-100"
-        style={{
-          opacity: linesOpacity,
-          transform: `scale(${linesScale})`,
-        }}
-      >
-        <div className="bg-lines-container">
-          <svg xmlns="http://www.w3.org/2000/svg" width="2269" height="2108" viewBox="0 0 2269 2108" fill="none" className="w-full h-full" preserveAspectRatio="xMidYMid slice">
-            <path d="M510.086 0.543457L507.556 840.047C506.058 1337.18 318.091 1803.4 1.875 2094.29" stroke="#0066FF" strokeWidth="2" strokeMiterlimit="10" strokeDasharray="100px 99999px" className="animate-line-race-1" />
-            <path d="M929.828 0.543457L927.328 829.877C925.809 1334 737.028 1807.4 418.435 2106" stroke="#0066FF" strokeWidth="2" strokeMiterlimit="10" strokeDasharray="100px 99999px" className="animate-line-race-2" />
-            <path d="M1341.9 0.543457L1344.4 829.876C1345.92 1334 1534.7 1807.4 1853.29 2106" stroke="#0066FF" strokeWidth="2" strokeMiterlimit="10" strokeDasharray="100px 99999px" className="animate-line-race-3" />
-            <path d="M1758.96 0.543457L1761.49 840.047C1762.99 1337.18 1950.96 1803.4 2267.17 2094.29" stroke="#0066FF" strokeWidth="2" strokeMiterlimit="10" strokeDasharray="100px 99999px" className="animate-line-race-4" />
-          </svg>
-        </div>
-      </div>
-
-      {/* 3D Spline Viewer */}
-      <div
-        className={`fixed top-0 w-full lg:w-1/2 h-screen pointer-events-none z-10 transition-opacity duration-500 opacity-40 lg:opacity-100 ${lang === "ar" ? "left-0" : "right-0"
-          }`}
-        style={{
-          opacity: linesOpacity,
-          transform: `scale(${linesScale})`,
-        }}
-      >
-        <div className="track">
-          <SplineViewer
-            url="https://prod.spline.design/ZxKIijKh056svcM5/scene.splinecode"
-            className="w-full h-full lg:scale-125"
-            style={{
-              position: "sticky",
-              top: "0px",
-              height: "100vh",
-              filter: "brightness(2) contrast(1) sepia(1) hue-rotate(180deg) saturate(5) drop-shadow(0 0 60px rgba(0, 110, 255, 0.5))",
-              transform: "rotate(180deg) scaleX(-1)"
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Hero Content */}
-      <div className="relative z-20 container mx-auto px-6 lg:px-12 pt-24 pb-32 min-h-screen flex flex-col justify-center">
-        <div className="max-w-3xl">
-          {/* Status Toggle */}
-          <div className="flex items-center gap-3 mb-12 animate-fade-in">
-            <div className="relative w-14 h-7 bg-linear-to-r from-green-400 to-green-500 rounded-full">
-              <div className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-transform duration-300 ${lang === "ar" ? "left-1" : "right-1"}`} />
-            </div>
-            <span className="text-sm text-muted-foreground">{t("hero.status")}</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl md:text-6xl lg:text-7xl font-medium mb-8 leading-tight animate-fade-in-up text-balance">
-            {t("hero.title")}
-          </h1>
-
-          <p className="text-lg md:text-xl text-muted-foreground mb-12 animate-fade-in-up animation-delay-200">
-            {t("hero.subheading")}
-          </p>
-
-            <div className="animate-fade-in-up animation-delay-400 flex flex-row items-center gap-2 sm:gap-4 w-full">
-            <Link href="/contact#contact-form" className="flex-1 sm:flex-none">
-              <Button
-                size="lg"
-                className="group bg-primary hover:bg-primary/90 text-primary-foreground px-2 sm:px-8 py-0 h-[48px] sm:h-[52px] text-[14px] font-bold sm:font-normal sm:text-base rounded-full transition-all duration-650 hover:scale-[1.02] flex-1 sm:flex-none flex items-center justify-center whitespace-nowrap w-full"
-              >
-                <span className="hidden sm:inline">{t("hero.cta")}</span>
-                <span className="inline sm:hidden whitespace-nowrap">{lang === "ar" ? "استشارة مجانية" : "Consultation"}</span>
-                <CircleArrowRight className={`ms-1.5 sm:ms-2 h-4 w-4 sm:h-5 sm:w-5 shrink-0 transition-transform duration-650 group-hover:rotate-45 ${lang === "ar" ? "rotate-180" : ""}`} />
-              </Button>
-            </Link>
-            <button 
-              onClick={() => router.push('/nexbot')}
-              className="uiverse-button group flex-1 sm:flex-none"
-            >
-              <div className="uiverse-blob1"></div>
-              <div className="uiverse-inner w-full flex items-center justify-center px-2! sm:px-[30px]! py-0! h-[44px]! sm:h-[48px]! text-[14px] font-bold sm:font-semibold sm:text-[0.95rem] gap-1.5! sm:gap-[12px]!">
-                <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#3fe9ff] fill-[#3fe9ff]/10 shrink-0 group-hover:scale-110 transition-transform" />
-                <span className="hidden sm:inline">{lang === "ar" ? "اسأل بوت نيكسيت" : "ASK NexIT BOT"}</span>
-                <span className="inline sm:hidden whitespace-nowrap">{lang === "ar" ? "اسأل نيكسيت" : "ASK NexIT"}</span>
-              </div>
-            </button>
-          </div>
-        </div>
-      </div>
+      <HeroSection />
 
       {/* Trust / Metrics Strip */}
       <section className="relative z-20 py-12 border-y border-border bg-card/80 backdrop-blur-sm">
@@ -390,12 +283,11 @@ export default function Home() {
                 { name: "Hardware", href: "/services/hardware" },
                 { name: "Hosting & VPS", href: "/services/hosting-vps" },
               ].map((service, i) => (
-                <Link key={i} href={service.href} className="w-auto flex-auto sm:flex-none">
-                  <Button size="sm" className="w-full bg-secondary hover:bg-[#0066FF] border border-border hover:border-[#0066FF] text-foreground hover:text-primary-foreground px-4 sm:px-6 py-5 md:py-6 rounded-full group transition-all duration-300 text-xs sm:text-sm font-medium">
+                <Button key={i} asChild size="sm">
+                  <Link href={service.href} className="w-auto flex-auto sm:flex-none">
                     {service.name}
-                    <ArrowUpRight className={`ms-1.5 sm:ms-2 w-3 h-3 sm:w-4 sm:h-4 transition-transform ${lang === "ar" ? "group-hover:-translate-x-1 group-hover:-translate-y-1 -scale-x-100" : "group-hover:translate-x-1 group-hover:-translate-y-1"}`} />
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               ))}
             </div>
           </motion.div>
@@ -526,11 +418,11 @@ export default function Home() {
                                     {lang === "ar" ? "عرض" : "View"}
                                   </Button>
                                 </Link>
-                                <Link href={`/store/checkout?buyNow=${encodeURIComponent(JSON.stringify(product))}`} className="flex-1">
-                                  <Button size="sm" className="w-full rounded-full bg-[#0066FF] h-8 md:h-9 text-[11px] md:text-xs text-primary-foreground hover:bg-white hover:text-[#0066FF] dark:text-primary-foreground dark:hover:bg-white dark:hover:text-[#0066FF] transition-all">
+                                <Button asChild size="sm">
+                                  <Link href={`/store/checkout?buyNow=${encodeURIComponent(JSON.stringify(product))}`} className="flex-1">
                                     {lang === "ar" ? "شراء" : "Buy"}
-                                  </Button>
-                                </Link>
+                                  </Link>
+                                </Button>
                               </div>
                             </div>
                           </div>
@@ -576,12 +468,11 @@ export default function Home() {
             <h3 className="text-xl md:text-2xl font-medium text-foreground tracking-tight text-center md:text-start">
               {lang === "ar" ? "دعنا نلقي نظرة على" : "Let's Have a Look at"} <span className="text-[#0066FF]">{lang === "ar" ? "متجرنا" : "Our Store"}</span>
             </h3>
-            <Link href="/store" className="w-full md:w-auto">
-              <Button size="lg" className="w-full md:w-auto bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-6 rounded-full group transition-all duration-300">
+            <Button asChild size="lg">
+              <Link href="/store" className="w-full md:w-auto">
                 {lang === "ar" ? "رؤية المزيد" : "See More"}
-                <ArrowUpRight className="ms-2 w-4 h-4 transition-transform group-hover:-translate-y-1 rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </motion.div>
         </div>
       </section>
@@ -660,12 +551,11 @@ export default function Home() {
               <h3 className="text-xl font-medium text-foreground tracking-tight text-center md:text-start lg:text-lg xl:text-xl">
                 {lang === "ar" ? "تعرف أكثر على" : "Learn More About"} <span className="text-[#0066FF]">{lang === "ar" ? "هوية نكسيت" : "Nexit Identity"}</span>
               </h3>
-              <Link href="/nexit-land/" className="w-full md:w-auto">
-                <Button size="lg" className="w-full md:w-auto bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-5 rounded-full group transition-all duration-300">
+              <Button asChild size="lg">
+                <Link href="/nexit-land/" className="w-full md:w-auto">
                   {lang === "ar" ? "عن الشركة" : "About Company"}
-                  <ArrowUpRight className={`ms-2 w-4 h-4 transition-transform group-hover:-translate-y-1 ${lang === "ar" ? "-scale-x-100 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </motion.div>
           </div>
         </div>
@@ -816,12 +706,11 @@ export default function Home() {
           <h3 className="text-xl font-medium text-foreground tracking-tight text-center">
             {lang === "ar" ? "دعنا نلقي نظرة على" : "Let's Have a Look at"} <span className="text-[#0066FF]">{lang === "ar" ? "أعمالنا" : "Our Projects"}</span>
           </h3>
-          <Link href="/resources/case-studies" className="w-full">
-            <Button size="lg" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-6 rounded-full group transition-all duration-300">
+          <Button asChild size="lg">
+            <Link href="/resources/case-studies" className="w-full">
               {lang === "ar" ? "رؤية المزيد" : "See More"}
-              <ArrowUpRight className={`ms-2 w-4 h-4 transition-transform group-hover:-translate-y-1 ${lang === "ar" ? "-scale-x-100 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </motion.div>
       </section>
 
@@ -1027,12 +916,11 @@ export default function Home() {
           <h3 className="text-xl font-medium text-foreground tracking-tight text-center">
             {lang === "ar" ? "دعنا نلقي نظرة على" : "Let's Have a Look at"} <span className="text-[#0066FF]">{lang === "ar" ? "مقالاتنا" : "Our Articles"}</span>
           </h3>
-          <Link href="/resources/tech-insights" className="w-full">
-            <Button size="lg" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-6 rounded-full group transition-all duration-300">
+          <Button asChild size="lg">
+            <Link href="/resources/tech-insights" className="w-full">
               {lang === "ar" ? "رؤية المزيد" : "See More"}
-              <ArrowUpRight className={`ms-2 w-4 h-4 transition-transform group-hover:-translate-y-1 ${lang === "ar" ? "-scale-x-100 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </motion.div>
       </section>
 

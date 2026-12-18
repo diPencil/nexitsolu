@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
 import { PDFDocument, StandardFonts, rgb, PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import fs from "fs";
 import path from "path";
+import { requireAdmin } from "@/lib/shared/require-admin";
 const arabicReshaper = require("arabic-reshaper");
 
 type ItemRow = {
@@ -24,11 +23,23 @@ function asItems(raw: unknown): ItemRow[] {
     return raw as ItemRow[];
 }
 
+/** Finite money value with a 0 default, so a missing or malformed
+ * stored amount can never print NaN on a customer document. */
+function money(value: unknown): number {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function moneyText(value: unknown): string {
+    return `${money(value).toFixed(2)} EGP`;
+}
+
 /** 
  * Arabic rendering helper: Reshapes letters and reverses string for RTL.
  */
 function processArabic(text: string): string {
     if (!text) return "";
+    text = String(text);
     // Check if contains Arabic characters
     if (!/[\u0600-\u06FF]/.test(text)) return text;
     
@@ -42,10 +53,9 @@ function processArabic(text: string): string {
 
 export async function GET(req: NextRequest) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
         const id = req.nextUrl.searchParams.get("id");
         if (!id) {
@@ -66,12 +76,19 @@ export async function GET(req: NextRequest) {
         pdfDoc.registerFontkit(fontkit);
         let page = pdfDoc.addPage([PAGE_W, PAGE_H]);
         
-        const lang = req.nextUrl.searchParams.get("lang") || "en";
+        const langParam = req.nextUrl.searchParams.get("lang") || "en";
+        if (langParam !== "en" && langParam !== "ar") {
+            return NextResponse.json(
+                { error: "Invalid lang. Use en or ar.", fields: { lang: ["Use en or ar"] } },
+                { status: 400 }
+            );
+        }
+        const lang = langParam;
         const fontPath = path.join(process.cwd(), "public", "fonts", "Rubik-Regular.ttf");
         const fontBoldPath = path.join(process.cwd(), "public", "fonts", "Rubik-Bold.ttf");
 
         if (!fs.existsSync(fontPath)) {
-            return NextResponse.json({ error: `Font file missing: ${fontPath}` }, { status: 500 });
+            return NextResponse.json({ error: "Font file missing" }, { status: 500 });
         }
 
         const fallbackFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -123,7 +140,7 @@ export async function GET(req: NextRequest) {
 
         const drawText = (text: string, x: number, size: number, f = font, color = rgb(0.1, 0.1, 0.1)) => {
             const isAr = hasArabic(String(text));
-            const processed = processArabic(String(text));
+            const processed = processArabic(String(text ?? ""));
             // Use Amiri for Arabic, provided font for English (usually Rubik)
             const activeFont = isAr && amiriFont ? amiriFont : f;
             page.drawText(processed, { x, y, size, font: activeFont, color });
@@ -186,7 +203,7 @@ export async function GET(req: NextRequest) {
 
         drawMeta(lang === 'ar' ? 'عرض سعر' : 'Quotation', q.quotationNo, true);
         drawMeta(lang === 'ar' ? 'تاريخ الإصدار' : 'Created On', new Date(q.createdAt).toLocaleDateString("en-US", { month: 'short', day: '2-digit', year: 'numeric' }));
-        drawMeta(lang === 'ar' ? 'الإجمالي التقديري' : 'Total Estimate', `${Number(q.amount).toFixed(2)} EGP`);
+        drawMeta(lang === 'ar' ? 'الإجمالي التقديري' : 'Total Estimate', moneyText(q.amount));
         if (q.validUntil) {
             drawMeta(lang === 'ar' ? 'صالح حتى' : 'Valid Until', new Date(q.validUntil).toLocaleDateString("en-US", { month: 'short', day: '2-digit', year: 'numeric' }));
         }
@@ -236,8 +253,8 @@ export async function GET(req: NextRequest) {
         for (const row of items) {
             ensureY(40);
             const desc = String(row.description || "");
-            const qty = Number(row.quantity) || 0;
-            const price = Number(row.price) || 0;
+            const qty = money(row.quantity);
+            const price = money(row.price);
             const total = qty * price;
 
             drawText(desc, col1, 10, fontBold);
@@ -270,20 +287,20 @@ export async function GET(req: NextRequest) {
         };
 
         if (q.subtotal != null) {
-            drawTotalRow(lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal', `${Number(q.subtotal).toFixed(2)} EGP`);
+            drawTotalRow(lang === 'ar' ? 'المجموع الفرعي' : 'Subtotal', moneyText(q.subtotal));
         }
         if (q.tax && Number(q.tax) > 0) {
-            const taxAmt = (Number(q.subtotal || 0) * Number(q.tax)) / 100;
-            drawTotalRow(lang === 'ar' ? `الضريبة (${q.tax}%)` : `VAT @ ${q.tax}%`, `${taxAmt.toFixed(2)} EGP`);
+            const taxAmt = (money(q.subtotal) * money(q.tax)) / 100;
+            drawTotalRow(lang === 'ar' ? `الضريبة (${q.tax}%)` : `VAT @ ${q.tax}%`, moneyText(taxAmt));
         }
         if (q.discount && Number(q.discount) > 0) {
-            drawTotalRow(lang === 'ar' ? 'الخصم' : 'Discount', `-${Number(q.discount).toFixed(2)} EGP`);
+            drawTotalRow(lang === 'ar' ? 'الخصم' : 'Discount', `-${money(q.discount).toFixed(2)} EGP`);
         }
 
         y -= 5;
         drawLine(y + 10);
         y -= 5;
-        drawTotalRow(lang === 'ar' ? 'الإجمالي النهائي' : 'Grand Total', `${Number(q.amount).toFixed(2)} EGP`, true);
+        drawTotalRow(lang === 'ar' ? 'الإجمالي النهائي' : 'Grand Total', moneyText(q.amount), true);
 
         // Footer terms
         y = MIN_Y + 50;
@@ -303,17 +320,18 @@ export async function GET(req: NextRequest) {
         page.drawText(processedFooter, { x: PAGE_W - MARGIN_X - fw, y, size: 7, font, color: rgb(0.6, 0.6, 0.6) });
 
         const pdfBytes = await pdfDoc.save();
-        const filename = `Quotation-${q.quotationNo.replace(/[^\w.-]+/g, "_")}.pdf`;
+        const filename = `Quotation-${String(q.quotationNo || "document").replace(/[^\w.-]+/g, "_")}.pdf`;
 
         return new NextResponse(Buffer.from(pdfBytes), {
             status: 200,
             headers: {
                 "Content-Type": "application/pdf",
                 "Content-Disposition": `attachment; filename="${filename}"`,
+                "Cache-Control": "no-store",
             },
         });
     } catch (e) {
         console.error("Quotation PDF generation error details:", e);
-        return NextResponse.json({ error: "Failed to generate PDF: " + (e instanceof Error ? e.message : String(e)) }, { status: 500 });
+        return NextResponse.json({ error: "Failed to generate PDF" }, { status: 500 });
     }
 }

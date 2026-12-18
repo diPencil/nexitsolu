@@ -1,0 +1,51 @@
+PASS unauth admin stats 401 got 401
+PASS home 200 got 200
+PASS login page reachable got 308
+PASS temp admin login session ADMIN "ADMIN"
+PASS create customer blank password 2xx got 200
+PASS temporaryPassword returned once 
+PASS no password hash in create response 
+PASS login with temporaryPassword works 
+PASS weak password 400 got 400
+PASS invalid role filter 400 got 400
+PASS malformed JSON 400 got 400
+PASS referenced customer delete 409 got 409 Cannot delete this user because it is referenced by 1 order, 1 activity log entry. Block this user instead (set status to BLOCKED) to keep their history.
+PASS referenced customer intact 
+PASS referenced order intact 
+PASS referenced product delete 409 got 409 Cannot delete this product because it is referenced by 1 order item. Hide this product instead (set active to false) to keep its history.
+PASS referenced order delete 409 got 409 Cannot delete this order because it is referenced by 1 order item. Cancel this order instead to keep its history.
+PASS unreferenced customer delete 2xx got 200
+PASS unreferenced customer gone 
+PASS self demote blocked 409 got 409
+PASS self block blocked 409 got 409
+PASS self delete blocked 409 got 409
+INFO active admins=2 (last-admin live test only safe if 1; guard code-inspected otherwise)
+PASS purchase negative quantity 400 got 400
+PASS stock unchanged after rejected purchase 
+PASS valid purchase 2xx got 200 
+PASS stock incremented by purchase 
+PASS purchase delete 2xx got 200 
+PASS stock reversed after purchase delete 
+PASS referenced supplier delete 409 got 409 Cannot delete this supplier because it is referenced by 1 purchase. Keep this supplier so purchase history stays intact.
+PASS invoice PDF partial 200 got 200
+PASS invoice PDF paid 200 got 200
+PASS invoice PDF unpaid 200 got 200
+PASS mark other user notification 404 got 404
+PASS mark own notification 2xx got 200
+CLEANUP marker users remaining=0
+RESULT 33 pass, 0 fail
+NODE rc=0
+script removed: True
+
+Invoice PDF Amount Due verified by pdftotext on the generated test PDFs:
+partial (total 1000, order paidAmount 400): Amount Due 600.00 EGP
+paid (status PAID): Amount Due 0.00 EGP
+unpaid (no linked order): Amount Due 1000.00 EGP
+
+Static verification on Windows after applying Phase 0:
+tsc --noEmit --incremental false: same 3 baseline errors, 0 new
+  (profile-dashboard-client TS2367, sections/tools TS2304,
+  activity-log TS2322)
+verify-project.py: RESULT PASS (0 failures, 0 warnings)
+check-ui-controls.py: TOTAL 181 raw controls in 34 files, unchanged
+home page GET: 200

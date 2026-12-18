@@ -1,9 +1,65 @@
 import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth";
 import bcrypt from "bcryptjs";
 import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
+import {
+    hasReferences,
+    jsonError,
+    prismaErrorCode,
+    referenceConflict,
+    type ReferenceCount,
+    type UserRole,
+    type UserStatus,
+} from "@/lib/shared/admin-api";
+import {
+    logBusinessActivity,
+    sessionUser,
+} from "@/lib/activity/log-business-activity";
+import { requireAdmin } from "@/lib/shared/require-admin";
+import { emailField, nullableString, optionalEnum, parseBody, z } from "@/lib/shared/validation";
+
+type SessionUser = { id?: string; email?: string | null; role?: string };
+
+function isSelf(sessionUserValue: SessionUser, target: { id: string; email: string }): boolean {
+    if (sessionUserValue.id && sessionUserValue.id === target.id) return true;
+    // Older tokens may lack an id; the email match is the fallback.
+    return Boolean(
+        !sessionUserValue.id &&
+        sessionUserValue.email &&
+        sessionUserValue.email.toLowerCase() === target.email.toLowerCase()
+    );
+}
+
+/** True when this user is the only ACTIVE admin left. */
+async function isLastActiveAdmin(target: { role: string; status: string }): Promise<boolean> {
+    if (target.role !== "ADMIN" || target.status !== "ACTIVE") return false;
+    const activeAdmins = await prisma.user.count({
+        where: { role: "ADMIN", status: "ACTIVE" },
+    });
+    return activeAdmins <= 1;
+}
+
+const updateUserSchema = z.object({
+    name: nullableString(200, "Name"),
+    username: nullableString(100, "Username"),
+    email: emailField.optional(),
+    phone: nullableString(60, "Phone"),
+    whatsapp: nullableString(60, "WhatsApp"),
+    position: nullableString(200, "Position"),
+    governorate: nullableString(200, "Governorate"),
+    role: optionalEnum(["ADMIN", "CUSTOMER", "COMPANY"] as const, "Role"),
+    status: optionalEnum(["ACTIVE", "BLOCKED"] as const, "Status"),
+    password: z
+        .union([z.string().max(200), z.null(), z.undefined()])
+        .transform((value) =>
+            value === undefined || value === null || value === ""
+                ? undefined
+                : value
+        )
+        .refine((value) => value === undefined || value.length >= 8, {
+            message: "Password must be at least 8 characters",
+        }),
+});
 
 export async function GET(
     req: Request,
@@ -11,10 +67,10 @@ export async function GET(
 ) {
     try {
         const { id } = await params;
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        if (!id) return jsonError("Missing id", 400);
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
         const user = await prisma.user.findUnique({
             where: { id },
@@ -30,7 +86,20 @@ export async function GET(
                 governorate: true,
                 createdAt: true,
                 status: true,
+                // True totals for the detail sections; the relation
+                // lists below are capped at the latest 50 rows.
+                _count: {
+                    select: {
+                        favorites: true,
+                        wishlist: true,
+                        orders: true,
+                        invoices: true,
+                        subscriptions: true,
+                        managedITRequests: true,
+                    },
+                },
                 favorites: {
+                    take: 50,
                     select: {
                         product: {
                             select: {
@@ -44,6 +113,7 @@ export async function GET(
                     }
                 },
                 wishlist: {
+                    take: 50,
                     select: {
                         product: {
                             select: {
@@ -57,6 +127,7 @@ export async function GET(
                     }
                 },
                 orders: {
+                    take: 50,
                     select: {
                         id: true,
                         total: true,
@@ -69,6 +140,7 @@ export async function GET(
                     }
                 },
                 invoices: {
+                    take: 50,
                     select: {
                         id: true,
                         invoiceNo: true,
@@ -82,6 +154,7 @@ export async function GET(
                     }
                 },
                 subscriptions: {
+                    take: 50,
                     select: {
                         id: true,
                         planName: true,
@@ -95,6 +168,7 @@ export async function GET(
                     }
                 },
                 managedITRequests: {
+                    take: 50,
                     select: {
                         id: true,
                         companyName: true,
@@ -111,7 +185,7 @@ export async function GET(
         });
 
         if (!user) {
-            return new NextResponse("User not found", { status: 404 });
+            return jsonError("User not found", 404);
         }
 
         // Flatten the data for easier consumption
@@ -122,9 +196,9 @@ export async function GET(
         };
 
         return NextResponse.json(flattenedUser);
-    } catch (error: any) {
+    } catch (error) {
         console.error("GET user error:", error);
-        return new NextResponse("Internal Server Error", { status: 500 });
+        return jsonError("Internal Server Error", 500);
     }
 }
 
@@ -134,43 +208,118 @@ export async function DELETE(
 ) {
     try {
         const { id } = await params;
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
+        if (!id) return jsonError("Missing id", 400);
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
+
+        const target = await prisma.user.findUnique({
+            where: { id },
+            select: { id: true, email: true, role: true, status: true },
+        });
+        if (!target) return jsonError("User not found", 404);
+
+        if (isSelf(session.user as SessionUser, target)) {
+            return jsonError("You cannot delete your own account.", 409);
+        }
+        if (await isLastActiveAdmin(target)) {
+            return jsonError(
+                "Cannot delete the last active admin. Promote another active admin first.",
+                409
+            );
         }
 
-        // Perform cascading deletion manually
-        // We delete order-related items first
-        await prisma.orderItem.deleteMany({ where: { order: { userId: id } } });
-        await prisma.invoice.deleteMany({ where: { userId: id } });
-        await prisma.order.deleteMany({ where: { userId: id } });
+        // Phase 0 guard (B-01, C-01): a referenced user is never cascade
+        // deleted. The old code wiped orders and invoices first and then
+        // failed on the quotation foreign key, destroying history.
+        const [
+            orders,
+            invoices,
+            quotations,
+            quotationRequests,
+            subscriptions,
+            conversations,
+            managedITRequests,
+            reviews,
+            reviewMessages,
+            favorites,
+            wishlist,
+            notifications,
+            messages,
+            activityLogs,
+            internalExpenses,
+        ] = await Promise.all([
+            prisma.order.count({ where: { userId: id } }),
+            prisma.invoice.count({ where: { userId: id } }),
+            prisma.quotation.count({ where: { userId: id } }),
+            prisma.quotationRequest.count({ where: { userId: id } }),
+            prisma.subscription.count({ where: { userId: id } }),
+            prisma.conversation.count({ where: { userId: id } }),
+            prisma.managedITRequest.count({ where: { userId: id } }),
+            prisma.review.count({ where: { userId: id } }),
+            prisma.reviewMessage.count({ where: { userId: id } }),
+            prisma.favorite.count({ where: { userId: id } }),
+            prisma.wishlist.count({ where: { userId: id } }),
+            prisma.notification.count({ where: { userId: id } }),
+            prisma.message.count({
+                where: { OR: [{ senderId: id }, { receiverId: id }] },
+            }),
+            prisma.activityLog.count({ where: { userId: id } }),
+            prisma.internalExpense.count({ where: { createdById: id } }),
+        ]);
 
-        // Then other relations
-        await prisma.reviewMessage.deleteMany({ where: { userId: id } });
-        await prisma.review.deleteMany({ where: { userId: id } });
-        await prisma.message.deleteMany({
-            where: {
-                OR: [
-                    { senderId: id },
-                    { receiverId: id }
-                ]
-            }
+        const refs: ReferenceCount[] = [
+            { one: "order", many: "orders", count: orders },
+            { one: "invoice", many: "invoices", count: invoices },
+            { one: "quotation", many: "quotations", count: quotations },
+            { one: "quotation request", many: "quotation requests", count: quotationRequests },
+            { one: "subscription", many: "subscriptions", count: subscriptions },
+            { one: "support conversation", many: "support conversations", count: conversations },
+            { one: "managed IT request", many: "managed IT requests", count: managedITRequests },
+            { one: "review", many: "reviews", count: reviews },
+            { one: "review message", many: "review messages", count: reviewMessages },
+            { one: "favorite", many: "favorites", count: favorites },
+            { one: "wishlist item", many: "wishlist items", count: wishlist },
+            { one: "notification", many: "notifications", count: notifications },
+            { one: "message", many: "messages", count: messages },
+            { one: "activity log entry", many: "activity log entries", count: activityLogs },
+            { one: "internal expense", many: "internal expenses", count: internalExpenses },
+        ];
+        if (hasReferences(refs)) {
+            return referenceConflict(
+                "delete this user",
+                refs,
+                "Block this user instead (set status to BLOCKED) to keep their history."
+            );
+        }
+
+        // Unreferenced user: one transaction, plain delete, nothing else
+        // to clean. A reference created in the race window fails the
+        // foreign key and is reported as a 409, never a partial delete.
+        await prisma.$transaction(async (tx) => {
+            await tx.user.delete({ where: { id } });
         });
-        await prisma.notification.deleteMany({ where: { userId: id } });
-        await prisma.favorite.deleteMany({ where: { userId: id } });
-        await prisma.wishlist.deleteMany({ where: { userId: id } });
-        await prisma.managedITRequest.deleteMany({ where: { userId: id } });
-        await prisma.subscription.deleteMany({ where: { userId: id } });
-        await prisma.conversation.deleteMany({ where: { userId: id } });
 
-        // Finally, delete the user
-        await prisma.user.delete({
-            where: { id }
+        await logBusinessActivity(sessionUser(session), {
+            action: "USER_DELETE",
+            summary: `Deleted unreferenced user ${target.email}`,
+            resourceType: "User",
+            resourceId: id,
+            req,
         });
 
         return new NextResponse("User deleted", { status: 200 });
-    } catch (error: any) {
-        return new NextResponse("Internal Server Error", { status: 500 });
+    } catch (error) {
+        const code = prismaErrorCode(error);
+        if (code === "P2025") return jsonError("User not found", 404);
+        if (code === "P2003") {
+            return jsonError(
+                "Cannot delete this user because new records now reference it. Block this user instead (set status to BLOCKED).",
+                409
+            );
+        }
+        console.error("DELETE user error:", error);
+        return jsonError("Internal Server Error", 500);
     }
 }
 
@@ -180,38 +329,114 @@ export async function PUT(
 ) {
     try {
         const { id } = await params;
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
-        const body = await req.json();
+        if (!id) return jsonError("Missing id", 400);
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
+        // Phase 3: zod schema strips unknown fields (mass
+        // assignment). Blank role, status, and password mean no
+        // change, which keeps partial updates such as the block
+        // toggle working.
+        const parsed = await parseBody(req, updateUserSchema);
+        if (!parsed.ok) return parsed.response;
+        const body = parsed.data;
 
-        // If password is provided, hash it
-        if (body.password) {
-            body.password = await bcrypt.hash(body.password, 10);
-        } else {
-            delete body.password;
+        const target = await prisma.user.findUnique({
+            where: { id },
+            select: { id: true, email: true, role: true, status: true },
+        });
+        if (!target) return jsonError("User not found", 404);
+
+        const role: UserRole | undefined = body.role;
+        const status: UserStatus | undefined = body.status;
+        const hashedPassword = body.password
+            ? await bcrypt.hash(body.password, 10)
+            : undefined;
+        const email: string | undefined = body.email;
+        const optionalField = (
+            field: "name" | "username" | "phone" | "whatsapp" | "position" | "governorate"
+        ): string | null | undefined => body[field];
+
+        const demoting = role !== undefined && target.role === "ADMIN" && role !== "ADMIN";
+        const blocking = status === "BLOCKED" && target.status !== "BLOCKED";
+
+        // Self and last-admin guards (B-01, B-07): editing your own
+        // profile stays allowed, demoting or blocking yourself does not.
+        if (isSelf(session.user as SessionUser, target)) {
+            if (demoting) {
+                return jsonError("You cannot demote your own admin account.", 409);
+            }
+            if (blocking) {
+                return jsonError("You cannot block your own account.", 409);
+            }
+        }
+        if ((demoting || blocking) && (await isLastActiveAdmin(target))) {
+            return jsonError(
+                "Cannot demote or block the last active admin. Promote another active admin first.",
+                409
+            );
         }
 
         const user = await prisma.user.update({
             where: { id },
             data: {
-                name: body.name,
-                email: body.email,
-                username: body.username,
-                password: body.password,
-                role: body.role,
-                phone: body.phone,
-                whatsapp: body.whatsapp,
-                position: body.position,
-                governorate: body.governorate,
-                status: body.status,
-            } as any,
+                name: optionalField("name"),
+                email,
+                username: optionalField("username"),
+                password: hashedPassword,
+                role,
+                phone: optionalField("phone"),
+                whatsapp: optionalField("whatsapp"),
+                position: optionalField("position"),
+                governorate: optionalField("governorate"),
+                status,
+            },
             select: SAFE_USER_SELECT,
         });
 
+        // Phase 3 activity coverage: profile and password changes
+        // are audited by field name only, never by value.
+        const changedFields = (
+            ["name", "username", "email", "phone", "whatsapp", "position", "governorate"] as const
+        ).filter((field) => body[field] !== undefined);
+        if (changedFields.length > 0 || hashedPassword) {
+            await logBusinessActivity(sessionUser(session), {
+                action: hashedPassword ? "USER_PASSWORD_CHANGE" : "USER_UPDATE",
+                summary: hashedPassword
+                    ? `Admin reset the password for ${target.email}`
+                    : `Updated user ${target.email} (${changedFields.join(", ")})`,
+                resourceType: "User",
+                resourceId: id,
+                req,
+            });
+        }
+        if (role !== undefined && role !== target.role) {
+            await logBusinessActivity(sessionUser(session), {
+                action: "USER_ROLE_CHANGE",
+                summary: `Changed role of ${target.email} from ${target.role} to ${role}`,
+                resourceType: "User",
+                resourceId: id,
+                req,
+            });
+        }
+        if (status !== undefined && status !== target.status) {
+            await logBusinessActivity(sessionUser(session), {
+                action: status === "BLOCKED" ? "USER_BLOCK" : "USER_UNBLOCK",
+                summary: `${status === "BLOCKED" ? "Blocked" : "Unblocked"} user ${target.email}`,
+                resourceType: "User",
+                resourceId: id,
+                req,
+            });
+        }
+
         return NextResponse.json(user);
-    } catch (error: any) {
-        return new NextResponse("Internal Server Error", { status: 500 });
+    } catch (error) {
+        const code = prismaErrorCode(error);
+        if (code === "P2025") return jsonError("User not found", 404);
+        if (code === "P2002") {
+            return jsonError("User already exists with this email or username", 409);
+        }
+        console.error("PUT user error:", error);
+        return jsonError("Internal Server Error", 500);
     }
 }

@@ -68,7 +68,7 @@ patterns.
 | `lib/messaging` | Mail (SMTP), notifications, Pusher |
 | `lib/subscriptions` | Subscription service catalog, seed, key helpers |
 | `lib/ai` | NexBot knowledge base |
-| `lib/shared` | Shared utilities (`cn`, formatting) — the public shared boundary |
+| `lib/shared` | Shared utilities (`cn`, formatting), the public shared boundary |
 
 ## Component categories (`components/`)
 

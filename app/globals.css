@@ -1,7 +1,12 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../components/ui/actions/primary-button.css";
 
 :root {
+  --action-blue: #006aff;
+  --action-blue-hover: #1b7aff;
+  --action-rim: #c0dfff;
+  --action-rim-hover: #b1d8ff;
   --font-geist: "Geist", sans-serif;
   --font-rubik: "Rubik", sans-serif;
 }
@@ -42,11 +47,11 @@ body {
 @custom-variant dark (&:is(.dark *));
 
 /* ============================================================
-   LIGHT MODE — Clean, modern, soft cool-gray palette
+   LIGHT MODE, Clean, modern, soft cool-gray palette
    WCAG AA compliant contrast ratios throughout
    ============================================================ */
 :root {
-  /* Backgrounds — not pure white, slightly cool off-white */
+  /* Backgrounds, not pure white, slightly cool off-white */
   --background: oklch(0.976 0.003 247);           /* #F5F7FA */
   --foreground: oklch(0.148 0.015 264);           /* #0F1420 dark blue-tinted */
   --card: oklch(0.992 0.002 247);                 /* #FAFBFC near-white card */
@@ -54,7 +59,7 @@ body {
   --popover: oklch(1 0 0);                        /* pure white dropdown */
   --popover-foreground: oklch(0.148 0.015 264);
 
-  /* Brand accent — #0066FF */
+  /* Brand accent, #0066FF */
   --primary: oklch(0.52 0.225 264);
   --primary-foreground: oklch(1 0 0);
 
@@ -64,7 +69,7 @@ body {
   --muted: oklch(0.955 0.005 247);
   --muted-foreground: oklch(0.505 0.01 247);      /* #6B7280 readable gray */
 
-  /* Accent — subtle blue-tinted hover surface */
+  /* Accent, subtle blue-tinted hover surface */
   --accent: oklch(0.93 0.02 264);
   --accent-foreground: oklch(0.46 0.2 264);
 
@@ -85,7 +90,7 @@ body {
 
   --radius: 1rem; /* 16px radius as requested */
 
-  /* Sidebar — slightly different from page bg for depth */
+  /* Sidebar, slightly different from page bg for depth */
   --sidebar: oklch(0.968 0.004 247);              /* #F2F4F8 */
   --sidebar-foreground: oklch(0.148 0.015 264);
   --sidebar-primary: oklch(0.52 0.225 264);
@@ -112,7 +117,7 @@ body {
 }
 
 /* ============================================================
-   DARK MODE — Comfortable dark blue-gray, not pure black
+   DARK MODE, Comfortable dark blue-gray, not pure black
    Uses #0F1117-range tones for reduced eye strain
    ============================================================ */
 .dark {
@@ -124,7 +129,7 @@ body {
   --popover: oklch(0.188 0.012 264);              /* #1A2133 */
   --popover-foreground: oklch(0.936 0.006 247);
 
-  /* Brand accent — lighter blue for readability on dark */
+  /* Brand accent, lighter blue for readability on dark */
   --primary: oklch(0.60 0.23 264);               /* #4594FF */
   --primary-foreground: oklch(1 0 0);
 
@@ -134,7 +139,7 @@ body {
   --muted: oklch(0.215 0.011 264);
   --muted-foreground: oklch(0.635 0.013 247);     /* #94A3B8 */
 
-  /* Accent — subtle hover surface */
+  /* Accent, subtle hover surface */
   --accent: oklch(0.235 0.017 264);
   --accent-foreground: oklch(0.875 0.007 247);
 
@@ -153,7 +158,7 @@ body {
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
 
-  /* Sidebar — slightly darker than page for depth */
+  /* Sidebar, slightly darker than page for depth */
   --sidebar: oklch(0.164 0.013 264);              /* #121929 */
   --sidebar-foreground: oklch(0.936 0.006 247);
   --sidebar-primary: oklch(0.60 0.23 264);
@@ -163,7 +168,7 @@ body {
   --sidebar-border: oklch(0.265 0.014 264);
   --sidebar-ring: oklch(0.60 0.23 264);
 
-  /* User Defined Semantic Tokens — mirror :root overrides so brand accent stays blue */
+  /* User Defined Semantic Tokens, mirror :root overrides so brand accent stays blue */
   --bg-primary: var(--background);
   --bg-secondary: var(--secondary);
   --card-bg: var(--card);
@@ -239,6 +244,9 @@ body {
 
   body {
     @apply bg-background text-foreground;
+    /* Guard against page-level horizontal overflow from decorative
+       layers. clip (not hidden) keeps sticky and fixed bars working. */
+    overflow-x: clip;
   }
 
   /* ── Smooth theme transitions ──────────────────────────────
@@ -274,14 +282,14 @@ body {
     transition-timing-function: ease;
   }
 
-  /* Preserve animation performance — don't delay transforms/opacity */
+  /* Preserve animation performance, don't delay transforms/opacity */
   [class*="animate-"],
   [class*="motion-"],
   [data-lenis-prevent] * {
     transition-property: color, background-color, border-color !important;
   }
 
-  /* Global input/textarea/select reset — keep native checkbox/radio so toggles stay visible */
+  /* Global input/textarea/select reset, keep native checkbox/radio so toggles stay visible */
   input:not([type="checkbox"]):not([type="radio"]),
   textarea,
   select {
@@ -603,4 +611,24 @@ body {
         #0000ff11,
         transparent);
   }
+}
+/* Home hero. Keep the bright texture above the copy as lines wrap. */
+.nexit-hero {
+  --hero-blue: #0066ff;
+  --hero-base: color-mix(in srgb, var(--hero-blue) 76%, black);
+  background: linear-gradient(var(--hero-blue), var(--hero-base) 62%, var(--hero-base) 85%, var(--hero-blue));
+}
+
+/* Map the video's luminance onto brand blue, including the static fallback. */
+.nexit-hero-light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 150%;
+  object-fit: fill;
+  background: url("/hero-light.webp") center / 100% 100%;
+  filter: grayscale(1) contrast(1.5) brightness(.94);
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(black 56%, transparent 71%);
+  pointer-events: none;
 }

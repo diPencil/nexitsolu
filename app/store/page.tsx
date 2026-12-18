@@ -35,7 +35,7 @@ export default function StorePage() {
         const amount = Math.min(280, Math.max(120, el.clientWidth * 0.85))
         el.scrollBy({ left: direction * amount, behavior: "smooth" })
     }
-    // Only "All" + categories created in Admin — no hardcoded store tabs
+    // Only "All" + categories created in Admin, no hardcoded store tabs
     const categories = [
         { id: "all", name: t("store.all_categories"), icon: ShoppingBag },
         ...safeDbCategories.map((c: any) => ({
@@ -262,7 +262,7 @@ export default function StorePage() {
                                     </div>
                                     <Link 
                                         href={(session?.user as any)?.role === 'ADMIN' ? '/admin' : '/profile'} 
-                                        className="w-full px-4 py-2 rounded-full bg-primary text-primary-foreground text-xs font-bold text-center hover:bg-blue-600 transition-all"
+                                        className="nexit-primary nexit-primary-sm w-full"
                                     >
                                         {(session?.user as any)?.role === 'ADMIN' 
                                             ? t("store.admin_dashboard")
@@ -472,7 +472,7 @@ export default function StorePage() {
                                             </Link>
                                             <button 
                                                 onClick={() => handleBuy(product)}
-                                                className="flex-1 w-full rounded-full bg-[#0066FF] h-8 md:h-9 text-[11px] md:text-xs text-foreground hover:bg-white hover:text-[#0066FF] dark:text-foreground dark:hover:bg-white dark:hover:text-[#0066FF] transition-all"
+                                                className="nexit-primary nexit-primary-sm flex-1 w-full"
                                             >
                                                 {t("store.buy_now")}
                                             </button>

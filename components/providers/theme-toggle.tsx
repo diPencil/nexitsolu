@@ -10,7 +10,7 @@ export function ThemeToggle() {
 
   React.useEffect(() => setMounted(true), [])
 
-  // Avoid hydration mismatch — render a placeholder until client mounts
+  // Avoid hydration mismatch, render a placeholder until client mounts
   if (!mounted) {
     return (
       <div

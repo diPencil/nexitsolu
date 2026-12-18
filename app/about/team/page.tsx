@@ -7,7 +7,7 @@ import { motion } from "framer-motion"
 import Image from "next/image"
 import Link from "next/link"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
-import { Wrench, ArrowRight, Star, Heart, Lightbulb } from "lucide-react"
+import { Wrench, Star, Heart, Lightbulb } from "lucide-react"
 import { Card } from "@/components/ui/data-display/card"
 
 export default function Team() {
@@ -167,10 +167,9 @@ export default function Team() {
                     </p>
                     <Link
                         href="/about/tech-support"
-                        className="inline-flex items-center gap-6 px-14 py-6 bg-accent hover:bg-accent/90 text-white rounded-4xl font-black transition-all hover:scale-105 shadow-none dark:shadow-3xl dark:shadow-accent/20 group uppercase tracking-widest text-sm"
+                        className="nexit-primary nexit-primary-lg group"
                     >
                         {t("about_pages.team.cta_button")}
-                        <ArrowRight className={`w-6 h-6 transition-transform group-hover:translate-x-3 ${lang === "ar" ? "rotate-180 group-hover:-translate-x-3" : ""}`} />
                     </Link>
                 </div>
             </section>

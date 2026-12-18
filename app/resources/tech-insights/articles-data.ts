@@ -221,8 +221,8 @@ export const ARTICLES_CONTENT: Record<string, ArticleContent> = {
         title_ar: "استراتيجيات ترحيل البيانات السحابية: انتقال سلس لبيانات المؤسسة",
         meta_desc_en: "A guide to cloud migration strategies. Learn the 7 R's of migration, data integrity checks, and how to minimize downtime.",
         meta_desc_ar: "دليل لاستراتيجيات الترحيل السحابي. تعرف على الـ 7 R's للترحيل، وفحص سلامة البيانات، وكيفية تقليل وقت التوقف.",
-        intro_en: "Moving massive datasets to the cloud is a logistical and technical challenge. A failed migration can lead to data loss, extended downtime, and security gaps. Choosing the right strategy—whether it's Refactoring, Rehosting, or Retiring—is critical for project success.",
-        intro_ar: "يعد نقل مجموعات البيانات الهائلة إلى السحابة تحدياً لوجستياً وتقنياً. يمكن أن يؤدي الترحيل الفاشل إلى فقدان البيانات، وفترات توقف طويلة، وفجوات أمنية. اختيار الاستراتيجية الصحيحة—سواء كانت إعادة الهيكلة، أو إعادة الاستضافة، أو الاستبدال—أمر بالغ الأهمية لنجاح المشروع.",
+        intro_en: "Moving massive datasets to the cloud is a logistical and technical challenge. A failed migration can lead to data loss, extended downtime, and security gaps. Choosing the right strategy, whether it's Refactoring, Rehosting, or Retiring, is critical for project success.",
+        intro_ar: "يعد نقل مجموعات البيانات الهائلة إلى السحابة تحدياً لوجستياً وتقنياً. يمكن أن يؤدي الترحيل الفاشل إلى فقدان البيانات، وفترات توقف طويلة، وفجوات أمنية. اختيار الاستراتيجية الصحيحة، سواء كانت إعادة الهيكلة، أو إعادة الاستضافة، أو الاستبدال، أمر بالغ الأهمية لنجاح المشروع.",
         content: [
             {
                 heading_en: "1. The 7 R's of Migration",
@@ -258,8 +258,8 @@ export const ARTICLES_CONTENT: Record<string, ArticleContent> = {
             {
                 heading_en: "1. Network Slicing for Critical Services",
                 heading_ar: "1. تقسيم الشبكة للخدمات الحساسة",
-                text_en: "With 5G, operators can create 'slices'—virtual private networks on top of a shared physical infrastructure. This ensures that critical industrial controls get guaranteed bandwidth and latency, separated from general employee internet or less critical data flows.",
-                text_ar: "مع الجيل الخامس، يمكن للمشغلين إنشاء 'شرائح'—شبكات افتراضية خاصة فوق بنية تحتية مادية مشتركة. يضمن ذلك حصول أنظمة التحكم الصناعية الحساسة على نطاق ترددي ووقت استجابة مضمونين، بعيداً عن إنترنت الموظفين العام أو تدفقات البيانات الأقل أهمية."
+                text_en: "With 5G, operators can create 'slices', virtual private networks on top of a shared physical infrastructure. This ensures that critical industrial controls get guaranteed bandwidth and latency, separated from general employee internet or less critical data flows.",
+                text_ar: "مع الجيل الخامس، يمكن للمشغلين إنشاء 'شرائح'، شبكات افتراضية خاصة فوق بنية تحتية مادية مشتركة. يضمن ذلك حصول أنظمة التحكم الصناعية الحساسة على نطاق ترددي ووقت استجابة مضمونين، بعيداً عن إنترنت الموظفين العام أو تدفقات البيانات الأقل أهمية."
             },
             {
                 heading_en: "2. Enabling Massive Machine-Type Communication (mMTC)",
@@ -357,8 +357,8 @@ export const ARTICLES_CONTENT: Record<string, ArticleContent> = {
             {
                 heading_en: "2. The Quantum Threat to Encryption",
                 heading_ar: "2. التهديد الكمي للتشفير",
-                text_en: "Most current encryption—which secures our banks and private communications—relies on mathematical problems that are hard for classical computers but easy for quantum ones. The race is now on to develop 'Quantum-Resistant' algorithms before large-scale quantum processors become a reality.",
-                text_ar: "يعتمد معظم التشفير الحالي—الذي يؤمن بنوكنا واتصالاتنا الخاصة—على مشكلات رياضية صعبة على الحواسيب الكلاسيكية ولكنها سهلة للحواسيب الكمية. السباق جارٍ الآن لتطوير خوارزميات 'مقاومة للكم' قبل أن تصبح المعالجات الكمية واسعة النطاق حقيقة واقعة."
+                text_en: "Most current encryption, which secures our banks and private communications, relies on mathematical problems that are hard for classical computers but easy for quantum ones. The race is now on to develop 'Quantum-Resistant' algorithms before large-scale quantum processors become a reality.",
+                text_ar: "يعتمد معظم التشفير الحالي، الذي يؤمن بنوكنا واتصالاتنا الخاصة، على مشكلات رياضية صعبة على الحواسيب الكلاسيكية ولكنها سهلة للحواسيب الكمية. السباق جارٍ الآن لتطوير خوارزميات 'مقاومة للكم' قبل أن تصبح المعالجات الكمية واسعة النطاق حقيقة واقعة."
             }
         ],
         highlights_en: ["Qubit Superposition", "Post-Quantum Security", "Molecular Simulation"],

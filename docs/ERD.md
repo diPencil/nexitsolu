@@ -1,4 +1,4 @@
-# ERD — Data Model (Single Source of Truth)
+# ERD, Data Model (Single Source of Truth)
 
 Generated from `prisma/schema.prisma` and verified against it on 2026-12-17.
 **Database gate: no database change without a migration plus updating this file in the same task** (see [constitution.md](constitution.md)). Entry point: [AGENTS.md](../AGENTS.md). Risks: [workflow.md](workflow.md).

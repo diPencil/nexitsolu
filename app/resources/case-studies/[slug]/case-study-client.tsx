@@ -146,10 +146,8 @@ export default function CaseStudyClient({ caseStudy, relatedCaseStudies }: CaseS
                                     <p className="text-muted-foreground text-sm leading-relaxed relative">
                                         {isAr ? "خبراؤنا جاهزون لتكرار هذا النجاح في شركتك وتقديم بنية تحتية مخصصة تلبي احتياجات نموك." : "Our experts are ready to replicate this success for your business with tailored infrastructure solutions."}
                                     </p>
-                                    <Link href="/services/managed-it" className="relative flex items-center justify-center gap-3 w-full py-4 rounded-2xl bg-primary text-primary-foreground font-bold hover:bg-[#0052cc] transition-all shadow-lg shadow-[#0066FF]/25 overflow-hidden group/btn">
+                                    <Link href="/services/managed-it" className="nexit-primary relative flex w-full overflow-hidden group/btn">
                                         <span className="relative z-10">{isAr ? "تواصل معنا اليوم" : "Request a Consultation"}</span>
-                                        <ArrowRight className={`w-4 h-4 relative z-10 transition-transform group-hover/btn:translate-x-1 ${isAr ? "rotate-180 group-hover/btn:-translate-x-1" : ""}`} />
-                                        <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover/btn:translate-x-full transition-transform duration-1000" />
                                     </Link>
                                 </motion.div>
                             </div>

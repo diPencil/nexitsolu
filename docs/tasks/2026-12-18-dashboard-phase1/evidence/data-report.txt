@@ -1,0 +1,23 @@
+Read-only aggregate data report, taken before Phase 1 changes on the
+local database. Counts and sums only, no personal data, no records
+were corrected or modified.
+
+Orders: 0 total. Old stats revenue (gross non-cancelled order totals)
+was 0 EGP. Collected order paidAmount: 0 EGP.
+Invoices: 17 total (PAID 14, PENDING 1, CANCELLED 2). PAID sum
+153548 EGP, all unlinked to orders. Negative amounts 0. Stored total
+mismatching line items 0. Invoices without items 0.
+Quotations: 17 total (APPROVED 7, PENDING 5, REJECTED 4, EXPIRED 1).
+Negative amounts 0. Total mismatching line items 0. Without items 0.
+Subscriptions: 4 total, all ACTIVE. Sum 28000 EGP.
+Products: 116 total. Negative stock 0. Negative price 0.
+Purchases: 8 total, all COMPLETED. Negative quantity or price 0.
+One purchase is marked PAID with amountRemaining above 0, and the same
+record has amountPaid above its totalPrice (pre-existing inconsistency,
+left untouched for owner review). Purchase total mismatches 0.
+
+Revenue before and after the Phase 1 definition, same database:
+Before (old definition, gross order totals incl. unpaid): 0 EGP.
+After (collected: orders 0 + paid unlinked invoices 153548 +
+subscriptions 28000): 181548 EGP. Booked gross reported separately:
+184448 EGP.

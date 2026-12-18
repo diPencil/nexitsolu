@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import { Sparkles, Star, ArrowUpRight, CheckCircle2 } from "lucide-react"
+import { Sparkles, Star, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { useRouter } from "next/navigation"
@@ -123,7 +123,6 @@ export function NexBotAI() {
                             className={`mt-4 md:mt-0 md:absolute ${lang === "ar" ? "md:left-2" : "md:right-2"} md:top-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full px-8 py-4 md:py-0 h-10 md:h-[calc(100%-16px)] font-black uppercase tracking-widest text-[9px] md:text-xs flex items-center justify-center gap-2 w-full md:w-auto transition-all`}
                         >
                             {lang === "ar" ? "اسأل الآن" : "ASK NOW"}
-                            <ArrowUpRight className="w-4 h-4" />
                         </Button>
                     </form>
                 </div>

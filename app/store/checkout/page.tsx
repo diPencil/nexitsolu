@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic'
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, useRef, Suspense } from "react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { useSession } from "next-auth/react"
 import { useCart } from "@/lib/cart/cart-context"
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
 import { motion, AnimatePresence } from "framer-motion"
 import { Copy, Info } from "lucide-react"
+import { readPublicError } from "@/lib/shared/public-form-error"
 
 const DEPOSIT_PERCENT = 30 // 30% deposit option
 
@@ -47,6 +48,14 @@ function CheckoutContent() {
 
     const [step, setStep] = useState<1 | 2 | 3>(1) // 1=Shipping, 2=Payment, 3=Confirm
     const [isLoading, setIsLoading] = useState(false)
+    // One idempotency key per checkout attempt: a double click or a
+    // retried request returns the same order instead of duplicating
+    // it (C-12). A new key is minted only after a failed attempt.
+    const checkoutKeyRef = useRef<string>(
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `checkout-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    )
     const [orderDone, setOrderDone] = useState<string | null>(null)
 
     // Payment options
@@ -166,6 +175,7 @@ function CheckoutContent() {
     const remainingAmount = +(totalWithShipping - depositAmount).toFixed(2)
 
     const handlePlaceOrder = async () => {
+        if (isLoading || orderDone) return
         if (!shipping.name || !shipping.phone || !shipping.address || !shipping.city) {
             toast.error(lang === 'ar' ? 'من فضلك أكمل بيانات الشحن' : 'Please complete shipping info')
             setStep(1)
@@ -199,6 +209,7 @@ function CheckoutContent() {
                     shippingPhone: shipping.phone,
                     shippingAddress: shipping.address,
                     shippingCity: shipping.city,
+                    checkoutKey: checkoutKeyRef.current,
                 })
             })
 
@@ -207,11 +218,16 @@ function CheckoutContent() {
                 if (!buyNowProduct) clearCart()
                 setOrderDone(order.orderNumber)
             } else {
-                const err = await res.json()
-                toast.error(err.error || "Failed to place order")
+                toast.error(
+                    await readPublicError(
+                        res,
+                        lang,
+                        lang === 'ar' ? "فشل تأكيد الطلب" : "Failed to place order"
+                    )
+                )
             }
         } catch {
-            toast.error("Connection error")
+            toast.error(lang === 'ar' ? "خطأ في الاتصال" : "Connection error")
         } finally {
             setIsLoading(false)
         }
@@ -247,7 +263,7 @@ function CheckoutContent() {
                             <span className="text-foreground font-black">{totalWithShipping.toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">{lang === 'ar' ? 'المبلغ المدفوع' : 'Amount Paid'}</span>
+                            <span className="text-muted-foreground">{paymentMethod === 'CASH_ON_DELIVERY' ? (lang === 'ar' ? 'المستحق عند الاستلام' : 'Due on Delivery') : (lang === 'ar' ? 'المبلغ المدفوع' : 'Amount Paid')}</span>
                             <span className="text-green-400 font-bold">{paidAmount.toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                         </div>
                         {paymentType === "DEPOSIT" && (
@@ -398,7 +414,6 @@ function CheckoutContent() {
                                     className="w-full h-13 rounded-2xl bg-[#0066FF] hover:bg-blue-500 font-bold text-base mt-2"
                                 >
                                     {lang === 'ar' ? 'التالي: طريقة الدفع' : 'Next: Payment Method'}
-                                    <ChevronRight className="w-4 h-4 ml-2" />
                                 </Button>
                             </div>
                         )}
@@ -458,7 +473,7 @@ function CheckoutContent() {
                                     ))}
                                 </div>
 
-                                {/* Transfer details — shown only for E-Wallet / InstaPay */}
+                                {/* Transfer details, shown only for E-Wallet / InstaPay */}
                                 {needsTransferDetails && (
                                     <div className="rounded-2xl border border-[#0066FF]/30 bg-[#0066FF]/5 p-5 space-y-4">
                                         <p className="text-xs font-black text-[#0066FF] uppercase tracking-widest flex items-center gap-2">
@@ -554,7 +569,6 @@ function CheckoutContent() {
                                         className="flex-1 h-12 rounded-2xl bg-[#0066FF] hover:bg-blue-500 font-bold"
                                     >
                                         {lang === 'ar' ? 'مراجعة الطلب' : 'Review Order'}
-                                        <ChevronRight className="w-4 h-4 ml-1" />
                                     </Button>
                                 </div>
                             </div>

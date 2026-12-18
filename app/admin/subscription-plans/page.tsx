@@ -2,20 +2,18 @@
 
 import { useState, useEffect, useRef } from "react"
 import { motion } from "framer-motion"
-import {
-    ListOrdered,
-    Plus,
-    Loader2,
-    Pencil,
-    Trash2,
-    X,
-    ArrowLeft,
-} from "lucide-react"
+import { ListOrdered, Plus, Loader2, Pencil, Trash2, X, ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog"
+import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch"
+import { AdminPagination, type PaginatedList } from "@/components/feedback/admin-pagination"
+import { Input } from "@/components/ui/forms/input"
+import { Label } from "@/components/ui/forms/label"
+import { NativeSelect } from "@/components/ui/forms/native-select"
+import { currencyLabel } from "@/lib/shared/admin-labels"
 
 type ServiceRow = {
     id: string
@@ -43,6 +41,11 @@ export default function AdminSubscriptionPlansPage() {
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
+    const [search, setSearch] = useState("")
+    const [page, setPage] = useState(1)
+    const [total, setTotal] = useState(0)
+    const [totalPages, setTotalPages] = useState(1)
+    const [allCount, setAllCount] = useState(0)
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
     const [deleteLabels, setDeleteLabels] = useState<{
         ar: string
@@ -62,19 +65,25 @@ export default function AdminSubscriptionPlansPage() {
     const load = async () => {
         setIsLoading(true)
         try {
-            const [resPlans, resSvc] = await Promise.all([
-                fetch("/api/admin/subscription-plans"),
-                fetch("/api/admin/subscription-services"),
+            const [plansResult, svcResult] = await Promise.all([
+                adminFetch<PaginatedList<PlanRow>>(`/api/admin/subscription-plans?page=${page}&pageSize=20${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ""}`),
+                adminFetch<unknown[]>("/api/admin/subscription-services"),
             ])
-            if (resPlans.ok) {
-                const data = await resPlans.json()
-                setRows(Array.isArray(data) ? data : [])
+            if (plansResult.ok && plansResult.data) {
+                setRows(ensureArray<PlanRow>(plansResult.data.items))
+                setTotal(plansResult.data.total ?? 0)
+                setTotalPages(plansResult.data.totalPages ?? 1)
+                const summary = plansResult.data.summary as { allCount?: number } | undefined
+                setAllCount(summary?.allCount ?? plansResult.data.total ?? 0)
             } else {
-                toast.error(lang === "ar" ? "فشل تحميل الخطط" : "Failed to load plans")
+                setRows([])
+                toastAdminError(plansResult.error, lang === "ar" ? "فشل تحميل الخطط" : "Failed to load plans")
             }
-            if (resSvc.ok) {
-                const data = await resSvc.json()
-                setServices(Array.isArray(data) ? data : [])
+            if (svcResult.ok) {
+                setServices(ensureArray<ServiceRow>(svcResult.data))
+            } else {
+                setServices([])
+                toastAdminError(svcResult.error, lang === "ar" ? "فشل تحميل الخدمات" : "Failed to load services")
             }
         } catch {
             toast.error(lang === "ar" ? "فشل التحميل" : "Failed to load")
@@ -84,8 +93,12 @@ export default function AdminSubscriptionPlansPage() {
     }
 
     useEffect(() => {
-        load()
-    }, [])
+        const timer = setTimeout(() => {
+            load()
+        }, 300)
+        return () => clearTimeout(timer)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, search])
 
     const serviceLabel = (key: string | null) => {
         if (!key)
@@ -102,7 +115,7 @@ export default function AdminSubscriptionPlansPage() {
             nameEn: "",
             nameAr: "",
             suggestedAmount: "",
-            sortOrder: String(rows.length),
+            sortOrder: String(allCount),
             active: true,
         })
         setIsModalOpen(true)
@@ -138,7 +151,7 @@ export default function AdminSubscriptionPlansPage() {
         setIsSaving(true)
         try {
             if (editingId) {
-                const res = await fetch(
+                const result = await adminFetch(
                     `/api/admin/subscription-plans/${editingId}`,
                     {
                         method: "PATCH",
@@ -153,14 +166,13 @@ export default function AdminSubscriptionPlansPage() {
                         }),
                     }
                 )
-                const err = await res.json().catch(() => ({}))
-                if (!res.ok) {
-                    toast.error(err.error || "Error")
+                if (!result.ok) {
+                    toastAdminError(result.error, lang === "ar" ? "فشل التحديث" : "Failed to update")
                     return
                 }
                 toast.success(lang === "ar" ? "تم التحديث" : "Updated")
             } else {
-                const res = await fetch("/api/admin/subscription-plans", {
+                const result = await adminFetch("/api/admin/subscription-plans", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -172,9 +184,8 @@ export default function AdminSubscriptionPlansPage() {
                         active: form.active,
                     }),
                 })
-                const err = await res.json().catch(() => ({}))
-                if (!res.ok) {
-                    toast.error(err.error || "Error")
+                if (!result.ok) {
+                    toastAdminError(result.error, lang === "ar" ? "فشلت الإضافة" : "Failed to add")
                     return
                 }
                 toast.success(lang === "ar" ? "تمت الإضافة" : "Added")
@@ -182,7 +193,7 @@ export default function AdminSubscriptionPlansPage() {
             setIsModalOpen(false)
             load()
         } catch {
-            toast.error("Error")
+            toast.error(lang === "ar" ? "حدث خطأ" : "Error")
         } finally {
             setIsSaving(false)
         }
@@ -202,21 +213,20 @@ export default function AdminSubscriptionPlansPage() {
 
     const executeConfirmedDelete = async () => {
         const r = pendingDeletePlan.current
-        pendingDeletePlan.current = null
-        setDeleteDialogOpen(false)
-        setDeleteLabels(null)
         if (!r) return
         try {
-            const res = await fetch(`/api/admin/subscription-plans/${r.id}`, {
+            const result = await adminFetch(`/api/admin/subscription-plans/${r.id}`, {
                 method: "DELETE",
             })
-            if (res.status === 204) {
+            if (result.ok) {
+                pendingDeletePlan.current = null
+                setDeleteDialogOpen(false)
+                setDeleteLabels(null)
                 toast.success(lang === "ar" ? "تم الحذف" : "Deleted")
                 load()
                 return
             }
-            const err = await res.json().catch(() => ({}))
-            if (err.error === "PLAN_IN_USE") {
+            if (result.error === "PLAN_IN_USE") {
                 toast.error(
                     lang === "ar"
                         ? "لا يمكن الحذف: توجد اشتراكات بنفس اسم الخطة."
@@ -224,9 +234,9 @@ export default function AdminSubscriptionPlansPage() {
                 )
                 return
             }
-            toast.error(err.message || err.error || "Error")
+            toastAdminError(result.error, lang === "ar" ? "فشل الحذف" : "Failed to delete")
         } catch {
-            toast.error("Error")
+            toast.error(lang === "ar" ? "فشل الحذف" : "Failed to delete")
         }
     }
 
@@ -263,6 +273,15 @@ export default function AdminSubscriptionPlansPage() {
                 </Button>
             </div>
 
+            <Input
+                type="text"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+                placeholder={lang === "ar" ? "ابحث في الخطط..." : "Search plans..."}
+                className="w-full sm:w-80 rounded-2xl"
+                aria-label={lang === "ar" ? "بحث" : "Search"}
+            />
+
             {isLoading ? (
                 <div className="py-20 flex justify-center">
                     <Loader2 className="w-8 h-8 animate-spin text-[#0066FF]" />
@@ -288,7 +307,7 @@ export default function AdminSubscriptionPlansPage() {
                                 <p className="text-xs text-muted-foreground mt-1">
                                     {serviceLabel(r.serviceKey)}
                                     {r.suggestedAmount != null
-                                        ? ` · ${r.suggestedAmount} EGP`
+                                        ? ` · ${r.suggestedAmount} ${currencyLabel(lang)}`
                                         : ""}
                                 </p>
                                 {!r.active && (
@@ -301,7 +320,7 @@ export default function AdminSubscriptionPlansPage() {
                                 #{r.sortOrder}
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
-                                <Button
+                                <Button aria-label={lang === "ar" ? "تعديل" : "Edit"}
                                     type="button"
                                     variant="outline"
                                     size="sm"
@@ -311,7 +330,7 @@ export default function AdminSubscriptionPlansPage() {
                                 >
                                     <Pencil className="w-4 h-4" />
                                 </Button>
-                                <Button
+                                <Button aria-label={lang === "ar" ? "حذف" : "Delete"}
                                     type="button"
                                     variant="outline"
                                     size="sm"
@@ -327,8 +346,15 @@ export default function AdminSubscriptionPlansPage() {
                 </div>
             )}
 
+            <AdminPagination
+                page={page}
+                totalPages={totalPages}
+                total={total}
+                lang={lang}
+                onPageChange={setPage}
+            />
             {isModalOpen && (
-                <div className="fixed inset-0 z-101 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
+                <div role="dialog" aria-modal="true" aria-label={lang === 'ar' ? "حوار" : "Dialog"} className="fixed inset-0 z-101 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
                     <motion.div
                         initial={{ scale: 0.98, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
@@ -344,20 +370,20 @@ export default function AdminSubscriptionPlansPage() {
                                       ? "خطة جديدة"
                                       : "New plan"}
                             </h2>
-                            <button
+                            <Button aria-label={lang === 'ar' ? "إغلاق" : "Close"} variant="bare"
                                 type="button"
                                 onClick={() => setIsModalOpen(false)}
                                 className="p-2 rounded-lg hover:bg-accent/50"
                             >
                                 <X className="w-4 h-4" />
-                            </button>
+                            </Button>
                         </div>
                         <form onSubmit={submit} className="p-4 space-y-3">
                             <div className="space-y-1">
-                                <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                <Label variant="bare" htmlFor="subscription-plans-field-1" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
                                     {lang === "ar" ? "الخدمة (اختياري)" : "Service (optional)"}
-                                </label>
-                                <select
+                                </Label>
+                                <NativeSelect id="subscription-plans-field-1"
                                     className="w-full bg-secondary border border-border rounded-xl py-2.5 px-3 text-sm text-foreground outline-none focus:border-[#0066FF]"
                                     value={form.serviceKey}
                                     onChange={(e) =>
@@ -369,8 +395,8 @@ export default function AdminSubscriptionPlansPage() {
                                 >
                                     <option value="">
                                         {lang === "ar"
-                                            ? "— كل الخدمات —"
-                                            : "— All services —"}
+                                            ? "كل الخدمات"
+                                            : "All services"}
                                     </option>
                                     {services
                                         .filter((s) => s.active)
@@ -381,13 +407,13 @@ export default function AdminSubscriptionPlansPage() {
                                                     : s.nameEn}
                                             </option>
                                         ))}
-                                </select>
+                                </NativeSelect>
                             </div>
                             <div className="space-y-1">
-                                <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                <Label variant="bare" htmlFor="subscription-plans-field-2" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
                                     EN
-                                </label>
-                                <input
+                                </Label>
+                                <Input variant="bare" id="subscription-plans-field-2"
                                     required
                                     className="w-full bg-secondary border border-border rounded-xl py-2.5 px-3 text-sm text-foreground outline-none focus:border-[#0066FF]"
                                     value={form.nameEn}
@@ -400,10 +426,10 @@ export default function AdminSubscriptionPlansPage() {
                                 />
                             </div>
                             <div className="space-y-1">
-                                <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                <Label variant="bare" htmlFor="subscription-plans-field-3" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
                                     عربي
-                                </label>
-                                <input
+                                </Label>
+                                <Input variant="bare" id="subscription-plans-field-3"
                                     required
                                     className="w-full bg-secondary border border-border rounded-xl py-2.5 px-3 text-sm text-foreground outline-none focus:border-[#0066FF]"
                                     dir="rtl"
@@ -417,12 +443,12 @@ export default function AdminSubscriptionPlansPage() {
                                 />
                             </div>
                             <div className="space-y-1">
-                                <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                <Label variant="bare" htmlFor="subscription-plans-field-4" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
                                     {lang === "ar"
                                         ? "مبلغ مقترح (ج.م، اختياري)"
                                         : "Suggested amount (EGP, optional)"}
-                                </label>
-                                <input
+                                </Label>
+                                <Input variant="bare" id="subscription-plans-field-4"
                                     type="number"
                                     className="w-full bg-secondary border border-border rounded-xl py-2.5 px-3 text-sm text-foreground outline-none focus:border-[#0066FF]"
                                     value={form.suggestedAmount}
@@ -436,10 +462,10 @@ export default function AdminSubscriptionPlansPage() {
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1">
-                                    <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
+                                    <Label variant="bare" htmlFor="subscription-plans-field-5" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">
                                         {lang === "ar" ? "ترتيب" : "Sort"}
-                                    </label>
-                                    <input
+                                    </Label>
+                                    <Input variant="bare" id="subscription-plans-field-5"
                                         type="number"
                                         className="w-full bg-secondary border border-border rounded-xl py-2.5 px-3 text-sm text-foreground outline-none focus:border-[#0066FF]"
                                         value={form.sortOrder}
@@ -452,8 +478,8 @@ export default function AdminSubscriptionPlansPage() {
                                     />
                                 </div>
                                 <div className="space-y-1 flex flex-col justify-end">
-                                    <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-                                        <input
+                                    <Label variant="bare" htmlFor="subscription-plans-field-6" className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+                                        <Input variant="bare" id="subscription-plans-field-6"
                                             type="checkbox"
                                             checked={form.active}
                                             onChange={(e) =>
@@ -465,7 +491,7 @@ export default function AdminSubscriptionPlansPage() {
                                             className="rounded border-border"
                                         />
                                         {lang === "ar" ? "نشطة" : "Active"}
-                                    </label>
+                                    </Label>
                                 </div>
                             </div>
                             <div className="flex gap-2 pt-2">

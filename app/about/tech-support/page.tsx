@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/forms/input"
 import { Textarea } from "@/components/ui/forms/textarea"
 import { toast } from "sonner"
 import { Card } from "@/components/ui/data-display/card"
+import { readPublicError } from "@/lib/shared/public-form-error"
 
 export default function TechSupport() {
     const { lang, t } = useLanguage()
@@ -58,7 +59,13 @@ export default function TechSupport() {
                 setSuccess(true)
                 toast.success(lang === "ar" ? "تم إرسال طلب الدعم الفني بنجاح!" : "Tech support request submitted successfully!")
             } else {
-                toast.error(lang === "ar" ? "حدث خطأ" : "Failed to submit request")
+                toast.error(
+                    await readPublicError(
+                        res,
+                        lang,
+                        lang === "ar" ? "حدث خطأ" : "Failed to submit request"
+                    )
+                )
             }
         } catch {
             toast.error(lang === "ar" ? "تأكد من الاتصال بالإنترنت" : "Network error, please try again")

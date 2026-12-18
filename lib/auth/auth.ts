@@ -3,6 +3,12 @@ import bcrypt from "bcryptjs";
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
+import {
+    RATE_LIMITS,
+    clearRateLimit,
+    rateLimitExceeded,
+    recordRateLimitHit,
+} from "@/lib/shared/rate-limit";
 
 export const authOptions: NextAuthOptions = {
     adapter: PrismaAdapter(prisma),
@@ -13,12 +19,31 @@ export const authOptions: NextAuthOptions = {
                 identifier: { label: "Email or Username", type: "text" },
                 password: { label: "Password", type: "password" },
             },
-            async authorize(credentials) {
+            async authorize(credentials, req) {
                 const identifier = credentials?.identifier?.trim();
                 const password = credentials?.password;
 
                 if (!identifier || !password) {
                     throw new Error("Invalid credentials");
+                }
+
+                // Phase 3 (R-12): login rate limiting. Only failed
+                // attempts count, keyed by identifier and client
+                // address, so a correct login is never blocked by
+                // other people's failures and a success clears the
+                // budget. The error is deliberately generic in the
+                // UI; RATE_LIMITED lets the login page explain.
+                const forwarded =
+                    req?.headers?.["x-forwarded-for"]?.split(",")[0]?.trim() ||
+                    req?.headers?.["x-real-ip"] ||
+                    "unknown";
+                const loginKey = `login:${forwarded.slice(0, 64)}:${identifier.toLowerCase().slice(0, 200)}`;
+                const loginLimit = rateLimitExceeded(
+                    loginKey,
+                    RATE_LIMITS.loginFailures.limit
+                );
+                if (!loginLimit.allowed) {
+                    throw new Error("RATE_LIMITED");
                 }
 
                 // Try to find user by email or username
@@ -32,7 +57,7 @@ export const authOptions: NextAuthOptions = {
                 });
 
                 if (!user || !user?.password) {
-                    console.warn("[auth] user not found for identifier:", identifier);
+                    recordRateLimitHit(loginKey, RATE_LIMITS.loginFailures.windowMs);
                     throw new Error("Invalid credentials");
                 }
 
@@ -42,9 +67,10 @@ export const authOptions: NextAuthOptions = {
                 );
 
                 if (!isPasswordCorrect) {
-                    console.warn("[auth] password mismatch for:", identifier);
+                    recordRateLimitHit(loginKey, RATE_LIMITS.loginFailures.windowMs);
                     throw new Error("Invalid credentials");
                 }
+                clearRateLimit(loginKey);
 
                 if ((user as any).status === "BLOCKED") {
                     throw new Error("ACCOUNT_BLOCKED");
@@ -106,6 +132,11 @@ export const authOptions: NextAuthOptions = {
                     }
                     (token as any).refreshedAt = Date.now();
                 } catch (e) {
+                    // Database error on refresh (B-17): keep the prior
+                    // token claims exactly as they are. Nothing is
+                    // elevated, refreshedAt stays stale so the next
+                    // request retries, and a blocked or demoted user is
+                    // caught as soon as the database answers again.
                     console.error("[auth] jwt refresh failed:", e);
                 }
             }
@@ -178,6 +209,16 @@ export const authOptions: NextAuthOptions = {
     },
     session: {
         strategy: "jwt",
+        // Explicit session lifetime (B-17): 30 days, the previous
+        // implicit NextAuth default, now stated in code. updateAge
+        // reissues the token at most once a day; role and status are
+        // still refreshed from the database every 5 minutes above,
+        // so blocking or demotion does not wait for token expiry.
+        maxAge: 30 * 24 * 60 * 60,
+        updateAge: 24 * 60 * 60,
+    },
+    jwt: {
+        maxAge: 30 * 24 * 60 * 60,
     },
     secret: process.env.NEXTAUTH_SECRET,
 };

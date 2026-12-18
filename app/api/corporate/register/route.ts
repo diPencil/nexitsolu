@@ -4,21 +4,45 @@ import bcrypt from "bcryptjs";
 import { notifyAdmins } from "@/lib/messaging/notifications";
 import { logBusinessActivity } from "@/lib/activity/log-business-activity";
 import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
+import { emailField, nullableString, parseBody, requiredString, z } from "@/lib/shared/validation";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+
+const corporateRegisterSchema = z.object({
+    name: requiredString(200, "Name"),
+    username: requiredString(100, "Company name"),
+    position: requiredString(200, "Position"),
+    email: emailField,
+    phone: nullableString(60, "Phone"),
+    whatsapp: nullableString(60, "WhatsApp"),
+    governorate: nullableString(200, "Governorate"),
+    password: z
+        .string({ message: "Password is required" })
+        .min(8, "Password must be at least 8 characters")
+        .max(200, "Password must be 200 characters or less"),
+});
 
 export async function POST(req: Request) {
     try {
-        const { name, username, position, email, phone, whatsapp, governorate, password } = await req.json();
-
-        if (!name || !username || !position || !email || !password) {
-            return new NextResponse("Missing required fields", { status: 400 });
-        }
+        const limited = rateLimitGuard(
+            req,
+            "register",
+            RATE_LIMITS.register.limit,
+            RATE_LIMITS.register.windowMs
+        );
+        if (limited) return limited;
+        const parsed = await parseBody(req, corporateRegisterSchema);
+        if (!parsed.ok) return parsed.response;
+        const { name, username, position, email, password } = parsed.data;
+        const phone = parsed.data.phone ?? null;
+        const whatsapp = parsed.data.whatsapp ?? null;
+        const governorate = parsed.data.governorate ?? null;
 
         const emailExists = await prisma.user.findUnique({
             where: { email },
         });
 
         if (emailExists) {
-            return new NextResponse("Email already exists", { status: 400 });
+            return NextResponse.json({ error: "Email already exists" }, { status: 409 });
         }
 
         const usernameExists = await prisma.user.findUnique({
@@ -26,7 +50,10 @@ export async function POST(req: Request) {
         });
 
         if (usernameExists) {
-            return new NextResponse("Company name (username) already taken", { status: 400 });
+            return NextResponse.json(
+                { error: "Company name (username) already taken" },
+                { status: 409 }
+            );
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -71,7 +98,13 @@ export async function POST(req: Request) {
 
         return NextResponse.json(user);
     } catch (error: any) {
+        if (error?.code === "P2002") {
+            return NextResponse.json(
+                { error: "Email or company name already exists" },
+                { status: 409 }
+            );
+        }
         console.error("Corporate Registration error:", error);
-        return new NextResponse("Internal Server Error", { status: 500 });
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

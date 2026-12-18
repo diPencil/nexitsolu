@@ -1,67 +1,116 @@
 import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth";
 import {
     logBusinessActivity,
     sessionUser,
 } from "@/lib/activity/log-business-activity";
+import { requireAdmin } from "@/lib/shared/require-admin";
+import { listResponse, parsePagination } from "@/lib/shared/pagination";
+import { nullableString, optionalDate, optionalNumber, parseBody, requiredString, z } from "@/lib/shared/validation";
+import { jsonError, prismaErrorCode } from "@/lib/shared/admin-api";
 
-export async function GET() {
+const expenseCreateSchema = z.object({
+    title: requiredString(300, "Title"),
+    amount: optionalNumber("Amount"),
+    spentAt: optionalDate("Date"),
+    category: nullableString(200, "Category"),
+    notes: nullableString(5000, "Notes"),
+});
+const expensePatchSchema = z.object({
+    id: requiredString(100, "Expense id"),
+    title: z
+        .union([z.string().max(300), z.null(), z.undefined()])
+        .transform((v) => (v === null ? "" : v?.trim())),
+    amount: optionalNumber("Amount"),
+    spentAt: z
+        .union([z.string(), z.null(), z.undefined()])
+        .transform((value, ctx) => {
+            if (value === undefined) return undefined;
+            if (value === null || value.trim() === "") {
+                ctx.addIssue({ code: "custom", message: "Invalid date" });
+                return z.NEVER;
+            }
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) {
+                ctx.addIssue({ code: "custom", message: "Invalid date" });
+                return z.NEVER;
+            }
+            return date;
+        }),
+    category: nullableString(200, "Category"),
+    notes: nullableString(5000, "Notes"),
+});
+
+export async function GET(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-        const rows = await prisma.internalExpense.findMany({
-            include: {
-                createdBy: { select: { name: true, email: true } },
-            },
-            orderBy: { spentAt: "desc" },
+        const { searchParams } = new URL(req.url);
+        const pagination = parsePagination(searchParams);
+        if (!pagination.ok) return pagination.response;
+        const { search } = pagination.params;
+        const where = search
+            ? {
+                  OR: [
+                      { title: { contains: search } },
+                      { category: { contains: search } },
+                      { notes: { contains: search } },
+                  ],
+              }
+            : {};
+        const [rows, total, totals] = await Promise.all([
+            prisma.internalExpense.findMany({
+                where,
+                include: {
+                    createdBy: { select: { name: true, email: true } },
+                },
+                orderBy: { spentAt: "desc" },
+                skip: pagination.params.skip,
+                take: pagination.params.take,
+            }),
+            prisma.internalExpense.count({ where }),
+            prisma.internalExpense.aggregate({ _sum: { amount: true } }),
+        ]);
+        return listResponse(rows, total, pagination.params, {
+            totalAmount: Math.round((totals._sum.amount ?? 0) * 100) / 100,
+            allCount: await prisma.internalExpense.count(),
         });
-        return NextResponse.json(rows);
     } catch (error: unknown) {
         const message =
-            error instanceof Error ? error.message : "Internal Server Error";
+            "Internal Server Error";
         return NextResponse.json({ error: message }, { status: 500 });
     }
 }
 
 export async function POST(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-        const body = await req.json();
-        const title = String(body.title || "").trim();
-        const amount = Number(body.amount);
-        if (!title || !Number.isFinite(amount) || amount <= 0) {
+        const parsed = await parseBody(req, expenseCreateSchema);
+        if (!parsed.ok) return parsed.response;
+        const body = parsed.data;
+        const title = body.title;
+        const amount = body.amount;
+        if (amount === undefined || amount <= 0) {
             return NextResponse.json(
                 { error: "Title and positive amount required" },
                 { status: 400 }
             );
         }
-
-        const spentAt = body.spentAt
-            ? new Date(body.spentAt)
-            : new Date();
-        if (Number.isNaN(spentAt.getTime())) {
-            return NextResponse.json({ error: "Invalid date" }, { status: 400 });
-        }
+        const spentAt = body.spentAt ?? new Date();
 
         const row = await prisma.internalExpense.create({
             data: {
                 title,
                 amount,
                 spentAt,
-                category: body.category
-                    ? String(body.category).trim() || null
-                    : null,
-                notes: body.notes ? String(body.notes).trim() || null : null,
-                createdById: (session.user as any).id ?? null,
+                category: body.category ?? null,
+                notes: body.notes ?? null,
+                createdById: auth.user.id ?? null,
             },
             include: {
                 createdBy: { select: { name: true, email: true } },
@@ -70,7 +119,7 @@ export async function POST(req: Request) {
 
         await logBusinessActivity(sessionUser(session), {
             action: "INTERNAL_EXPENSE_CREATE",
-            summary: `Internal expense: ${title} — ${amount} EGP`,
+            summary: `Internal expense: ${title}, ${amount} EGP`,
             resourceType: "InternalExpense",
             resourceId: row.id,
             req,
@@ -79,64 +128,43 @@ export async function POST(req: Request) {
         return NextResponse.json(row);
     } catch (error: unknown) {
         const message =
-            error instanceof Error ? error.message : "Internal Server Error";
+            "Internal Server Error";
         return NextResponse.json({ error: message }, { status: 500 });
     }
 }
 
 export async function PATCH(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-        const body = await req.json();
-        const id = body.id as string | undefined;
-        if (!id) {
-            return NextResponse.json({ error: "Missing id" }, { status: 400 });
-        }
-
+        const parsed = await parseBody(req, expensePatchSchema);
+        if (!parsed.ok) return parsed.response;
+        const body = parsed.data;
+        const id = body.id;
         const data: Record<string, unknown> = {};
-        if (body.title != null) {
-            const t = String(body.title).trim();
-            if (!t)
+        if (body.title !== undefined) {
+            if (!body.title) {
                 return NextResponse.json(
                     { error: "Title cannot be empty" },
                     { status: 400 }
                 );
-            data.title = t;
+            }
+            data.title = body.title;
         }
-        if (body.amount != null) {
-            const a = Number(body.amount);
-            if (!Number.isFinite(a) || a <= 0) {
+        if (body.amount !== undefined) {
+            if (body.amount <= 0) {
                 return NextResponse.json(
                     { error: "Invalid amount" },
                     { status: 400 }
                 );
             }
-            data.amount = a;
+            data.amount = body.amount;
         }
-        if (body.spentAt != null) {
-            const d = new Date(body.spentAt);
-            if (Number.isNaN(d.getTime())) {
-                return NextResponse.json(
-                    { error: "Invalid date" },
-                    { status: 400 }
-                );
-            }
-            data.spentAt = d;
-        }
-        if (body.category !== undefined) {
-            data.category = body.category
-                ? String(body.category).trim() || null
-                : null;
-        }
-        if (body.notes !== undefined) {
-            data.notes = body.notes
-                ? String(body.notes).trim() || null
-                : null;
-        }
+        if (body.spentAt !== undefined) data.spentAt = body.spentAt;
+        if (body.category !== undefined) data.category = body.category;
+        if (body.notes !== undefined) data.notes = body.notes;
 
         const row = await prisma.internalExpense.update({
             where: { id },
@@ -156,18 +184,18 @@ export async function PATCH(req: Request) {
 
         return NextResponse.json(row);
     } catch (error: unknown) {
-        const message =
-            error instanceof Error ? error.message : "Internal Server Error";
-        return NextResponse.json({ error: message }, { status: 500 });
+        if (prismaErrorCode(error) === "P2025") {
+            return jsonError("Internal expense not found", 404);
+        }
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }
 
 export async function DELETE(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
         const { searchParams } = new URL(req.url);
         const id = searchParams.get("id");
@@ -179,6 +207,7 @@ export async function DELETE(req: Request) {
             where: { id },
             select: { title: true, amount: true },
         });
+        if (!existing) return jsonError("Internal expense not found", 404);
         await prisma.internalExpense.delete({ where: { id } });
 
         await logBusinessActivity(sessionUser(session), {
@@ -194,7 +223,7 @@ export async function DELETE(req: Request) {
         return new NextResponse(null, { status: 204 });
     } catch (error: unknown) {
         const message =
-            error instanceof Error ? error.message : "Internal Server Error";
+            "Internal Server Error";
         return NextResponse.json({ error: message }, { status: 500 });
     }
 }

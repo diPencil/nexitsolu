@@ -4,7 +4,7 @@ import type { ActivityPayload } from "@/lib/activity/activity-log";
 
 /**
  * Ingest logs from Edge middleware (cannot use Prisma there).
- * Protected by ACTIVITY_LOG_INTERNAL_SECRET — set in production.
+ * Protected by ACTIVITY_LOG_INTERNAL_SECRET, set in production.
  */
 export async function POST(req: Request) {
     const secret = process.env["ACTIVITY_LOG_INTERNAL_SECRET"];

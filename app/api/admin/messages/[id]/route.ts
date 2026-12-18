@@ -1,57 +1,58 @@
 import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth/auth";
 import { pusherServer } from "@/lib/messaging/pusher";
 import {
     logBusinessActivity,
     sessionUser,
 } from "@/lib/activity/log-business-activity";
+import { requireAdmin } from "@/lib/shared/require-admin";
+import { parsePagination, listResponse } from "@/lib/shared/pagination";
+import { parseBody, requiredString, z } from "@/lib/shared/validation";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const { id: conversationId } = await params;
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-        const messages = await prisma.message.findMany({
-            where: {
-                conversationId: conversationId
-            },
-            orderBy: { createdAt: 'asc' }
-        });
-
-        return NextResponse.json(messages);
+        const { searchParams } = new URL(req.url);
+        const pagination = parsePagination(searchParams);
+        if (!pagination.ok) return pagination.response;
+        const where = { conversationId: conversationId };
+        const [messages, total] = await Promise.all([
+            prisma.message.findMany({
+                where,
+                orderBy: { createdAt: 'asc' },
+                skip: pagination.params.skip,
+                take: pagination.params.take,
+            }),
+            prisma.message.count({ where }),
+        ]);
+        return listResponse(messages, total, pagination.params);
     } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        console.error("Admin route error:", error);
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-        let body: unknown;
-        try {
-            body = await req.json();
-        } catch {
-            return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-        }
-        const content =
-            typeof (body as { content?: unknown })?.content === "string"
-                ? (body as { content: string }).content.trim()
-                : "";
-        if (!content) {
-            return NextResponse.json({ error: "Message cannot be empty" }, { status: 400 });
-        }
+        const parsed = await parseBody(
+            req,
+            z.object({
+                content: requiredString(10000, "Message"),
+            })
+        );
+        if (!parsed.ok) return parsed.response;
+        const content = parsed.data.content;
 
         const { id: conversationId } = await params;
-        const adminId = (session.user as any).id;
+        const adminId = auth.user.id;
 
         // Verify conversation exists
         const conversation = await prisma.conversation.findUnique({
@@ -60,6 +61,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
         if (!conversation) {
             return new NextResponse("Conversation not found", { status: 404 });
+        }
+        if (conversation.status === "CLOSED") {
+            return NextResponse.json(
+                { error: "This conversation is CLOSED and cannot be answered. The customer can open a new ticket." },
+                { status: 409 }
+            );
         }
 
         const message = await prisma.message.create({
@@ -102,6 +109,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
         return NextResponse.json(message);
     } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        console.error("Admin route error:", error);
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

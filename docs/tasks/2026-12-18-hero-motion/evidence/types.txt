@@ -1,0 +1,5 @@
+components/profile/profile-dashboard-client.tsx(101,28): error TS2367: This comparison appears to be unintentional because the types 'ProfileDashboardSection' and '"overview"' have no overlap.
+components/sections/tools.tsx(72,10): error TS2304: Cannot find name 'Tools'.
+lib/activity/activity-log.ts(40,17): error TS2322: Type 'Record<string, unknown> | undefined' is not assignable to type 'NullableJsonNullValueInput | InputJsonValue | undefined'.
+  Type 'Record<string, unknown>' is not assignable to type 'NullableJsonNullValueInput | InputJsonValue | undefined'.
+    Type 'Record<string, unknown>' is missing the following properties from type 'readonly (InputJsonValue | null)[]': length, concat, join, slice, and 26 more.

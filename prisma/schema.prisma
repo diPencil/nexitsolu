@@ -2,7 +2,7 @@ generator client {
   provider        = "prisma-client-js"
 }
 
-// Prisma 7: put the DB URL in `prisma.config.ts` only — `url` here is invalid for the CLI (P1012).
+// Prisma 7: put the DB URL in `prisma.config.ts` only, `url` here is invalid for the CLI (P1012).
 // If the editor still flags “url is missing”, reload the window; workspace has `prisma.enableDiagnostics: false` in `.vscode/settings.json` for that false positive.
 datasource db {
   provider = "mysql"
@@ -415,7 +415,7 @@ model Purchase {
   product      Product  @relation(fields: [productId], references: [id])
 }
 
-/// Operational / shared costs (warehouse, transport, etc.) — not tied to suppliers or stock.
+/// Operational / shared costs (warehouse, transport, etc.), not tied to suppliers or stock.
 model InternalExpense {
   id          String   @id @default(cuid())
   title       String

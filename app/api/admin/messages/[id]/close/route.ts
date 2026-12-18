@@ -1,31 +1,62 @@
 import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth/auth";
 import { pusherServer } from "@/lib/messaging/pusher";
 import {
     logBusinessActivity,
     sessionUser,
 } from "@/lib/activity/log-business-activity";
+import { requireAdmin } from "@/lib/shared/require-admin";
+import { nullableString, z } from "@/lib/shared/validation";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 });
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
+
+        // An empty body is fine (close without a reason); a
+        // malformed body or a non-string reason is a 400.
+        let reason: string | null = null;
+        const rawBody = await req.text();
+        if (rawBody.trim() !== "") {
+            let value: unknown;
+            try {
+                value = JSON.parse(rawBody);
+            } catch {
+                return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+            }
+            const parsed = z
+                .object({ reason: nullableString(1000, "Reason") })
+                .safeParse(value);
+            if (!parsed.success) {
+                return NextResponse.json(
+                    { error: "Reason must be a string", fields: { reason: ["Reason must be a string"] } },
+                    { status: 400 }
+                );
+            }
+            reason = parsed.data.reason ?? null;
         }
-
-        const { reason } = await req.json();
         const { id: conversationId } = await params;
-
-        // Update conversation status
+        const existing = await prisma.conversation.findUnique({
+            where: { id: conversationId },
+        });
+        if (!existing) {
+            return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+        }
+        // Closing is terminal and idempotent: a repeat returns the
+        // already closed ticket without moving closedAt or re-notifying.
+        if (existing.status === "CLOSED") {
+            return NextResponse.json(existing);
+        }
+        const closedAt = new Date();
         const updatedConversation = await prisma.conversation.update({
             where: { id: conversationId },
             data: {
                 status: "CLOSED",
                 closedReason: reason,
-                updatedAt: new Date()
-            }
+                closedAt,
+                updatedAt: closedAt,
+            },
         });
 
         // Send notifications
@@ -33,14 +64,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             await pusherServer?.trigger(`private-conversation-${conversationId}`, "conversation-closed", {
                 id: conversationId,
                 reason,
-                closedAt: new Date()
+                closedAt: updatedConversation.closedAt
             });
 
             // Also trigger on the user's personal channel
             await pusherServer?.trigger(`private-user-${updatedConversation.userId}`, "conversation-closed", {
                 id: conversationId,
                 reason,
-                closedAt: new Date()
+                closedAt: updatedConversation.closedAt
             });
         } catch (pusherError) {
             console.warn("Pusher notification failed, but status was updated:", pusherError);
@@ -58,6 +89,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         return NextResponse.json(updatedConversation);
     } catch (error: any) {
         console.error("Close conversation error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        console.error("Admin route error:", error);
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

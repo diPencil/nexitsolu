@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
-import { Sparkles, Star, ArrowUpRight, CheckCircle2, Bot, User, Loader2, Send, Plus, ArrowLeft, RefreshCcw, ExternalLink, MessageCircle, Copy, ThumbsUp, ThumbsDown, Share2 } from "lucide-react"
+import { Sparkles, Star, CheckCircle2, Bot, User, Loader2, Send, Plus, ArrowLeft, RefreshCcw, ExternalLink, MessageCircle, Copy, ThumbsUp, ThumbsDown, Share2 } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import Link from "next/link"
@@ -205,8 +205,17 @@ export default function NexBotClient() {
                     lang
                 })
             })
-            const data = await res.json()
-            if (data.response) {
+            const data = await res.json().catch(() => null)
+            if (!res.ok) {
+                const message =
+                    lang === 'ar' && data?.errorAr
+                        ? data.errorAr
+                        : data?.error ||
+                          (lang === 'ar'
+                              ? "عذراً، حدث خطأ ما."
+                              : "Sorry, something went wrong.")
+                setMessages(prev => [...prev, { role: 'bot', content: message }])
+            } else if (data?.response) {
                 setMessages(prev => [...prev, { role: 'bot', content: data.response }])
             } else {
                 throw new Error("Empty response from AI")
@@ -281,7 +290,6 @@ export default function NexBotClient() {
                                         className={`mt-4 md:mt-0 md:absolute ${lang === "ar" ? "md:left-2.5" : "md:right-2.5"} md:top-2.5  rounded-full px-10 py-5 md:py-0 h-14 md:h-[calc(100%-20px)] font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2 w-full md:w-auto transition-all shadow-lg`}
                                     >
                                         {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : (lang === "ar" ? "اسأل الآن" : "ASK NOW")}
-                                        <ArrowUpRight className="w-5 h-5" />
                                     </Button>
                                 </form>
                             </div>

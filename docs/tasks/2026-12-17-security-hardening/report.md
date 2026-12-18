@@ -1,4 +1,4 @@
-# Security Hardening — Report (2026-12-17)
+# Security Hardening, Report (2026-12-17)
 
 Plan: [plan.md](plan.md). Evidence: [evidence/verification.txt](evidence/verification.txt).
 Baseline commit before this task: `23c66df` (local only, not pushed).
@@ -20,7 +20,7 @@ This task is left **uncommitted** for owner review (40 status entries:
 | R-09 order tracking | Closed | Session required; only owner or ADMIN; non-owners get 404. Profile tracking flow preserved for logged-in owners. |
 | R-10 guest pre-hijacking | Closed | Existing email returns 409 "log in first" and is never attached; new guest account gets a random unknown password, no auto-login; client shows the server message. Logged-in company flow unchanged. |
 | R-11 stale JWT | Mitigated | JWT role/status/profile refresh from DB at most every 5 minutes; blocked/deleted users lose role. Full session revocation for customer-scoped routes remains open. |
-| R-14 SMTP TLS | Closed, owner-verify | `rejectUnauthorized: false` removed from mail + smtp-test; smtp-test returns no password fragments. If the SMTP server certificate is invalid, mail will fail until the certificate is fixed — owner must verify sending. |
+| R-14 SMTP TLS | Closed, owner-verify | `rejectUnauthorized: false` removed from mail + smtp-test; smtp-test returns no password fragments. If the SMTP server certificate is invalid, mail will fail until the certificate is fixed, owner must verify sending. |
 | Debug scripts | Removed | `debug-db.js` (printed DATABASE_URL), `scripts/check-users.ts` (dumped users incl. hashes), `fix-notifications.js` (mutated data), `test-stats.js` (mutated view stats), `check-db.js` (debug listing). `app/api/test-db` also deleted (harmless ok/time, but a debug endpoint with no product use). |
 
 ## Behavior / UX changes to know
@@ -50,7 +50,7 @@ This task is left **uncommitted** for owner review (40 status entries:
   executed.
 - Runtime test executed 2026-12-17 on the owner machine after owner
   approval (dev server on port 3000, local DB category confirmed without
-  printing connection details): **26/26 PASS** — public pages 200, deleted
+  printing connection details): **26/26 PASS**, public pages 200, deleted
   dangerous routes 404, admin stats/pusher-auth/order-track/profile
   unauthenticated 401, test-customer register+login with no password/hash
   in any response, customer denied admin stats and foreign Pusher
@@ -70,7 +70,7 @@ system was ever reachable publicly:
    had hardcoded defaults in bootstrap/create-admin).
 2. Any user/company account created by an admin with an empty password
    (shared default), and any guest managed-IT account (shared known
-   password) — reset or disable them.
+   password), reset or disable them.
 3. Database credentials, if the removed `prisma.config.ts` fallback
    connection string was ever a real credential.
 4. Pusher secret, if public-channel eavesdropping is a concern; also

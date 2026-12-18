@@ -7,8 +7,16 @@ import { cn } from '@/lib/shared/utils'
 
 function Label({
   className,
+  variant = 'default',
   ...props
-}: React.ComponentProps<typeof LabelPrimitive.Root>) {
+}: React.ComponentProps<typeof LabelPrimitive.Root> & {
+  variant?: 'default' | 'bare'
+}) {
+  if (variant === 'bare') {
+    return (
+      <LabelPrimitive.Root data-slot="label" className={className} {...props} />
+    )
+  }
   return (
     <LabelPrimitive.Root
       data-slot="label"

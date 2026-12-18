@@ -5,7 +5,7 @@ import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { Lock, User, ArrowRight, Loader2, ShieldCheck, Eye, EyeOff } from "lucide-react"
+import { Lock, User, Loader2, ShieldCheck, Eye, EyeOff } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 
@@ -32,7 +32,13 @@ export default function LoginPage() {
             })
 
             if (res?.error) {
-                setError(lang === 'ar' ? "فشل تسجيل الدخول. تأكد من البيانات." : "Login failed. Check your credentials.")
+                if (res.error.includes("RATE_LIMITED")) {
+                    setError(lang === 'ar' ? "محاولات تسجيل دخول كثيرة جداً. انتظر حوالي 15 دقيقة ثم حاول مرة أخرى." : "Too many login attempts. Wait about 15 minutes and try again.")
+                } else if (res.error.includes("ACCOUNT_BLOCKED")) {
+                    setError(lang === 'ar' ? "هذا الحساب محظور. تواصل مع الدعم." : "This account is blocked. Contact support.")
+                } else {
+                    setError(lang === 'ar' ? "فشل تسجيل الدخول. تأكد من البيانات." : "Login failed. Check your credentials.")
+                }
             } else {
                 router.push("/store")
                 router.refresh()
@@ -118,7 +124,6 @@ export default function LoginPage() {
                             {isLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : (
                                 <span className="flex items-center gap-2">
                                     {lang === 'ar' ? 'دخول' : 'Sign In'}
-                                    <ArrowRight className={`w-5 h-5 transition-transform group-hover:translate-x-1 ${lang === 'ar' ? 'rotate-180' : ''}`} />
                                 </span>
                             )}
                         </Button>

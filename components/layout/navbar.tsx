@@ -142,7 +142,9 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center justify-end gap-3 shrink-0">
-          <ThemeToggle />
+          <span className="hidden md:inline-flex">
+            <ThemeToggle />
+          </span>
           <button
             onClick={() => setLang(lang === "en" ? "ar" : "en")}
             className="hidden md:flex px-4 py-2 rounded-full border border-border text-sm font-medium hover:bg-muted transition-colors uppercase"
@@ -152,7 +154,7 @@ export function Navbar() {
 
           <Link
             href="/services/managed-it"
-            className="hidden sm:flex px-[18px] py-[10px] rounded-full border border-[#0066FF] bg-[#0066FF]/50 text-primary-foreground text-sm font-medium hover:scale-105 transition-transform duration-500 whitespace-nowrap"
+            className="nexit-primary nexit-primary-sm hidden sm:flex"
           >
             {t("nav.enterprise_support")}
           </Link>

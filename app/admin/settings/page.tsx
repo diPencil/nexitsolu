@@ -7,10 +7,15 @@ import { useLanguage } from "@/lib/i18n/i18n-context"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/actions/button"
 import Image from "next/image"
+import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch"
+import { Input } from "@/components/ui/forms/input"
+import { Label } from "@/components/ui/forms/label"
+import { NativeSelect } from "@/components/ui/forms/native-select"
+import { GOVERNORATES, governorateLabel, statusLabel } from "@/lib/shared/admin-labels"
 
 export default function AdminSettings() {
-    const { data: session, update } = useSession()
-    const { lang } = useLanguage()
+    const { data: session, status: sessionStatus, update } = useSession()
+    const { lang, setLang, t } = useLanguage()
     
     const [isEditing, setIsEditing] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
@@ -28,19 +33,20 @@ export default function AdminSettings() {
         role: "ADMIN"
     })
 
+    const [originalFormData, setOriginalFormData] = useState<typeof formData | null>(null)
     const [admins, setAdmins] = useState<any[]>([])
     const [isAdminLoading, setIsAdminLoading] = useState(false)
 
     const fetchAdmins = async () => {
         setIsAdminLoading(true)
         try {
-            const res = await fetch("/api/admin/customers?role=ADMIN")
-            if (res.ok) {
-                const data = await res.json()
-                setAdmins(Array.isArray(data) ? data : [])
+            const result = await adminFetch<unknown[]>("/api/admin/customers?role=ADMIN")
+            if (!result.ok) {
+                setAdmins([])
+                toastAdminError(result.error, lang === 'ar' ? "فشل تحميل المسؤولين" : "Failed to load admins")
+                return
             }
-        } catch (error) {
-            console.error("Failed to fetch admins")
+            setAdmins(ensureArray(result.data))
         } finally {
             setIsAdminLoading(false)
         }
@@ -48,14 +54,21 @@ export default function AdminSettings() {
 
     const fetchUserData = async () => {
         const userId = (session?.user as any)?.id
-        if (!userId) return
+        if (!userId) {
+            setIsFetching(false)
+            return
+        }
 
         try {
-            const res = await fetch(`/api/admin/customers/${userId}`)
-            if (res.ok) {
-                const data = await res.json()
+            const result = await adminFetch<any>(`/api/admin/customers/${userId}`)
+            if (!result.ok || !result.data) {
+                toastAdminError(result.error, lang === 'ar' ? "فشل تحميل الإعدادات" : "Failed to load settings")
+                return
+            }
+            {
+                const data = result.data
                 setUserData(data)
-                setFormData({
+                const loadedFormData = {
                     name: data.name || "",
                     email: data.email || "",
                     username: data.username || "",
@@ -65,10 +78,12 @@ export default function AdminSettings() {
                     position: data.position || "",
                     governorate: data.governorate || "",
                     role: data.role || "ADMIN"
-                })
+                }
+                setFormData(loadedFormData)
+                setOriginalFormData(loadedFormData)
             }
         } catch (error) {
-            console.error("Failed to fetch user data")
+            toast.error(lang === 'ar' ? "فشل تحميل الإعدادات" : "Failed to load settings")
         } finally {
             setIsFetching(false)
         }
@@ -77,8 +92,22 @@ export default function AdminSettings() {
     useEffect(() => {
         if ((session?.user as any)?.id) {
             fetchUserData()
+        } else if (sessionStatus !== "loading") {
+            setIsFetching(false)
         }
-    }, [(session?.user as any)?.id])
+    }, [(session?.user as any)?.id, sessionStatus])
+
+    const startEditing = () => {
+        setOriginalFormData({ ...formData })
+        setIsEditing(true)
+    }
+
+    const cancelEditing = () => {
+        if (originalFormData) {
+            setFormData({ ...originalFormData })
+        }
+        setIsEditing(false)
+    }
 
     useEffect(() => {
         if (!isEditing) {
@@ -90,16 +119,24 @@ export default function AdminSettings() {
         e.preventDefault()
         const userId = (session?.user as any)?.id
         if (!userId) return
+        if (formData.password && formData.password.length < 8) {
+            toast.error(t('admin.phase0.password_optional_hint'))
+            return
+        }
 
         setIsLoading(true)
         try {
-            const res = await fetch(`/api/admin/customers/${userId}`, {
+            const result = await adminFetch(`/api/admin/customers/${userId}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(formData)
             })
 
-            if (res.ok) {
+            if (!result.ok) {
+                toastAdminError(result.error, lang === 'ar' ? "حدث خطأ ما" : "Something went wrong")
+                return
+            }
+            {
                 toast.success(lang === 'ar' ? "تم تحديث الإعدادات بنجاح" : "Settings updated successfully")
                 setIsEditing(false)
                 setFormData(prev => ({ ...prev, password: "" })) 
@@ -115,9 +152,6 @@ export default function AdminSettings() {
                     position: formData.position,
                     governorate: formData.governorate
                 })
-            } else {
-                const err = await res.json()
-                toast.error(err.error || (lang === 'ar' ? "حدث خطأ ما" : "Something went wrong"))
             }
         } catch (error) {
             toast.error(lang === 'ar' ? "فشل التحديث" : "Failed to update")
@@ -135,13 +169,6 @@ export default function AdminSettings() {
         )
     }
 
-    const governorates = [
-        "Cairo", "Giza", "Alexandria", "Dakahlia", "Red Sea", "Beheira", "Fayoum", 
-        "Gharbia", "Ismailia", "Monufia", "Minya", "Qalyubia", "New Valley", 
-        "Suez", "Aswan", "Assiut", "Beni Suef", "Port Said", "Damietta", 
-        "South Sinai", "Kafr El Sheikh", "Matrouh", "Luxor", "Qena", "North Sinai", "Sohag"
-    ]
-
     return (
         <div className="space-y-6 pb-32">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
@@ -158,7 +185,7 @@ export default function AdminSettings() {
                         </div>
                     )}
                     {!isEditing && (
-                        <Button onClick={() => setIsEditing(true)} className="bg-[#0066FF] hover:bg-blue-600 rounded-2xl h-12 px-6 flex items-center gap-2 group text-primary-foreground">
+                        <Button onClick={startEditing} className="bg-[#0066FF] hover:bg-blue-600 rounded-2xl h-12 px-6 flex items-center gap-2 group text-primary-foreground">
                             <Edit2 className="w-4 h-4 transition-transform group-hover:scale-110" />
                             {lang === 'ar' ? 'تعديل الحساب' : 'Edit Account'}
                         </Button>
@@ -181,8 +208,8 @@ export default function AdminSettings() {
                         
                         <div className="grid md:grid-cols-2 gap-8">
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">{lang === 'ar' ? 'الاسم بالكامل' : 'Full Name'}</label>
-                                <input 
+                                <Label variant="bare" htmlFor="settings-field-1" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ms-1">{lang === 'ar' ? 'الاسم بالكامل' : 'Full Name'}</Label>
+                                <Input variant="bare" id="settings-field-1" 
                                     required 
                                     className="w-full bg-secondary border border-border rounded-2xl py-4 px-6 focus:border-[#0066FF] outline-none text-foreground transition-all shadow-inner" 
                                     value={formData.name} 
@@ -190,8 +217,8 @@ export default function AdminSettings() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">{lang === 'ar' ? 'اسم المستخدم' : 'Username'}</label>
-                                <input 
+                                <Label variant="bare" htmlFor="settings-field-2" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ms-1">{lang === 'ar' ? 'اسم المستخدم' : 'Username'}</Label>
+                                <Input variant="bare" id="settings-field-2" 
                                     required 
                                     className="w-full bg-secondary border border-border rounded-2xl py-4 px-6 focus:border-[#0066FF] outline-none text-foreground transition-all shadow-inner" 
                                     value={formData.username} 
@@ -199,8 +226,8 @@ export default function AdminSettings() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">{lang === 'ar' ? 'البريد الإلكتروني' : 'Email Address'}</label>
-                                <input 
+                                <Label variant="bare" htmlFor="settings-field-3" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ms-1">{lang === 'ar' ? 'البريد الإلكتروني' : 'Email Address'}</Label>
+                                <Input variant="bare" id="settings-field-3" 
                                     required 
                                     type="email" 
                                     className="w-full bg-secondary border border-border rounded-2xl py-4 px-6 focus:border-[#0066FF] outline-none text-foreground transition-all shadow-inner" 
@@ -209,8 +236,9 @@ export default function AdminSettings() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">{lang === 'ar' ? 'كلمة المرور الجديدة' : 'New Password'}</label>
-                                <input 
+                                <Label variant="bare" htmlFor="settings-field-4" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ms-1">{lang === 'ar' ? 'كلمة المرور الجديدة' : 'New Password'}</Label>
+                                <Input variant="bare" id="settings-field-4"
+                                    minLength={8}
                                     type="password" 
                                     className="w-full bg-secondary border border-border rounded-2xl py-4 px-6 focus:border-[#0066FF] outline-none text-foreground transition-all shadow-inner" 
                                     value={formData.password} 
@@ -219,53 +247,53 @@ export default function AdminSettings() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">{lang === 'ar' ? 'رقم الهاتف' : 'Phone Number'}</label>
-                                <input 
+                                <Label variant="bare" htmlFor="settings-field-5" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ms-1">{lang === 'ar' ? 'رقم الهاتف' : 'Phone Number'}</Label>
+                                <Input variant="bare" id="settings-field-5" 
                                     className="w-full bg-secondary border border-border rounded-2xl py-4 px-6 focus:border-[#0066FF] outline-none text-foreground transition-all shadow-inner" 
                                     value={formData.phone} 
                                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })} 
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</label>
-                                <input 
+                                <Label variant="bare" htmlFor="settings-field-6" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ms-1">{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</Label>
+                                <Input variant="bare" id="settings-field-6" 
                                     className="w-full bg-secondary border border-border rounded-2xl py-4 px-6 focus:border-[#0066FF] outline-none text-foreground transition-all shadow-inner" 
                                     value={formData.whatsapp} 
                                     onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })} 
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">{lang === 'ar' ? 'المسمى الوظيفي' : 'Job Position'}</label>
-                                <input 
+                                <Label variant="bare" htmlFor="settings-field-7" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ms-1">{lang === 'ar' ? 'المسمى الوظيفي' : 'Job Position'}</Label>
+                                <Input variant="bare" id="settings-field-7" 
                                     className="w-full bg-secondary border border-border rounded-2xl py-4 px-6 focus:border-[#0066FF] outline-none text-foreground transition-all shadow-inner" 
                                     value={formData.position} 
                                     onChange={(e) => setFormData({ ...formData, position: e.target.value })} 
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">{lang === 'ar' ? 'المحافظة' : 'Governorate'}</label>
-                                <select 
+                                <Label variant="bare" htmlFor="settings-field-8" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest ms-1">{lang === 'ar' ? 'المحافظة' : 'Governorate'}</Label>
+                                <NativeSelect id="settings-field-8" 
                                     className="w-full bg-secondary border border-border rounded-2xl py-4 px-6 focus:border-[#0066FF] outline-none text-foreground transition-all appearance-none"
                                     value={formData.governorate}
                                     onChange={(e) => setFormData({ ...formData, governorate: e.target.value })}
                                 >
                                     <option value="">{lang === 'ar' ? 'اختر الموقع' : 'Select Location'}</option>
-                                    {governorates.map(gov => (
-                                        <option key={gov} value={gov}>{gov}</option>
+                                    {GOVERNORATES.map(gov => (
+                                        <option key={gov.value} value={gov.value}>{lang === 'ar' ? gov.ar : gov.value}</option>
                                     ))}
-                                </select>
+                                </NativeSelect>
                             </div>
                         </div>
 
                         <div className="pt-6 flex gap-4">
-                            <Button type="button" onClick={() => setIsEditing(false)} className="flex-1 h-16 rounded-3xl border border-border bg-secondary text-foreground hover:bg-muted font-bold uppercase tracking-widest text-xs">
-                                <X className="w-5 h-5 mr-2" />
+                            <Button variant="secondary" type="button" onClick={cancelEditing} className="flex-1 h-16 rounded-3xl border border-border bg-secondary text-foreground hover:bg-muted font-bold uppercase tracking-widest text-xs">
+                                <X className="w-5 h-5 me-2" />
                                 {lang === 'ar' ? 'إلغاء' : 'Cancel'}
                             </Button>
                             <Button type="submit" disabled={isLoading} className="flex-1 h-16 rounded-3xl bg-[#0066FF] hover:bg-blue-600 text-primary-foreground font-black text-sm shadow-none uppercase tracking-[0.2em]">
                                 {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : (
                                     <>
-                                        <Save className="w-5 h-5 mr-2" />
+                                        <Save className="w-5 h-5 me-2" />
                                         {lang === 'ar' ? 'حفظ التغييرات' : 'Save Changes'}
                                     </>
                                 )}
@@ -297,7 +325,7 @@ export default function AdminSettings() {
                                         <h3 className="font-black text-3xl mb-1 text-foreground">{userData?.name || 'Admin'}</h3>
                                         <p className="text-muted-foreground font-medium flex items-center justify-center md:justify-start gap-2">
                                             <AtSign className="w-4 h-4 text-[#0066FF]" />
-                                            {userData?.username || 'ghost_admin'}
+                                            {userData?.username || t('admin.phase5.settings_no_username')}
                                         </p>
                                     </div>
                                     
@@ -327,7 +355,7 @@ export default function AdminSettings() {
                                         {userData?.governorate && (
                                             <div className="flex items-center gap-3 p-4 rounded-2xl bg-white/2 border border-border">
                                                 <MapPin className="w-4 h-4 text-rose-500" />
-                                                <span className="text-muted-foreground font-medium">{userData?.governorate}</span>
+                                                <span className="text-muted-foreground font-medium">{governorateLabel(userData?.governorate, lang)}</span>
                                             </div>
                                         )}
                                     </div>
@@ -347,9 +375,15 @@ export default function AdminSettings() {
                             </div>
                             <h4 className="text-lg font-bold mb-1">{lang === 'ar' ? 'اللغة الافتراضية' : 'Default Language'}</h4>
                             <p className="text-sm text-muted-foreground mb-6">{lang === 'ar' ? 'تغيير لغة لوحة التحكم' : 'Change dashboard display language'}</p>
-                            <div className="p-4 rounded-2xl bg-white/2 border border-border font-black text-sm">
-                                {lang === 'ar' ? 'العربية' : 'English (United States)'}
+                            <div className="grid grid-cols-2 gap-2" role="group" aria-label={lang === 'ar' ? 'لغة لوحة التحكم' : 'Dashboard language'}>
+                                <Button variant="bare" type="button" onClick={() => setLang('en')} aria-pressed={lang === 'en'} className={`p-4 rounded-2xl border font-black text-sm transition-all ${lang === 'en' ? 'bg-[#0066FF]/10 border-[#0066FF]/40 text-[#0066FF]' : 'bg-white/2 border-border text-muted-foreground hover:text-foreground'}`}>
+                                    English
+                                </Button>
+                                <Button variant="bare" type="button" onClick={() => setLang('ar')} aria-pressed={lang === 'ar'} className={`p-4 rounded-2xl border font-black text-sm transition-all ${lang === 'ar' ? 'bg-[#0066FF]/10 border-[#0066FF]/40 text-[#0066FF]' : 'bg-white/2 border-border text-muted-foreground hover:text-foreground'}`}>
+                                    العربية
+                                </Button>
                             </div>
+                            <p className="text-[10px] text-muted-foreground mt-3">{t('admin.phase5.settings_language_note')}</p>
                         </div>
 
                         <div className="p-6 rounded-3xl bg-card border border-border hover:border-purple-500/30 transition-all group overflow-hidden relative shadow-none">
@@ -360,10 +394,10 @@ export default function AdminSettings() {
                                 </div>
                                 <span className="text-[10px] font-black uppercase tracking-widest text-purple-500 bg-purple-500/10 px-3 py-1 rounded-full">{lang === 'ar' ? 'تنبيه' : 'Alert'}</span>
                             </div>
-                            <h4 className="text-lg font-bold mb-1">{lang === 'ar' ? 'إشعارات النظام' : 'System Notifications'}</h4>
-                            <p className="text-sm text-muted-foreground mb-6">{lang === 'ar' ? 'استلام تنبيهات العمليات الجديدة' : 'Receive alerts for new operations'}</p>
-                            <div className="p-4 rounded-2xl bg-white/2 border border-border font-black text-sm text-emerald-500">
-                                {lang === 'ar' ? 'مفعلة' : 'Active & Enabled'}
+                            <h4 className="text-lg font-bold mb-1">{t('admin.phase5.settings_notifications_title')}</h4>
+                            <p className="text-sm text-muted-foreground mb-6">{t('admin.phase5.settings_notifications_desc')}</p>
+                            <div className="p-4 rounded-2xl bg-white/2 border border-border font-black text-sm text-muted-foreground">
+                                {t('admin.phase5.settings_notifications_state')}
                             </div>
                         </div>
                     </div>
@@ -372,7 +406,7 @@ export default function AdminSettings() {
                         <div className="p-6 border-b border-border flex items-center justify-between bg-white/2">
                             <div className="flex items-center gap-2">
                                 <Shield className="w-4 h-4 text-[#0066FF]" />
-                                <h2 className="text-sm font-bold">{lang === 'ar' ? 'حسابات الأدمن المفعلة' : 'Active Admin Accounts'}</h2>
+                                <h2 className="text-sm font-bold">{t('admin.phase5.settings_admin_accounts')}</h2>
                             </div>
                             <div className="text-[10px] text-muted-foreground font-black bg-white/5 px-3 py-1 rounded-full border border-border uppercase tracking-widest">
                                 {admins.length} {lang === 'ar' ? 'حساب' : 'Accounts'}
@@ -394,9 +428,9 @@ export default function AdminSettings() {
                                                 <p className="text-sm font-bold text-foreground truncate">{admin.name}</p>
                                                 <p className="text-[10px] text-muted-foreground truncate">@{admin.username || 'admin'}</p>
                                             </div>
-                                            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
-                                                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                                <span className="text-[8px] font-black uppercase tracking-tighter text-emerald-500">{lang === 'ar' ? 'نشط' : 'Active'}</span>
+                                            <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border ${admin.status === 'BLOCKED' ? 'bg-red-500/10 border-red-500/20' : 'bg-emerald-500/10 border-emerald-500/20'}`}>
+                                                <div className={`w-1.5 h-1.5 rounded-full ${admin.status === 'BLOCKED' ? 'bg-red-500' : 'bg-emerald-500 animate-pulse'}`} />
+                                                <span className={`text-[8px] font-black uppercase tracking-tighter ${admin.status === 'BLOCKED' ? 'text-red-500' : 'text-emerald-500'}`}>{statusLabel(admin.status || 'ACTIVE', lang)}</span>
                                             </div>
                                         </div>
                                     ))}

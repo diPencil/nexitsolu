@@ -2,12 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import {
-    Plus, Search, Warehouse, Package,
-    Truck, DollarSign, Calendar, X,
-    Loader2, ArrowUpRight, BarChart3,
-    CheckCircle2, AlertCircle, Wallet, Hash
-} from "lucide-react"
+import { Plus, Search, Warehouse, Package, Truck, DollarSign, Calendar, X, Loader2, ArrowUpRight, BarChart3, CheckCircle2, AlertCircle, Wallet, Hash } from "lucide-react"
 
 const PAYMENT_METHODS = ["INSTAPAY", "WALLET", "CASH", "BANK_TRANSFER"] as const
 
@@ -20,13 +15,19 @@ function paymentMethodLabel(method: string | null | undefined, lang: string) {
         BANK_TRANSFER: { en: "Bank transfer", ar: "تحويل بنكي" },
     }
     const row = map[m]
-    if (!row) return method || "—"
+    if (!row) return method || "-"
     return lang === "ar" ? row.ar : row.en
 }
 import Link from "next/link"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
+import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch"
+import { AdminPagination, type PaginatedList } from "@/components/feedback/admin-pagination"
+import { Input } from "@/components/ui/forms/input"
+import { Label } from "@/components/ui/forms/label"
+import { NativeSelect } from "@/components/ui/forms/native-select"
+import { currencyLabel, statusLabel } from "@/lib/shared/admin-labels"
 
 function purchasePaidDisplay(p: any) {
     return (p.paymentStatus || "UNPAID") === "PAID" ? p.amountPaid ?? 0 : 0
@@ -46,6 +47,15 @@ export default function PurchasesPage() {
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
     const [searchTerm, setSearchTerm] = useState("")
+    const [page, setPage] = useState(1)
+    const [total, setTotal] = useState(0)
+    const [totalPages, setTotalPages] = useState(1)
+    const [summaryTotalValue, setSummaryTotalValue] = useState(0)
+    const [summaryUnpaidRemaining, setSummaryUnpaidRemaining] = useState(0)
+    const [summaryBySupplier, setSummaryBySupplier] = useState<
+        { supplierId: string | null; name: string; total: number; count: number }[]
+    >([])
+    const [summaryStockUnits, setSummaryStockUnits] = useState<number | null>(null)
     const [detailModal, setDetailModal] = useState<"operations" | "value" | "stock" | null>(null)
 
     const [formData, setFormData] = useState({
@@ -63,25 +73,74 @@ export default function PurchasesPage() {
     const fetchData = async () => {
         setIsLoading(true)
         try {
-            const [purRes, supRes, proRes] = await Promise.all([
-                fetch("/api/admin/purchases"),
-                fetch("/api/admin/suppliers"),
-                fetch("/api/products") // public products API is fine
+            const purchaseParams = new URLSearchParams({
+                page: String(page),
+                pageSize: "20",
+            })
+            if (searchTerm.trim()) {
+                purchaseParams.set("search", searchTerm.trim())
+            }
+            const [purResult, supResult, proResult] = await Promise.all([
+                adminFetch<PaginatedList<any>>(
+                    `/api/admin/purchases?${purchaseParams.toString()}`
+                ),
+                adminFetch<unknown[]>("/api/admin/suppliers"),
+                adminFetch<PaginatedList<any>>(
+                    "/api/admin/products?page=1&pageSize=500"
+                ),
             ])
 
-            if (purRes.ok) setPurchases(await purRes.json())
-            if (supRes.ok) setSuppliers(await supRes.json())
-            if (proRes.ok) setProducts(await proRes.json())
-        } catch (error) {
-            toast.error("Failed to load data")
+            if (purResult.ok && purResult.data) {
+                setPurchases(ensureArray(purResult.data.items))
+                setTotal(purResult.data.total ?? 0)
+                setTotalPages(purResult.data.totalPages ?? 1)
+                const summary = purResult.data.summary as
+                    | {
+                          totalValue?: number
+                          unpaidRemaining?: number
+                          bySupplier?: {
+                              supplierId: string | null
+                              name: string
+                              total: number
+                              count: number
+                          }[]
+                      }
+                    | undefined
+                setSummaryTotalValue(summary?.totalValue ?? 0)
+                setSummaryUnpaidRemaining(summary?.unpaidRemaining ?? 0)
+                setSummaryBySupplier(summary?.bySupplier ?? [])
+            } else {
+                setPurchases([])
+                toastAdminError(purResult.error, lang === "ar" ? "فشل تحميل المشتريات" : "Failed to load purchases")
+            }
+            if (supResult.ok) {
+                setSuppliers(ensureArray(supResult.data))
+            } else {
+                setSuppliers([])
+                toastAdminError(supResult.error, lang === "ar" ? "فشل تحميل الموردين" : "Failed to load suppliers")
+            }
+            if (proResult.ok && proResult.data) {
+                setProducts(ensureArray(proResult.data.items))
+                const productSummary = proResult.data.summary as
+                    | { totalStockUnits?: number }
+                    | undefined
+                setSummaryStockUnits(productSummary?.totalStockUnits ?? null)
+            } else {
+                setProducts([])
+                toastAdminError(proResult.error, lang === "ar" ? "فشل تحميل المنتجات" : "Failed to load products")
+            }
         } finally {
             setIsLoading(false)
         }
     }
 
     useEffect(() => {
-        fetchData()
-    }, [])
+        const timer = setTimeout(() => {
+            fetchData()
+        }, 300)
+        return () => clearTimeout(timer)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, searchTerm])
 
     useEffect(() => {
         if (!detailModal) return
@@ -95,7 +154,7 @@ export default function PurchasesPage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!formData.supplierId || !formData.productId || !formData.quantity || !formData.unitPrice) {
-            toast.error("Please fill all required fields")
+            toast.error(lang === "ar" ? "يرجى ملء جميع الحقول المطلوبة" : "Please fill all required fields")
             return
         }
         if (formData.paymentStatus === "PAID" && !formData.paymentMethod) {
@@ -111,7 +170,7 @@ export default function PurchasesPage() {
 
         setIsSaving(true)
         try {
-            const res = await fetch("/api/admin/purchases", {
+            const result = await adminFetch("/api/admin/purchases", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -130,7 +189,11 @@ export default function PurchasesPage() {
                 })
             })
 
-            if (res.ok) {
+            if (!result.ok) {
+                toastAdminError(result.error, lang === "ar" ? "فشل تسجيل المشتريات" : "Failed to record purchase")
+                return
+            }
+            {
                 toast.success(lang === 'ar' ? "تم تسجيل المشتريات وتحديث المخزن!" : "Purchase recorded & stock updated!")
                 setIsModalOpen(false)
                 setFormData({
@@ -145,35 +208,37 @@ export default function PurchasesPage() {
                     amountPaid: "",
                 })
                 fetchData()
-            } else {
-                const err = await res.json()
-                toast.error(err.error || "Failed to record purchase")
             }
         } catch (error) {
-            toast.error("Error saving purchase")
+            toast.error(lang === "ar" ? "خطأ في حفظ المشتريات" : "Error saving purchase")
         } finally {
             setIsSaving(false)
         }
     }
 
-    const filteredPurchases = purchases.filter(p =>
-        p.product?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.supplier?.name?.toLowerCase().includes(searchTerm.toLowerCase())
-    )
+    // Search and pagination happen on the server (Phase 3). Totals
+    // come from the server summary so cards stay whole-ledger honest
+    // while only one page is loaded.
+    const filteredPurchases = purchases
 
-    const totalStockValue = purchases.reduce((acc, p) => acc + (p.totalPrice || 0), 0)
-    const totalStockUnits = products.reduce((acc, p) => acc + (Number(p.stock) || 0), 0)
+    const totalStockValue = summaryTotalValue
+    const totalStockUnits =
+        summaryStockUnits ??
+        products.reduce((acc, p) => acc + (Number(p.stock) || 0), 0)
 
     const purchasesByDate = [...purchases].sort(
         (a, b) => new Date(b.purchaseDate).getTime() - new Date(a.purchaseDate).getTime()
     )
 
-    const valueBySupplier = purchases.reduce<Record<string, { name: string; total: number; count: number }>>((acc, p) => {
-        const id = p.supplierId || p.supplier?.id || "unknown"
-        const name = p.supplier?.name || (lang === "ar" ? "غير معروف" : "Unknown")
-        if (!acc[id]) acc[id] = { name, total: 0, count: 0 }
-        acc[id].total += p.totalPrice || 0
-        acc[id].count += 1
+    const valueBySupplier = summaryBySupplier.reduce<
+        Record<string, { name: string; total: number; count: number }>
+    >((acc, entry) => {
+        const id = entry.supplierId || "unknown"
+        acc[id] = {
+            name: entry.name || (lang === "ar" ? "غير معروف" : "Unknown"),
+            total: entry.total,
+            count: entry.count,
+        }
         return acc
     }, {})
 
@@ -207,9 +272,9 @@ export default function PurchasesPage() {
                 </Button>
             </div>
 
-            {/* Quick Stats — clickable detail modals */}
+            {/* Quick Stats, clickable detail modals */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-inter w-full">
-                <button
+                <Button variant="bare"
                     type="button"
                     onClick={() => setDetailModal("operations")}
                     className="p-6 rounded-3xl bg-secondary border border-border flex items-center gap-4 group hover:border-blue-600/30 transition-all text-start w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
@@ -218,12 +283,12 @@ export default function PurchasesPage() {
                         <Warehouse className="w-6 h-6 text-blue-500" />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <p className="text-2xl font-black">{purchases.length}</p>
+                        <p className="text-2xl font-black">{total}</p>
                         <p className="text-xs text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'عمليات التوريد' : 'Supply Operations'}</p>
                         <p className="text-[10px] text-muted-foreground/60 mt-1 font-bold">{lang === 'ar' ? 'اضغط للتفاصيل' : 'Click for details'}</p>
                     </div>
-                </button>
-                <button
+                </Button>
+                <Button variant="bare"
                     type="button"
                     onClick={() => setDetailModal("value")}
                     className="p-6 rounded-3xl bg-secondary border border-border flex items-center gap-4 group hover:border-emerald-600/30 transition-all text-start w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
@@ -232,12 +297,13 @@ export default function PurchasesPage() {
                         <BarChart3 className="w-6 h-6 text-emerald-500" />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <p className="text-2xl font-black">{totalStockValue.toLocaleString()} <span className="text-xs text-muted-foreground font-bold">EGP</span></p>
-                        <p className="text-xs text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'إجمالي قيمة المشتريات' : 'Total Purchase Value'}</p>
+                        <p className="text-2xl font-black">{totalStockValue.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} <span className="text-xs text-muted-foreground font-bold">{currencyLabel(lang)}</span></p>
+                        <p className="text-xs text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'إجمالي قيمة المشتريات (كل الوقت)' : 'Total Purchase Value (all time)'}</p>
+                        <p className="text-[10px] text-amber-500 mt-1 font-bold">{lang === 'ar' ? 'المستحق للموردين' : 'Still owed to suppliers'}: {summaryUnpaidRemaining.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} {currencyLabel(lang)}</p>
                         <p className="text-[10px] text-muted-foreground/60 mt-1 font-bold">{lang === 'ar' ? 'اضغط للتفاصيل' : 'Click for details'}</p>
                     </div>
-                </button>
-                <button
+                </Button>
+                <Button variant="bare"
                     type="button"
                     onClick={() => setDetailModal("stock")}
                     className="p-6 rounded-3xl bg-secondary border border-border flex items-center gap-4 group hover:border-orange-600/30 transition-all text-start w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
@@ -250,7 +316,7 @@ export default function PurchasesPage() {
                         <p className="text-xs text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'إجمالي القطع بالمخزن' : 'Total Stock Units'}</p>
                         <p className="text-[10px] text-muted-foreground/60 mt-1 font-bold">{lang === 'ar' ? 'اضغط للتفاصيل' : 'Click for details'}</p>
                     </div>
-                </button>
+                </Button>
             </div>
 
             {/* Table */}
@@ -258,11 +324,11 @@ export default function PurchasesPage() {
                 <div className="p-6 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-4 bg-muted/30">
                     <div className="relative flex-1 max-w-md">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                        <input
+                        <Input aria-label={lang === 'ar' ? "ابحث عن منتج أو مورد..." : "Search product or supplier..."} variant="bare"
                             type="text"
                             placeholder={lang === 'ar' ? "ابحث عن منتج أو مورد..." : "Search product or supplier..."}
                             value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
+                            onChange={(e) => { setSearchTerm(e.target.value); setPage(1) }}
                             className="w-full bg-popover border border-border rounded-2xl py-3 pl-12 pr-4 text-sm focus:border-blue-600 outline-none transition-all"
                         />
                     </div>
@@ -317,7 +383,7 @@ export default function PurchasesPage() {
                                             +{p.quantity} Units
                                         </td>
                                         <td className="px-6 py-4">
-                                            <p className="text-sm font-black text-foreground">{p.totalPrice?.toLocaleString()} EGP</p>
+                                            <p className="text-sm font-black text-foreground">{p.totalPrice?.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} {currencyLabel(lang)}</p>
                                             <p className="text-[9px] text-muted-foreground/60 uppercase">@{p.unitPrice} each</p>
                                         </td>
                                         <td className="px-6 py-4">
@@ -332,9 +398,9 @@ export default function PurchasesPage() {
                                                     </p>
                                                     <p className="text-[10px] text-muted-foreground">
                                                         {lang === "ar" ? "دفع" : "Paid"}{" "}
-                                                        {purchasePaidDisplay(p).toLocaleString()} ·{" "}
+                                                        {purchasePaidDisplay(p).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} ·{" "}
                                                         {lang === "ar" ? "متبقي" : "Due"}{" "}
-                                                        {purchaseDueDisplay(p).toLocaleString()}
+                                                        {purchaseDueDisplay(p).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
                                                     </p>
                                                 </div>
                                             ) : (
@@ -346,11 +412,11 @@ export default function PurchasesPage() {
                                         <td className="px-6 py-4 text-end">
                                             <div className="flex flex-col items-end">
                                                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[9px] font-black uppercase mb-1">
-                                                    <CheckCircle2 className="w-2.5 h-2.5" /> {p.status}
+                                                    <CheckCircle2 className="w-2.5 h-2.5" /> {statusLabel(p.status, lang)}
                                                 </div>
                                                 <p className="text-[10px] text-muted-foreground/60 flex items-center gap-1">
                                                     <Calendar className="w-2.5 h-2.5" />
-                                                    {new Date(p.purchaseDate).toLocaleDateString()}
+                                                    {new Date(p.purchaseDate).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}
                                                 </p>
                                             </div>
                                         </td>
@@ -363,9 +429,16 @@ export default function PurchasesPage() {
             </div>
 
             {/* Modal */}
+            <AdminPagination
+                page={page}
+                totalPages={totalPages}
+                total={total}
+                lang={lang}
+                onPageChange={setPage}
+            />
             <AnimatePresence>
                 {isModalOpen && (
-                    <div className="fixed inset-0 z-100 flex items-center justify-center p-6 backdrop-blur-xl bg-black/80 font-inter">
+                    <div role="dialog" aria-modal="true" aria-label={lang === 'ar' ? "حوار" : "Dialog"} className="fixed inset-0 z-100 flex items-center justify-center p-6 backdrop-blur-xl bg-black/80 font-inter">
                         <motion.div
                             initial={{ scale: 0.95, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
@@ -390,18 +463,18 @@ export default function PurchasesPage() {
                                             </Link>
                                         </div>
                                     </div>
-                                    <button type="button" onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-accent/50 rounded-xl transition-all shrink-0">
+                                    <Button aria-label={lang === 'ar' ? "إغلاق" : "Close"} variant="bare" type="button" onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-accent/50 rounded-xl transition-all shrink-0">
                                         <X className="w-6 h-6" />
-                                    </button>
+                                    </Button>
                                 </div>
 
                                 <div className="space-y-4">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                                            <Label variant="bare" htmlFor="purchases-field-1" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
                                                 <Truck className="w-3 h-3" /> {lang === 'ar' ? 'اختر المورد' : 'Select Supplier'}
-                                            </label>
-                                            <select
+                                            </Label>
+                                            <NativeSelect id="purchases-field-1"
                                                 required
                                                 value={formData.supplierId}
                                                 onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
@@ -409,13 +482,13 @@ export default function PurchasesPage() {
                                             >
                                                 <option value="" className="bg-background">{lang === 'ar' ? '-- اختر المورد --' : '-- Choose Supplier --'}</option>
                                                 {suppliers.map(s => <option key={s.id} value={s.id} className="bg-background">{s.name}</option>)}
-                                            </select>
+                                            </NativeSelect>
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                                            <Label variant="bare" htmlFor="purchases-field-2" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
                                                 <Package className="w-3 h-3" /> {lang === 'ar' ? 'المنتج' : 'Product'}
-                                            </label>
-                                            <select
+                                            </Label>
+                                            <NativeSelect id="purchases-field-2"
                                                 required
                                                 value={formData.productId}
                                                 onChange={(e) => setFormData({ ...formData, productId: e.target.value })}
@@ -423,16 +496,16 @@ export default function PurchasesPage() {
                                             >
                                                 <option value="" className="bg-background">{lang === 'ar' ? '-- اختر المنتج --' : '-- Choose Product --'}</option>
                                                 {products.map(p => <option key={p.id} value={p.id} className="bg-background">{lang === 'ar' ? p.nameAr || p.name : p.name}</option>)}
-                                            </select>
+                                            </NativeSelect>
                                         </div>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                                            <Label variant="bare" htmlFor="purchases-field-3" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
                                                 <ArrowUpRight className="w-3 h-3" /> {lang === 'ar' ? 'الكمية الموردة' : 'Supplied Quantity'}
-                                            </label>
-                                            <input
+                                            </Label>
+                                            <Input variant="bare" id="purchases-field-3"
                                                 required
                                                 type="number"
                                                 min="1"
@@ -443,10 +516,10 @@ export default function PurchasesPage() {
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                                            <Label variant="bare" htmlFor="purchases-field-4" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
                                                 <DollarSign className="w-3 h-3" /> {lang === 'ar' ? 'سعر الشراء للقطعة' : 'Purchase Price / Unit'}
-                                            </label>
-                                            <input
+                                            </Label>
+                                            <Input variant="bare" id="purchases-field-4"
                                                 required
                                                 type="number"
                                                 step="0.01"
@@ -461,7 +534,7 @@ export default function PurchasesPage() {
                                     {formData.quantity && formData.unitPrice && (
                                         <div className="p-6 rounded-3xl bg-[#0066FF]/5 border border-[#0066FF]/20 flex items-center justify-between">
                                             <span className="text-xs font-black uppercase text-muted-foreground">{lang === 'ar' ? 'إجمالي تكلفة الشروه' : 'Total Batch Cost'}</span>
-                                            <span className="text-xl font-black text-[#0066FF]">{batchTotal.toLocaleString()} EGP</span>
+                                            <span className="text-xl font-black text-[#0066FF]">{batchTotal.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} {currencyLabel(lang)}</span>
                                         </div>
                                     )}
 
@@ -471,7 +544,7 @@ export default function PurchasesPage() {
                                             {lang === "ar" ? "حالة الدفع للمورد" : "Payment to supplier"}
                                         </p>
                                         <div className="flex flex-wrap gap-2">
-                                            <button
+                                            <Button variant="bare"
                                                 type="button"
                                                 onClick={() =>
                                                     setFormData((fd) => ({
@@ -489,8 +562,8 @@ export default function PurchasesPage() {
                                                 }`}
                                             >
                                                 {lang === "ar" ? "لم أدفع بعد" : "Not paid yet"}
-                                            </button>
-                                            <button
+                                            </Button>
+                                            <Button variant="bare"
                                                 type="button"
                                                 onClick={() => setFormData((fd) => ({ ...fd, paymentStatus: "PAID" }))}
                                                 className={`flex-1 min-w-[120px] rounded-2xl py-3 px-4 text-sm font-black transition-all border ${
@@ -500,16 +573,16 @@ export default function PurchasesPage() {
                                                 }`}
                                             >
                                                 {lang === "ar" ? "تم الدفع" : "Paid"}
-                                            </button>
+                                            </Button>
                                         </div>
 
                                         {formData.paymentStatus === "PAID" && (
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
                                                 <div className="space-y-2 md:col-span-2">
-                                                    <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">
+                                                    <Label variant="bare" htmlFor="purchases-field-5" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">
                                                         {lang === "ar" ? "طريقة الدفع" : "Payment method"}
-                                                    </label>
-                                                    <select
+                                                    </Label>
+                                                    <NativeSelect id="purchases-field-5"
                                                         required={formData.paymentStatus === "PAID"}
                                                         value={formData.paymentMethod}
                                                         onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
@@ -523,15 +596,15 @@ export default function PurchasesPage() {
                                                                 {paymentMethodLabel(m, lang)}
                                                             </option>
                                                         ))}
-                                                    </select>
+                                                    </NativeSelect>
                                                 </div>
                                                 <div className="space-y-2 md:col-span-2">
-                                                    <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                                                    <Label variant="bare" htmlFor="purchases-field-6" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
                                                         <Hash className="w-3 h-3" />
                                                         {lang === "ar" ? "رقم العملية / المرجع" : "Transaction / reference #"}
                                                         <span className="text-red-400">*</span>
-                                                    </label>
-                                                    <input
+                                                    </Label>
+                                                    <Input variant="bare" id="purchases-field-6"
                                                         type="text"
                                                         required
                                                         value={formData.transactionRef}
@@ -545,11 +618,11 @@ export default function PurchasesPage() {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                                                    <Label variant="bare" htmlFor="purchases-field-7" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
                                                         <DollarSign className="w-3 h-3" />
                                                         {lang === "ar" ? "المبلغ المدفوع" : "Amount paid"}
-                                                    </label>
-                                                    <input
+                                                    </Label>
+                                                    <Input variant="bare" id="purchases-field-7"
                                                         type="number"
                                                         min="0"
                                                         step="0.01"
@@ -560,11 +633,11 @@ export default function PurchasesPage() {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <label className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">
+                                                    <Label variant="bare" id="purchases-field-8-label" className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">
                                                         {lang === "ar" ? "المتبقي علينا" : "Remaining due"}
-                                                    </label>
-                                                    <div className="w-full bg-card border border-border rounded-2xl py-4 px-6 text-sm font-black text-amber-400">
-                                                        {batchTotal > 0 ? remainingPreview.toLocaleString() : "—"} EGP
+                                                    </Label>
+                                                    <div aria-labelledby="purchases-field-8-label" role="group" className="w-full bg-card border border-border rounded-2xl py-4 px-6 text-sm font-black text-amber-400">
+                                                        {batchTotal > 0 ? remainingPreview.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') : "-"} {currencyLabel(lang)}
                                                     </div>
                                                     <p className="text-[9px] text-muted-foreground/60">
                                                         {lang === "ar"
@@ -592,13 +665,13 @@ export default function PurchasesPage() {
                                     >
                                         {isSaving ? <Loader2 className="w-6 h-6 animate-spin mx-auto" /> : (lang === 'ar' ? 'حفظ وتحديث المخزن' : 'Save & Update Stock')}
                                     </Button>
-                                    <button
+                                    <Button variant="bare"
                                         type="button"
                                         onClick={() => setIsModalOpen(false)}
                                         className="px-8 rounded-2xl bg-secondary text-muted-foreground/70 hover:text-foreground transition-all font-bold"
                                     >
                                         {lang === 'ar' ? 'إلغاء' : 'Cancel'}
-                                    </button>
+                                    </Button>
                                 </div>
                             </form>
                         </motion.div>
@@ -654,8 +727,8 @@ export default function PurchasesPage() {
                                         <p className="text-xs text-muted-foreground mt-1">
                                             {detailModal === "operations" &&
                                                 (lang === "ar"
-                                                    ? `إجمالي ${purchases.length} عملية — مرتبة من الأحدث`
-                                                    : `${purchases.length} total — newest first`)}
+                                                    ? `إجمالي ${purchases.length} عملية، مرتبة من الأحدث`
+                                                    : `${purchases.length} total, newest first`)}
                                             {detailModal === "value" &&
                                                 (lang === "ar"
                                                     ? "كل عمليات الشراء المسجلة + ملخص حسب المورد"
@@ -667,14 +740,14 @@ export default function PurchasesPage() {
                                         </p>
                                     </div>
                                 </div>
-                                <button
+                                <Button variant="bare"
                                     type="button"
                                     onClick={() => setDetailModal(null)}
                                     className="p-2 hover:bg-accent/50 rounded-xl transition-all shrink-0 text-muted-foreground/70 hover:text-white"
                                     aria-label={lang === "ar" ? "إغلاق" : "Close"}
                                 >
                                     <X className="w-6 h-6" />
-                                </button>
+                                </Button>
                             </div>
 
                             <div className="flex-1 min-h-0 overflow-y-auto p-6 md:p-8 pt-4">
@@ -718,7 +791,7 @@ export default function PurchasesPage() {
                                                                 <td className="px-4 py-3 text-zinc-300">{p.supplier?.name}</td>
                                                                 <td className="px-4 py-3 font-bold text-emerald-500">+{p.quantity}</td>
                                                                 <td className="px-4 py-3 font-black text-white">
-                                                                    {(p.totalPrice || 0).toLocaleString()} EGP
+                                                                    {(p.totalPrice || 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} {currencyLabel(lang)}
                                                                 </td>
                                                                 <td className="px-4 py-3 text-muted-foreground/70 text-xs">
                                                                     {(p.paymentStatus || "UNPAID") === "PAID" ? (
@@ -732,8 +805,8 @@ export default function PurchasesPage() {
                                                                                 </span>
                                                                             ) : null}
                                                                             <span className="block text-[10px] text-muted-foreground">
-                                                                                {purchasePaidDisplay(p).toLocaleString()} /{" "}
-                                                                                {purchaseDueDisplay(p).toLocaleString()}{" "}
+                                                                                {purchasePaidDisplay(p).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} /{" "}
+                                                                                {purchaseDueDisplay(p).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}{" "}
                                                                                 {lang === "ar" ? "متبقي" : "due"}
                                                                             </span>
                                                                         </>
@@ -744,7 +817,7 @@ export default function PurchasesPage() {
                                                                     )}
                                                                 </td>
                                                                 <td className="px-4 py-3 text-end text-muted-foreground text-xs">
-                                                                    {new Date(p.purchaseDate).toLocaleString()}
+                                                                    {new Date(p.purchaseDate).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
                                                                 </td>
                                                             </tr>
                                                         ))}
@@ -762,7 +835,7 @@ export default function PurchasesPage() {
                                                 {lang === "ar" ? "إجمالي قيمة كل المشتريات" : "Grand total (all purchases)"}
                                             </span>
                                             <span className="text-2xl font-black text-emerald-400">
-                                                {totalStockValue.toLocaleString()} EGP
+                                                {totalStockValue.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} {currencyLabel(lang)}
                                             </span>
                                         </div>
                                         {purchasesByDate.length === 0 ? (
@@ -794,7 +867,7 @@ export default function PurchasesPage() {
                                                                 </p>
                                                             </div>
                                                             <p className="text-sm font-black text-emerald-400 shrink-0">
-                                                                {row.total.toLocaleString()} EGP
+                                                                {row.total.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} {currencyLabel(lang)}
                                                             </p>
                                                         </div>
                                                     ))}
@@ -835,13 +908,13 @@ export default function PurchasesPage() {
                                                                     <td className="px-4 py-3 text-zinc-300">{p.supplier?.name}</td>
                                                                     <td className="px-4 py-3 text-muted-foreground">{p.quantity}</td>
                                                                     <td className="px-4 py-3 text-end font-black text-white">
-                                                                        {(p.totalPrice || 0).toLocaleString()} EGP
+                                                                        {(p.totalPrice || 0).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} {currencyLabel(lang)}
                                                                     </td>
                                                                     <td className="px-4 py-3 text-end text-emerald-400 font-bold">
-                                                                        {purchasePaidDisplay(p).toLocaleString()}
+                                                                        {purchasePaidDisplay(p).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
                                                                     </td>
                                                                     <td className="px-4 py-3 text-end text-amber-400/90 font-bold">
-                                                                        {purchaseDueDisplay(p).toLocaleString()}
+                                                                        {purchaseDueDisplay(p).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
                                                                     </td>
                                                                 </tr>
                                                             ))}
@@ -882,7 +955,7 @@ export default function PurchasesPage() {
                                                                     {lang === "ar" ? p.nameAr || p.name : p.name}
                                                                 </td>
                                                                 <td className="px-4 py-3 text-muted-foreground text-xs uppercase">
-                                                                    {p.category || "—"}
+                                                                    {p.category || "-"}
                                                                 </td>
                                                                 <td className="px-4 py-3 text-end font-black text-orange-400">
                                                                     {Number(p.stock) || 0}

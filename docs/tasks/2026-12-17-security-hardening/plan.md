@@ -1,4 +1,4 @@
-# Security Hardening — Plan (2026-12-17)
+# Security Hardening, Plan (2026-12-17)
 
 ## Outcome
 Close critical risks R-01 to R-07 plus R-08 (password-hash leakage) and

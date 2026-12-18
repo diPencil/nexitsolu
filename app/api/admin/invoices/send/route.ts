@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/db/prisma"
 import { NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth/auth"
 import { sendMail } from "@/lib/messaging/mail"
+import { escapeHtml } from "@/lib/shared/document-totals"
 import {
     logBusinessActivity,
     sessionUser,
 } from "@/lib/activity/log-business-activity"
+import { requireAdmin } from "@/lib/shared/require-admin";
+import { parseBody, requiredString, z } from "@/lib/shared/validation";
 
 function num(v: unknown): number {
     if (typeof v === "number" && Number.isFinite(v)) return v
@@ -16,12 +17,16 @@ function num(v: unknown): number {
 
 export async function POST(req: Request) {
     try {
-        const session = await getServerSession(authOptions)
-        if (!session || (session.user as any).role !== "ADMIN") {
-            return new NextResponse("Unauthorized", { status: 401 })
-        }
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-        const { id } = await req.json()
+        const parsed = await parseBody(
+            req,
+            z.object({ id: requiredString(100, "Document id") })
+        )
+        if (!parsed.ok) return parsed.response
+        const { id } = parsed.data
         const inv = await prisma.invoice.findUnique({
             where: { id },
             include: { user: { select: { id: true, name: true, email: true, phone: true, governorate: true } } }
@@ -29,6 +34,12 @@ export async function POST(req: Request) {
 
         if (!inv || !inv.user) {
             return NextResponse.json({ error: "Invoice or user not found" }, { status: 404 })
+        }
+        if (inv.status === "CANCELLED") {
+            return NextResponse.json(
+                { error: "This invoice is CANCELLED and cannot be sent. Create a new invoice instead." },
+                { status: 409 }
+            )
         }
 
         const items = Array.isArray(inv.items) ? (inv.items as Record<string, unknown>[]) : []
@@ -42,8 +53,8 @@ export async function POST(req: Request) {
                     <p style="color: #666; margin: 5px 0 0;">Innovative Systems & Digital Transformation</p>
                 </div>
                 
-                <h2>Invoice details: ${inv.invoiceNo}</h2>
-                <p>Hello ${inv.user.name},</p>
+                <h2>Invoice details: ${escapeHtml(inv.invoiceNo)}</h2>
+                <p>Hello ${escapeHtml(inv.user.name)},</p>
                 <p>You have received a new invoice from NexIT Solutions. Please find the details below:</p>
                 
                 <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
@@ -59,7 +70,7 @@ export async function POST(req: Request) {
                         ${items.map((item) => {
                             const qty = num(item.quantity)
                             const price = num(item.price)
-                            const desc = String(item.description ?? "")
+                            const desc = escapeHtml(item.description ?? "")
                             return `
                             <tr>
                                 <td style="padding: 12px; border: 1px solid #ddd;">${desc}</td>
@@ -95,7 +106,7 @@ export async function POST(req: Request) {
                 ${inv.notes ? `
                 <div style="background: #f9f9f9; padding: 15px; border-radius: 4px; border-left: 4px solid #3b82f6; margin-bottom: 20px;">
                     <p style="margin: 0; font-weight: bold; font-size: 0.9em; color: #3b82f6;">NOTES:</p>
-                    <p style="margin: 5px 0 0; color: #555; white-space: pre-wrap;">${inv.notes}</p>
+                    <p style="margin: 5px 0 0; color: #555; white-space: pre-wrap;">${escapeHtml(inv.notes)}</p>
                 </div>` : ''}
                 
                 ${inv.dueDate ? `<p style="color: #ef4444; font-weight: bold;">* Due date: ${new Date(inv.dueDate).toLocaleDateString()}</p>` : ''}
@@ -109,7 +120,7 @@ export async function POST(req: Request) {
         if (result.success) {
             await logBusinessActivity(sessionUser(session), {
                 action: "INVOICE_EMAIL_SENT",
-                summary: `Emailed invoice ${inv.invoiceNo} to ${inv.user.email}`,
+                summary: `Emailed invoice ${escapeHtml(inv.invoiceNo)} to ${inv.user.email}`,
                 resourceType: "Invoice",
                 resourceId: inv.id,
                 req,
@@ -117,16 +128,15 @@ export async function POST(req: Request) {
             return NextResponse.json({ message: "Invoice sent successfully" })
         } else {
             console.error("Mail send failed:", result.error)
-            const error = result.error as any
-            return NextResponse.json({
-                error: error?.message || String(result.error) || "Failed to send email",
-                code: error?.code || null,
-                response: error?.response || null,
-            }, { status: 500 })
+            // SMTP internals stay in the server log (B-11).
+            return NextResponse.json(
+                { error: "Failed to send email. Check the mail configuration and try again." },
+                { status: 500 }
+            )
         }
 
     } catch (error: any) {
         console.error("API error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
     }
 }
