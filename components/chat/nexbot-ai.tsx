@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import { Sparkles, Star, CheckCircle2 } from "lucide-react"
+import { CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { useRouter } from "next/navigation"
+import Image from "next/image"
 
 export function NexBotAI() {
     const { lang } = useLanguage()
@@ -95,7 +96,7 @@ export function NexBotAI() {
                 </div>
 
                 <div className="flex items-center justify-center gap-2 mb-4 md:mb-6 text-[#0066FF] font-bold uppercase tracking-widest text-[8px] md:text-xs animate-fade-in relative z-10">
-                    <Sparkles className="w-3 h-3 md:w-4 md:h-4 fill-[#0066FF]/20" />
+                    <Image src="/superfeliz.svg" alt="SuperFeliz" width={20} height={20} className="w-4 h-4 md:w-5 md:h-5 object-contain" />
                     {lang === "ar" ? "مرحبًا بك في مستقبل الدعم" : "Welcome to the future of support"}
                 </div>
 
@@ -116,7 +117,7 @@ export function NexBotAI() {
                     >
                         <div className="relative w-full">
                             <div className={`absolute top-1/2 -translate-y-1/2 ${lang === "ar" ? "right-4 md:right-6" : "left-4 md:left-6"} z-10 text-[#0066FF]`}>
-                                <Star className="w-4 h-4 md:w-5 md:h-5 fill-[#0066FF]" />
+                                <Image src="/superfeliz.svg" alt="SuperFeliz" width={24} height={24} className="w-5 h-5 md:w-6 md:h-6 object-contain" />
                             </div>
                             <input
                                 type="text"

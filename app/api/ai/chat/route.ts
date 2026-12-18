@@ -72,15 +72,11 @@ function consumeDailyBudget(): boolean {
 
 export async function POST(req: Request) {
     try {
-        // Rate limit first (R-12): AI calls cost money, so the
-        // budget is spent before validation or any provider call.
-        const limited = rateLimitGuard(
-            req,
-            "ai-chat",
-            RATE_LIMITS.aiChat.limit,
-            RATE_LIMITS.aiChat.windowMs
-        );
-        if (limited) return limited;
+        // Local knowledge-base answers cost no API tokens, so they
+        // get a generous abuse ceiling only. The strict AI budget
+        // below is spent solely when Gemini fallback is needed.
+        const localLimited = rateLimitGuard(req, "ai-chat-local", 120, 60 * 1000);
+        if (localLimited) return localLimited;
         const parsed = await parseBody(req, chatSchema);
         if (!parsed.ok) return parsed.response;
         const { message, history } = parsed.data;
@@ -103,6 +99,16 @@ export async function POST(req: Request) {
                 suggestions: local.suggestions,
             });
         }
+
+        // Strict per-address limit applies only to the paid Gemini
+        // fallback path, after local/approved/cache answers return.
+        const limited = rateLimitGuard(
+            req,
+            "ai-chat",
+            RATE_LIMITS.aiChat.limit,
+            RATE_LIMITS.aiChat.windowMs
+        );
+        if (limited) return limited;
 
         const unknownFallback = () => ({
             response:

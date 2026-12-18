@@ -5,7 +5,8 @@ import { useSession } from "next-auth/react"
 import Image from "next/image"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { ShoppingBag, ArrowLeft, Heart, Share2, Search, SlidersHorizontal, Bookmark, Package } from "lucide-react"
-import { NexBotAI } from "@/components/chat/nexbot-ai"
+import dynamic from "next/dynamic"
+const NexBotAI = dynamic(() => import("@/components/chat/nexbot-ai").then((m) => m.NexBotAI), { ssr: false })
 import { Button } from "@/components/ui/actions/button"
 import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
@@ -109,7 +110,7 @@ export default function StorePage() {
 
     const fetchFavorites = async () => {
         try {
-            const res = await fetch("/api/favorites")
+            const res = await fetch("/api/favorites?ids=1")
             if (res.ok) {
                 const data = await res.json()
                 setFavorites(data.map((f: any) => f.productId))
@@ -458,6 +459,7 @@ export default function StorePage() {
                             >
                                 <div className="relative aspect-square w-full overflow-hidden">
                                     <Image
+                                        unoptimized={typeof product.image === "string" && product.image.startsWith("http")}
                                         src={product.image || "/placeholder.svg"}
                                         alt={lang === 'ar' ? (product.nameAr || product.name) : product.name}
                                         onError={(e) => { e.currentTarget.src = "/placeholder.svg" }}

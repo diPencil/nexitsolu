@@ -59,6 +59,13 @@ const productCreateSchema = z.object({
 // (max 100) return an envelope, no params keep the legacy bare
 // array but capped, malformed params are a 400. Search matches
 // name, Arabic name, and category.
+// Performance: public catalogue pages are cached in memory
+// for 30s (keyed by page/pageSize/search). Admin requests and
+// searches with results changing under the user bypass it, so
+// stock/price edits show within 30s at most for visitors.
+const publicCache = new Map<string, { at: number; body: unknown; total: number }>();
+const PUBLIC_TTL_MS = 30_000;
+
 export async function GET(req: Request) {
     try {
         const session = await getServerSession(authOptions);
@@ -81,13 +88,32 @@ export async function GET(req: Request) {
                 : {}),
         };
 
+        const cacheKey = !isAdmin
+            ? `${pagination.params.page}:${pagination.params.pageSize}:${search}`
+            : null;
+        if (cacheKey) {
+            const hit = publicCache.get(cacheKey);
+            if (hit && Date.now() - hit.at < PUBLIC_TTL_MS) {
+                return listResponse(hit.body as never[], hit.total, pagination.params, undefined, {
+                    "Cache-Control": "public, max-age=30, stale-while-revalidate=120",
+                });
+            }
+        }
+
         const [products, total] = await Promise.all([
             prisma.product.findMany({
             where,
-            include: {
-                favoritedBy: { select: { id: true } },
-                wishlistedBy: { select: { id: true } },
-                reviews: { select: { id: true } },
+            // Performance: list payload excludes LongText/gallery
+            // (detail endpoint serves them) and counts relations
+            // in SQL instead of loading every related id.
+            select: {
+                id: true, name: true, nameAr: true,
+                description: true, descriptionAr: true,
+                price: true, discountPrice: true, category: true,
+                image: true, tag: true, stock: true,
+                shippingZones: true, views: true, shares: true,
+                active: true, createdAt: true, updatedAt: true,
+                _count: { select: { favoritedBy: true, wishlistedBy: true, reviews: true } },
                 // R2 (B2-11): sales aggregates are admin-only. The
                 // public catalogue does not join order items at
                 // all, so it neither discloses revenue nor grows
@@ -125,9 +151,13 @@ export async function GET(req: Request) {
             }>;
             return {
                 ...p,
-                favoriteCount: p.favoritedBy.length,
-                wishlistCount: p.wishlistedBy.length,
-                reviewCount: p.reviews.length,
+                // Cards show a short excerpt; the detail
+                // endpoint serves the full text.
+                description: p.description ? String(p.description).slice(0, 300) : p.description,
+                descriptionAr: p.descriptionAr ? String(p.descriptionAr).slice(0, 300) : p.descriptionAr,
+                favoriteCount: p._count.favoritedBy,
+                wishlistCount: p._count.wishlistedBy,
+                reviewCount: p._count.reviews,
                 ...(isAdmin
                     ? {
                           salesCount: orderItems.length,
@@ -160,14 +190,23 @@ export async function GET(req: Request) {
                               ) / 100,
                       }
                     : {}),
-                favoritedBy: undefined, // Remove to keep response light
-                wishlistedBy: undefined,
-                reviews: undefined,
+                _count: undefined,
                 orderItems: undefined,
             };
         });
 
-        return listResponse(productsWithCounts, total, pagination.params);
+        if (cacheKey) {
+            publicCache.set(cacheKey, { at: Date.now(), body: productsWithCounts, total });
+        }
+        return listResponse(
+            productsWithCounts,
+            total,
+            pagination.params,
+            undefined,
+            cacheKey
+                ? { "Cache-Control": "public, max-age=30, stale-while-revalidate=120" }
+                : undefined
+        );
     } catch (error) {
         console.error("Fetch products error:", error);
         return jsonError("Internal Server Error", 500);

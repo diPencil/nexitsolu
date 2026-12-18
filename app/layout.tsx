@@ -14,9 +14,9 @@ import { Footer } from "@/components/layout/footer"
 import { ScrollToTop } from "@/components/feedback/scroll-to-top"
 import { SITE_URL } from "@/lib/shared/site-metadata"
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist" })
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" })
-const rubik = Rubik({ subsets: ["arabic", "latin"], variable: "--font-rubik" })
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" })
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" })
+const rubik = Rubik({ subsets: ["arabic", "latin"], variable: "--font-rubik", display: "swap" })
 
 export const viewport: Viewport = {
   themeColor: [

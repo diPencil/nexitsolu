@@ -4,8 +4,9 @@ import { Suspense, useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
+import Image from "next/image"
 import { motion } from "framer-motion"
-import { Lock, User, Loader2, ShieldCheck, Eye, EyeOff } from "lucide-react"
+import { Lock, User, Loader2, Eye, EyeOff } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { LanguageToggle } from "@/components/layout/language-toggle"
@@ -89,7 +90,7 @@ function LoginForm() {
                     </div>
                     <div className="text-center mb-10">
                         <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#0066FF]/10 text-[#0066FF] mb-6">
-                            <ShieldCheck className="w-8 h-8" />
+                            <Image src="/favicon.png" alt="NexIT" width={40} height={40} className="w-10 h-10 object-contain" priority />
                         </div>
                         <h1 className="text-3xl font-bold text-foreground mb-2">
                             {lang === 'ar' ? 'مرحباً بعودتك' : 'Welcome Back'}

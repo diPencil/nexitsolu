@@ -14,10 +14,30 @@ export async function GET(req: Request) {
         const pagination = parsePagination(new URL(req.url).searchParams);
         if (!pagination.ok) return pagination.response;
         const where = { userId: auth.user.id };
+        // Performance: home/store only need the favorited ids
+        // to paint hearts; ?ids=1 skips the product join.
+        if (new URL(req.url).searchParams.get("ids") === "1") {
+            const ids = await prisma.favorite.findMany({
+                where,
+                select: { productId: true },
+                orderBy: { createdAt: "desc" },
+                take: 500,
+            });
+            return NextResponse.json(ids);
+        }
         const [favorites, total] = await Promise.all([
             prisma.favorite.findMany({
                 where,
-                include: { product: true },
+                select: {
+                    id: true, userId: true, productId: true, createdAt: true,
+                    product: {
+                        select: {
+                            id: true, name: true, nameAr: true, price: true,
+                            discountPrice: true, category: true, image: true,
+                            stock: true, active: true,
+                        },
+                    },
+                },
                 orderBy: { createdAt: "desc" },
                 skip: pagination.params.skip,
                 take: pagination.params.take,

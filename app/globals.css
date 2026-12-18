@@ -46,6 +46,9 @@ body {
 
 @custom-variant dark (&:is(.dark *));
 
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+
 /* ============================================================
    LIGHT MODE, Clean, modern, soft cool-gray palette
    WCAG AA compliant contrast ratios throughout
@@ -249,45 +252,11 @@ body {
     overflow-x: clip;
   }
 
-  /* ── Smooth theme transitions ──────────────────────────────
-     Applied only to structural / color-bearing elements so we
-     don't accidentally delay layout animations or transforms. */
-  html,
-  body,
-  main,
-  section,
-  article,
-  header,
-  footer,
-  aside,
-  nav,
-  div,
-  span,
-  a,
-  button,
-  input,
-  textarea,
-  select,
-  label,
-  p,
-  h1, h2, h3, h4, h5, h6,
-  li, ul, ol,
-  table, thead, tbody, tr, th, td,
-  [data-slot],
-  [class*="bg-"],
-  [class*="border-"],
-  [class*="text-"] {
-    transition-property: color, background-color, border-color, box-shadow, outline-color, fill, stroke;
-    transition-duration: 180ms;
-    transition-timing-function: ease;
-  }
-
-  /* Preserve animation performance, don't delay transforms/opacity */
-  [class*="animate-"],
-  [class*="motion-"],
-  [data-lenis-prevent] * {
-    transition-property: color, background-color, border-color !important;
-  }
+  /* Theme switching is instant: no global color transitions.
+     A structural 180ms transition on every element made dark/light
+     toggles animate unevenly and feel laggy. Hover transitions
+     stay scoped to the components that declare them, and
+     next-themes disableTransitionOnChange covers the switch frame. */
 
   /* Global input/textarea/select reset, keep native checkbox/radio so toggles stay visible.
      R2 (A2-19): the old reset forced outline and shadow off with

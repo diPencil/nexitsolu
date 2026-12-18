@@ -3,10 +3,11 @@
 import { useState, useEffect, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { motion, AnimatePresence } from "framer-motion"
-import { Sparkles, Star, CheckCircle2, Bot, User, Loader2, Send, Plus, ArrowLeft, RefreshCcw, ExternalLink, MessageCircle, Copy, ThumbsUp, ThumbsDown, Share2 } from "lucide-react"
+import { Sparkles, Star, CheckCircle2, User, Loader2, Send, Plus, ArrowLeft, RefreshCcw, ExternalLink, MessageCircle, Copy, ThumbsUp, ThumbsDown, Share2 } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import Link from "next/link"
+import Image from "next/image"
 import { Input } from "@/components/ui/forms/input"
 import { toast } from "sonner"
 import { LanguageToggle } from "@/components/layout/language-toggle"
@@ -234,21 +235,38 @@ export default function NexBotClient() {
         setIsLoading(true)
 
         try {
-            const res = await fetch("/api/ai/chat", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    message: text,
-                    // R0 (B2-07): stay inside the server input budget
-                    // (last 8 entries, each truncated) so long chats
-                    // keep working instead of failing validation.
-                    history: messages.slice(-8).map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content.slice(0, 1000) })),
-                    lang
-                })
-            })
-            const data = await res.json().catch(() => null)
-            if (data?.response) {
-                setMessages(prev => [...prev, { role: 'bot', content: data.response, suggestions: Array.isArray(data.suggestions) ? data.suggestions : undefined }])
+            // One automatic retry for transient dev-server rebuild
+            // responses (404/5xx without a JSON body) or a dropped
+            // connection, so a momentary hiccup never surfaces as a
+            // generic chat error for a question the bot can answer.
+            let res: Response | null = null
+            let data: { response?: string; suggestions?: unknown; error?: string; errorAr?: string } | null = null
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    res = await fetch("/api/ai/chat", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            message: text,
+                            // R0 (B2-07): stay inside the server input budget
+                            // (last 8 entries, each truncated) so long chats
+                            // keep working instead of failing validation.
+                            history: messages.slice(-8).map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content.slice(0, 1000) })),
+                            lang
+                        })
+                    })
+                    data = await res.json().catch(() => null)
+                    if (data?.response || (res.ok && data) || (data?.error && res.status < 500)) break
+                } catch {
+                    res = null
+                    data = null
+                }
+                if (attempt === 0) await new Promise(r => setTimeout(r, 1200))
+            }
+            if (!res) throw new Error("Chat request failed")
+            const responseText = data?.response
+            if (responseText) {
+                setMessages(prev => [...prev, { role: 'bot', content: responseText, suggestions: Array.isArray(data?.suggestions) ? data.suggestions : undefined }])
             } else if (!res.ok) {
                 const message =
                     lang === 'ar' && data?.errorAr
@@ -430,8 +448,8 @@ export default function NexBotClient() {
                     >
                         <div className="container mx-auto px-4 flex items-center justify-between">
                             <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-lg shadow-primary/20">
-                                    <Bot className="w-6 h-6" />
+                                <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-lg shadow-primary/20">
+                                    <Image src="/superfeliz.svg" alt="SuperFeliz" width={32} height={32} className="w-7 h-7 object-contain" />
                                 </div>
                                 <div>
                                     <h2 className="text-foreground font-bold text-sm md:text-lg">{lang === "ar" ? "نيكسيت الذكي - تم التطوير بواسطة SuperFeliz AI" : "NexBot - by SuperFeliz AI"}</h2>
@@ -473,21 +491,21 @@ export default function NexBotClient() {
                             className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                         >
                             <div className={`flex gap-4 max-w-[90%] md:max-w-[80%] ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-                                <div className={`w-10 h-10 md:w-12 md:h-12 rounded-2xl shrink-0 flex items-center justify-center shadow-lg ${msg.role === 'user' ? 'bg-muted text-muted-foreground' : 'bg-primary text-primary-foreground'}`}>
-                                    {msg.role === 'user' ? <User className="w-5 h-5 md:w-6 md:h-6" /> : <Bot className="w-5 h-5 md:w-6 md:h-6" />}
+                                <div className={`w-10 h-10 md:w-12 md:h-12 rounded-2xl shrink-0 flex items-center justify-center shadow-lg ${msg.role === 'user' ? 'bg-muted text-muted-foreground' : 'bg-white'}`}>
+                                    {msg.role === 'user' ? <User className="w-5 h-5 md:w-6 md:h-6" /> : <Image src="/superfeliz.svg" alt="SuperFeliz" width={32} height={32} className="w-7 h-7 md:w-8 md:h-8 object-contain" />}
                                 </div>
                                 <div className="flex flex-col gap-2 w-full max-w-[calc(100%-3rem)] md:max-w-[calc(100%-4rem)]">
-                                    <div className={`p-5 md:p-8 rounded-3xl text-sm md:text-lg leading-relaxed shadow-xl whitespace-pre-wrap ${
+                                    {msg.role === 'bot' && (
+                                        <div className="flex min-h-10 md:min-h-12 flex-col justify-center text-start" dir="ltr">
+                                            <span className="text-sm md:text-base text-[#0066FF] font-bold block leading-tight">Feliz Oper</span>
+                                            <span className="text-[9px] md:text-[11px] text-[#0066FF] font-normal opacity-75 block leading-tight">Powered by <a href="http://dipencil.com/" target="_blank" rel="noopener noreferrer" className="hover:underline">Pencil Studio</a></span>
+                                        </div>
+                                    )}
+                                    <div className={`px-4 py-3 md:px-5 md:py-4 rounded-3xl text-sm md:text-lg leading-relaxed shadow-xl whitespace-pre-wrap ${
                                         msg.role === 'user'
                                         ? 'bg-primary text-primary-foreground rounded-tr-none'
                                         : 'bg-secondary border border-border text-foreground rounded-tl-none'
                                     }`}>
-                                        {msg.role === 'bot' && (
-                                            <span className="mb-2 md:mb-3 block">
-                                                <span className="text-sm md:text-base text-[#0066FF] font-bold block">Feliz Oper</span>
-                                                <span className="text-[10px] md:text-xs text-[#0066FF] font-normal opacity-75 block">Powered by diPencil</span>
-                                            </span>
-                                        )}
                                         <FormattedMessage content={msg.content} role={msg.role} />
                                     </div>
                                     {msg.role === 'bot' && (
@@ -520,8 +538,8 @@ export default function NexBotClient() {
                                                     <Share2 className="w-3.5 h-3.5 md:w-4 md:h-4" />
                                                 </button>
                                             </div>
-                                            <span className="text-[7px] md:text-[9px] font-medium flex items-center gap-1 md:gap-1.5 whitespace-nowrap text-[#0066FF] hover:bg-primary/10 hover:border-[#0066FF]/50 px-2.5 md:px-3 py-1 md:py-1.5 rounded-full border border-[#0066FF]/30 transition-all cursor-default shrink-0">
-                                                <Sparkles className="w-2.5 h-2.5 md:w-3 md:h-3" />
+                                            <span className="text-[6px] md:text-[8px] font-medium flex items-center gap-1 md:gap-1.5 whitespace-nowrap text-[#0066FF] hover:bg-primary/10 hover:border-[#0066FF]/50 px-2.5 md:px-3 py-1 md:py-1.5 rounded-full border border-[#0066FF]/30 transition-all cursor-default shrink-0">
+                                                <Image src="/superfeliz.svg" alt="SuperFeliz" width={16} height={16} className="w-3.5 h-3.5 md:w-4 md:h-4 object-contain shrink-0" />
                                                 Creation Using SuperFeliz
                                             </span>
                                         </div>
@@ -549,10 +567,10 @@ export default function NexBotClient() {
                     {isLoading && (
                         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-start">
                             <div className="flex gap-4 max-w-[80%]">
-                                <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-lg">
-                                    <Bot className="w-6 h-6" />
+                                <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-white flex items-center justify-center shadow-lg">
+                                    <Image src="/superfeliz.svg" alt="SuperFeliz" width={32} height={32} className="w-7 h-7 object-contain" />
                                 </div>
-                                <div className="p-8 rounded-3xl bg-card border border-border text-muted-foreground rounded-tl-none">
+                                <div className="px-4 py-3 md:px-5 md:py-4 rounded-3xl bg-card border border-border text-muted-foreground rounded-tl-none">
                                     <div className="flex gap-2">
                                         <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
                                         <div className="w-2 h-2 bg-primary rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />

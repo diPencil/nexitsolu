@@ -60,7 +60,10 @@ export function Footer() {
                         rel="noopener noreferrer"
                         className="hover:text-primary transition-colors"
                     >
-                        {lang === "ar" ? "NexIT Solutions مدعوم بواسطة بنسل استوديو" : "NexIT Solutions Powered by Pencil Studio"}
+                        <span className="inline-flex items-center gap-1.5">
+                            <span>{lang === "ar" ? "NexIT Solutions مدعوم بواسطة" : "NexIT Solutions Powered by"}</span>
+                            <Image src="/pencil-logo.png" alt="Pencil Studio" width={452} height={86} className="h-[14px] w-auto object-contain dark:brightness-0 dark:invert" />
+                        </span>
                     </a>
                 </div>
             </footer>
@@ -98,10 +101,9 @@ export function Footer() {
                             rel="noopener noreferrer"
                             className="flex items-center gap-1.5 pt-1 text-[11px] text-muted-foreground hover:text-primary transition-colors"
                         >
-                            <HeartHandshake className="w-3.5 h-3.5 text-primary" />
-                            <span>
-                                {lang === "ar" ? "NexIT Solutions مدعوم بواسطة بنسل استوديو" : "NexIT Solutions Powered by Pencil Studio"}
-                            </span>
+                            <HeartHandshake className="w-3.5 h-3.5 text-primary shrink-0" />
+                            <span>{lang === "ar" ? "NexIT Solutions مدعوم بواسطة" : "NexIT Solutions Powered by"}</span>
+                            <Image src="/pencil-logo.png" alt="Pencil Studio" width={452} height={86} className="h-4 w-auto object-contain dark:brightness-0 dark:invert" />
                         </a>
                     </div>
 

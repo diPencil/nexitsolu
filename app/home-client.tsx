@@ -4,11 +4,12 @@ import { Button } from "@/components/ui/actions/button"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/navigation/tabs"
 import { GlowingEffect } from "@/components/ui/data-display/glowing-effect"
 import { ArrowRight, CheckCircle2, Server, Smartphone, Cloud, ShieldCheck, Database, Layout, Star, Quote, ArrowUpRight, ChevronLeft, ChevronRight, ShoppingBag, Sparkles, Bot, Heart, Share2 } from "lucide-react"
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState, useRef, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
-import { NexBotAI } from "@/components/chat/nexbot-ai"
+import dynamic from "next/dynamic"
+const NexBotAI = dynamic(() => import("@/components/chat/nexbot-ai").then((m) => m.NexBotAI), { ssr: false })
 import { useSession } from "next-auth/react"
 import { toast } from "sonner"
 import { HeroSection } from "@/components/sections/hero"
@@ -37,7 +38,7 @@ export default function Home() {
   // favorite and share actions as the store, outside the link.
   useEffect(() => {
     if (sessionStatus !== "authenticated") return
-    fetch("/api/favorites")
+    fetch("/api/favorites?ids=1")
       .then(async (res) => {
         if (!res.ok) return
         const data = await res.json()
@@ -84,6 +85,64 @@ export default function Home() {
   const servicesRef = useRef<HTMLDivElement>(null)
   const homeCategoriesScrollRef = useRef<HTMLDivElement>(null)
   const [featuredStoreTab, setFeaturedStoreTab] = useState("all")
+  const [featuredProgress, setFeaturedProgress] = useState({ thumbWidth: 100, offset: 0, progress: 0 })
+
+  const updateFeaturedProgress = (el?: HTMLDivElement | null) => {
+    const carousel = el ?? (document.getElementById(`products-carousel-${featuredStoreTab}`) as HTMLDivElement | null)
+    if (!carousel) return
+    const maxScroll = carousel.scrollWidth - carousel.clientWidth
+    const thumbWidth = carousel.scrollWidth > 0
+      ? Math.min(100, Math.max(8, (carousel.clientWidth / carousel.scrollWidth) * 100))
+      : 100
+    // Chrome/Safari report negative scrollLeft in RTL; abs() normalizes both directions.
+    const progress = maxScroll > 0 ? Math.min(1, Math.abs(carousel.scrollLeft) / maxScroll) : 0
+    const offset = progress * (100 - thumbWidth)
+    setFeaturedProgress((prev) =>
+      Math.abs(prev.thumbWidth - thumbWidth) < 0.01 && Math.abs(prev.offset - offset) < 0.01 && Math.abs(prev.progress - progress) < 0.001
+        ? prev
+        : { thumbWidth, offset, progress }
+    )
+  }
+
+  useEffect(() => {
+    const update = () => updateFeaturedProgress()
+    const raf = requestAnimationFrame(update)
+    window.addEventListener("resize", update)
+    const carousel = document.getElementById(`products-carousel-${featuredStoreTab}`)
+    const observer = carousel && typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null
+    if (carousel && observer) observer.observe(carousel)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener("resize", update)
+      observer?.disconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [featuredStoreTab, products, isProductsLoading, lang])
+
+  const seekFeaturedProgress = (ratio: number, behavior: ScrollBehavior = "smooth") => {
+    const carousel = document.getElementById(`products-carousel-${featuredStoreTab}`) as HTMLDivElement | null
+    if (!carousel) return
+    const maxScroll = carousel.scrollWidth - carousel.clientWidth
+    if (maxScroll <= 0) return
+    const clamped = Math.min(1, Math.max(0, ratio))
+    carousel.scrollTo({ left: (isAr ? -1 : 1) * clamped * maxScroll, behavior })
+  }
+
+  const handleFeaturedTrackPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    if (rect.width <= 0) return
+    let ratio = (event.clientX - rect.left) / rect.width
+    if (isAr) ratio = 1 - ratio
+    seekFeaturedProgress(ratio, event.type === "pointermove" ? "auto" : "smooth")
+  }
+
+  const handleFeaturedTrackKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
+    event.preventDefault()
+    const visualDirection = event.key === "ArrowRight" ? 1 : -1
+    const direction = isAr ? -visualDirection : visualDirection
+    seekFeaturedProgress(featuredProgress.progress + direction * 0.1)
+  }
 
   const scrollJourney = (direction: "left" | "right") => {
     if (journeyRef.current) {
@@ -110,7 +169,7 @@ export default function Home() {
     setIsMounted(true)
     const fetchProducts = async () => {
       try {
-        const res = await fetch("/api/products?page=1&pageSize=100")
+        const res = await fetch("/api/products?page=1&pageSize=48")
         const text = await res.text()
         if (!res.ok) {
           console.error("Failed to fetch products:", res.status, text.slice(0, 200))
@@ -407,11 +466,13 @@ export default function Home() {
                 </div>
               </div>
 
-              {storeTabs.map((tab) => (
+              {storeTabs.filter((tab) => tab.id === featuredStoreTab).map((tab) => (
                 <TabsContent key={tab.id} value={tab.id} className="mt-0 outline-none focus:outline-none">
                   <div className="relative">
-                    <div 
+                    <div
                       id={`products-carousel-${tab.id}`}
+                      data-featured-carousel={tab.id}
+                      onScroll={(event) => updateFeaturedProgress(event.currentTarget)}
                       className="flex gap-4 md:gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-8 pt-4 px-4 -mx-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
                     >
                       {isProductsLoading ? (
@@ -433,7 +494,7 @@ export default function Home() {
                         >
                           <Link href={`/store/${product.id}`} className="relative aspect-square w-full overflow-hidden block">
                             {product.image ? (
-                              <Image src={product.image} alt={lang === "ar" ? product.nameAr || product.name : product.name} fill sizes="(max-width: 768px) 50vw, 280px" onError={(e) => { e.currentTarget.src = "/placeholder.svg" }} className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-80 group-hover:opacity-100" />
+                              <Image unoptimized={typeof product.image === "string" && product.image.startsWith("http")} src={product.image} alt={lang === "ar" ? product.nameAr || product.name : product.name} fill sizes="(max-width: 768px) 50vw, 280px" onError={(e) => { e.currentTarget.src = "/placeholder.svg" }} className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-80 group-hover:opacity-100" />
                             ) : (
                               <div className="absolute inset-0 bg-card flex items-center justify-center">
                                 <ShoppingBag className="w-12 h-12 text-zinc-800 dark:text-muted-foreground" />
@@ -529,11 +590,31 @@ export default function Home() {
             </div>
           )}
 
-          <div className="mt-16 flex justify-center">
-            <div className="flex gap-2">
-              <div className="w-8 h-1 bg-[#0066FF] rounded-full" />
-              <div className="w-2 h-1 bg-muted rounded-full" />
-              <div className="w-2 h-1 bg-muted rounded-full" />
+          <div className="mt-10 flex justify-center px-4">
+            <div
+              role="slider"
+              tabIndex={0}
+              aria-label={lang === "ar" ? "\u062A\u0642\u062F\u0645\u0020\u062A\u0645\u0631\u064A\u0631\u0020\u0627\u0644\u0645\u0646\u062A\u062C\u0627\u062A" : "Featured products scroll progress"}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(featuredProgress.progress * 100)}
+              data-featured-progress-track
+              onPointerDown={(event) => {
+                event.currentTarget.setPointerCapture(event.pointerId)
+                handleFeaturedTrackPointer(event)
+              }}
+              onPointerMove={(event) => {
+                if (event.buttons & 1) handleFeaturedTrackPointer(event)
+              }}
+              onKeyDown={handleFeaturedTrackKey}
+              className="relative h-1 w-48 max-w-full cursor-pointer touch-none rounded-full bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <div
+                data-featured-progress-thumb
+                data-progress={featuredProgress.progress.toFixed(3)}
+                className="absolute top-0 h-1 rounded-full bg-[#0066FF]"
+                style={{ width: `${featuredProgress.thumbWidth}%`, insetInlineStart: `${featuredProgress.offset}%` }}
+              />
             </div>
           </div>
 

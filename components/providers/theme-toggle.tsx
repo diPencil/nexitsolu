@@ -32,8 +32,8 @@ export function ThemeToggle() {
       title={isDark ? t("common.switch_to_light_mode") : t("common.switch_to_dark_mode")}
     >
       <div className="relative w-4 h-4">
-        <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-        <Moon className="absolute top-0 left-0 h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+        <Sun className="h-4 w-4 rotate-0 scale-100 transition-transform duration-200 dark:-rotate-90 dark:scale-0" />
+        <Moon className="absolute top-0 left-0 h-4 w-4 rotate-90 scale-0 transition-transform duration-200 dark:rotate-0 dark:scale-100" />
       </div>
     </button>
   )

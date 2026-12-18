@@ -80,6 +80,11 @@ const nextConfig = {
     ];
   },
   trailingSlash: true,
+  experimental: {
+    // Performance: only compile imported icons/animation
+    // members instead of whole barrels in dev and build.
+    optimizePackageImports: ['lucide-react', 'framer-motion'],
+  },
   webpack: (config) => {
     config.resolve.alias['@'] = __dirname;
     return config;

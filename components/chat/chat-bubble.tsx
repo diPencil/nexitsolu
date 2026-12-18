@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { MessageCircle, X, Send, Loader2, Sparkles, CheckCheck, History, ArrowLeft, Clock } from "lucide-react"
+import { X, Send, Loader2, CheckCheck, History, ArrowLeft, Clock } from "lucide-react"
 import { useSession } from "next-auth/react"
 import { pusherClient } from "@/lib/messaging/pusher-client"
 import { useLanguage } from "@/lib/i18n/i18n-context"
@@ -10,6 +10,7 @@ import { usePathname } from "next/navigation"
 import { toast } from "sonner"
 import { Input } from "@/components/ui/forms/input"
 import Link from "next/link"
+import Image from "next/image"
 
 export function ChatBubble() {
     const { data: session } = useSession()
@@ -212,8 +213,8 @@ export function ChatBubble() {
                                         <ArrowLeft className={`w-5 h-5 ${lang === 'ar' ? 'rotate-180' : ''}`} />
                                     </button>
                                 ) : (
-                                    <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center">
-                                        <Sparkles className="w-6 h-6" />
+                                    <div className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center">
+                                        <Image src="/superfeliz.svg" alt="SuperFeliz" width={32} height={32} className="w-7 h-7 object-contain" />
                                     </div>
                                 )}
                                 <div>
@@ -423,11 +424,11 @@ export function ChatBubble() {
 
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className="relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-[#0066FF] text-primary-foreground shadow-lg shadow-blue-500/25 hover:scale-105 active:scale-95 transition-transform md:h-12 md:w-12"
+                className="relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0066FF] shadow-lg shadow-blue-500/25 hover:scale-105 active:scale-95 transition-transform md:h-12 md:w-12"
                 aria-expanded={isOpen}
                 aria-label={isOpen ? (lang === "ar" ? "إغلاق الدردشة" : "Close chat") : (lang === "ar" ? "فتح الدردشة" : "Open chat")}
             >
-                {isOpen ? <X className="w-5 h-5 md:w-6 md:h-6" /> : <MessageCircle className="w-5 h-5 md:w-6 md:h-6" />}
+                {isOpen ? <X className="w-5 h-5 md:w-6 md:h-6" /> : <Image src="/superfeliz.svg" alt="SuperFeliz" width={32} height={32} className="w-7 h-7 md:w-8 md:h-8 object-contain" />}
             </button>
         </div>
     )

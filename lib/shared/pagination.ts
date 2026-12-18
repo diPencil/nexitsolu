@@ -119,16 +119,20 @@ export function paginatedResponse<T>(
     items: T[],
     total: number,
     params: PaginationParams,
-    summary?: Record<string, unknown>
+    summary?: Record<string, unknown>,
+    headers?: Record<string, string>
 ): NextResponse {
-    return NextResponse.json({
-        items,
-        total,
-        page: params.page,
-        pageSize: params.pageSize,
-        totalPages: Math.max(1, Math.ceil(total / params.pageSize)),
-        ...(summary ? { summary } : {}),
-    });
+    return NextResponse.json(
+        {
+            items,
+            total,
+            page: params.page,
+            pageSize: params.pageSize,
+            totalPages: Math.max(1, Math.ceil(total / params.pageSize)),
+            ...(summary ? { summary } : {}),
+        },
+        headers ? { headers } : undefined
+    );
 }
 
 /**
@@ -139,10 +143,11 @@ export function listResponse<T>(
     items: T[],
     total: number,
     params: PaginationParams,
-    summary?: Record<string, unknown>
+    summary?: Record<string, unknown>,
+    headers?: Record<string, string>
 ): NextResponse {
     if (!params.paginated) {
-        return NextResponse.json(items);
+        return NextResponse.json(items, headers ? { headers } : undefined);
     }
-    return paginatedResponse(items, total, params, summary);
+    return paginatedResponse(items, total, params, summary, headers);
 }
