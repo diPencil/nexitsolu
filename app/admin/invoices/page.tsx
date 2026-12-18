@@ -819,7 +819,7 @@ function AdminInvoicesContent() {
                                 <div className="grid grid-cols-2 gap-8 py-8 border-y border-border">
                                     <div>
                                         <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest mb-4">{lang === 'ar' ? 'مقدم من' : 'From'}</p>
-                                        <p className="font-bold text-lg text-foreground">Nexit Solutions Ltd - Engineering Excellence.</p>
+                                        <p className="font-bold text-lg text-foreground">Nexit Solutions LLC- Engineering Excellence.</p>
                                         <p className="text-[10px] text-muted-foreground mt-1">Operational Zone - Nationwide Coverage</p>
                                         <p className="text-[10px] text-muted-foreground">Cairo, Hurghada & Global</p>
                                         <p className="text-sm text-muted-foreground mt-1 underline">sales@nexitsolu.com</p>

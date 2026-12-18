@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
+import { STORE_CATEGORY_LABELS } from "@/lib/shared/store-categories"
 import { useSession } from "next-auth/react"
 import { useParams, useRouter } from "next/navigation"
 import Image from "next/image"
@@ -22,25 +23,13 @@ import { toast } from "sonner"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { useCart } from "@/lib/cart/cart-context"
 import { CartModal } from "@/components/cart/cart-modal"
+import { NativeSelect } from "@/components/ui/forms/native-select"
 
-// Fallback governorates
-const FALLBACK_ZONES = [
-    { name: "cairo", nameAr: "القاهرة", nameEn: "Cairo", price: 0 },
-    { name: "giza", nameAr: "الجيزة", nameEn: "Giza", price: 0 },
-    { name: "alexandria", nameAr: "الإسكندرية", nameEn: "Alexandria", price: 50 },
-    { name: "red_sea", nameAr: "البحر الأحمر", nameEn: "Red Sea", price: 100 },
-    { name: "hurghada", nameAr: "الغردقة", nameEn: "Hurghada", price: 100 },
-    { name: "sharm_el_sheikh", nameAr: "شرم الشيخ", nameEn: "Sharm El-Sheikh", price: 120 },
-]
+// R2 (A2-24): no invented fallback shipping zones or prices.
+// When the API returns no active zones the page says shipping is
+// unavailable instead of quoting fees the business never set.
 
-const CATEGORIES_MAP: Record<string, any> = {
-    "workstations": { ar: "أجهزة العمل", en: "Workstations" },
-    "laptops":      { ar: "لابتوب",       en: "Laptops" },
-    "accessories":  { ar: "ملحقات",      en: "Accessories" },
-    "networking":   { ar: "شبكات",       en: "Networking" },
-    "software":     { ar: "برمجيات",     en: "Software" },
-    "pcs":          { ar: "أجهزة كمبيوتر", en: "PCS" }
-}
+const CATEGORIES_MAP = STORE_CATEGORY_LABELS
 
 export default function ProductDetailPage() {
     const { lang, t } = useLanguage()
@@ -109,10 +98,17 @@ export default function ProductDetailPage() {
             const res = await fetch(`/api/reviews?productId=${product.id}`)
             if (res.ok) {
                 const data = await res.json()
-                setReviewsCount(data.length)
-                if (data.length > 0) {
-                    const avg = data.reduce((acc: number, r: any) => acc + r.rating, 0) / data.length
+                const list = Array.isArray(data) ? data : []
+                // R2 (A2-25): the header counts approved reviews
+                // only; an author's own pending review must not
+                // move the public average.
+                const approved = list.filter((r: any) => r.status === "APPROVED")
+                setReviewsCount(approved.length)
+                if (approved.length > 0) {
+                    const avg = approved.reduce((acc: number, r: any) => acc + r.rating, 0) / approved.length
                     setAverageRating(Math.round(avg))
+                } else {
+                    setAverageRating(0)
                 }
             }
         } catch (error) {}
@@ -120,9 +116,10 @@ export default function ProductDetailPage() {
 
     const fetchRelatedProducts = async () => {
         try {
-            const res = await fetch("/api/products")
+            const res = await fetch("/api/products?page=1&pageSize=100")
             if (res.ok) {
-                const allProducts = await res.json()
+                const payload = await res.json()
+                const allProducts = Array.isArray(payload) ? payload : (payload?.items ?? [])
                 // 1. Try exact/case-insensitive category match
                 let related = allProducts.filter((p: any) => 
                     p.id !== product.id && 
@@ -152,8 +149,9 @@ export default function ProductDetailPage() {
         fetch("/api/admin/shipping")
             .then(res => res.json())
             .then(data => {
-                const activeZones = data.filter((z: any) => z.isActive)
-                setZones(activeZones.length > 0 ? activeZones : FALLBACK_ZONES)
+                const list = Array.isArray(data) ? data : []
+                const activeZones = list.filter((z: any) => z.isActive)
+                setZones(activeZones)
                 
                 // Check if there's a saved zone in localStorage
                 const savedZoneName = localStorage.getItem('nexit_shipping_city')
@@ -162,7 +160,7 @@ export default function ProductDetailPage() {
                     if (zone) setSelectedZone(zone)
                 }
             })
-            .catch(() => setZones(FALLBACK_ZONES))
+            .catch(() => setZones([]))
     }, [])
 
     useEffect(() => {
@@ -234,7 +232,9 @@ export default function ProductDetailPage() {
         } catch (error) {}
     }
 
-    const toggleFavorite = async () => {
+    const [relatedFavorites, setRelatedFavorites] = useState<string[]>([])
+
+    const toggleFavoriteFor = async (productId: string) => {
         if (status !== "authenticated") {
             router.push("/login")
             return
@@ -243,14 +243,35 @@ export default function ProductDetailPage() {
             const res = await fetch("/api/favorites", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ productId: product.id })
+                body: JSON.stringify({ productId })
             })
-            if (res.ok) {
-                const data = await res.json()
+            if (!res.ok) throw new Error("toggle failed")
+            const data = await res.json()
+            if (product && productId === product.id) {
                 setIsFavorite(data.status === 'added')
                 toast.success(data.status === 'added' ? t("store.added_to_favorites") : t("store.removed_from_favorites"))
+            } else {
+                setRelatedFavorites(prev =>
+                    data.status === 'added'
+                        ? [...prev, productId]
+                        : prev.filter(id => id !== productId)
+                )
             }
-        } catch (error) {}
+        } catch (error) {
+            toast.error(t("common.load_failed"))
+        }
+    }
+
+    const toggleFavorite = () => toggleFavoriteFor(product.id)
+
+    const shareProduct = async (productId: string) => {
+        const url = `${window.location.origin}/store/${productId}`
+        try {
+            await navigator.clipboard.writeText(url)
+            toast.success(t("store.link_copied"))
+        } catch {
+            toast.error(t("store.copy_failed"))
+        }
     }
 
     const toggleWishlist = async () => {
@@ -264,12 +285,13 @@ export default function ProductDetailPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ productId: product.id })
             })
-            if (res.ok) {
-                const data = await res.json()
-                setIsWishlisted(data.status === 'added')
-                toast.success(data.status === 'added' ? t("store.added_to_wishlist") : t("store.removed_from_wishlist"))
-            }
-        } catch (error) {}
+            if (!res.ok) throw new Error("toggle failed")
+            const data = await res.json()
+            setIsWishlisted(data.status === 'added')
+            toast.success(data.status === 'added' ? t("store.added_to_wishlist") : t("store.removed_from_wishlist"))
+        } catch (error) {
+            toast.error(t("common.load_failed"))
+        }
     }
 
     const handleShare = async () => {
@@ -311,25 +333,27 @@ export default function ProductDetailPage() {
             price: product.price,
             discountPrice: product.discountPrice,
             image: product.image,
-            stock: product.stock || 99
+            stock: product.stock ?? 0
         }, qty)
         toast.success(t("store.add_to_cart_success"))
     }
 
     const handleBuyNow = () => {
         if (!product) return
-        const buyNowData = encodeURIComponent(JSON.stringify({
-            id: product.id,
-            name: product.name,
-            nameAr: product.nameAr,
-            price: product.price,
-            discountPrice: product.discountPrice,
-            image: product.image,
-            stock: product.stock || 99,
-            quantity: qty,
-            city: selectedZone?.name
-        }))
-        router.push(`/store/checkout?buyNow=${buyNowData}`)
+        if (!product.stock || product.stock <= 0) {
+            toast.error(t("store.out_of_stock"))
+            return
+        }
+        // Only id, quantity, and the chosen shipping city travel
+        // in the URL (A2-01). Checkout refetches the product, so
+        // the summary price and stock are always the live ones,
+        // and the selected quantity is honoured.
+        const params = new URLSearchParams({
+            buyNowId: String(product.id),
+            qty: String(Math.max(1, Math.min(qty, product.stock))),
+        })
+        if (selectedZone?.name) params.set("city", selectedZone.name)
+        router.push(`/store/checkout?${params.toString()}`)
     }
 
     if (isLoading) {
@@ -380,17 +404,19 @@ export default function ProductDetailPage() {
                 </Link>
 
                     {/* Main Product Layout */}
-                    <div className={`grid grid-cols-1 lg:grid-cols-2 gap-y-8 lg:gap-x-12 xl:gap-x-20 items-start ${lang === 'ar' ? 'dir-rtl' : 'dir-ltr'}`}>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-y-8 lg:gap-x-12 xl:gap-x-20 items-start">
                         
                         {/* 1. Header Block */}
-                        <div className={`flex flex-col space-y-6 lg:col-start-2 lg:row-start-1 ${lang === 'ar' ? 'text-right' : 'text-left'}`}>
+                        <div className={`flex flex-col space-y-6 lg:col-start-2 lg:row-start-1 text-start`}>
                             <div>
                                 <div className="flex items-center justify-between mb-4">
                                     <p className="text-[#0066FF] font-black text-[10px] uppercase tracking-[0.2em]">
                                         {categoryTitle}
                                     </p>
-                                    <div
-                                        className="flex items-center gap-4 group cursor-pointer"
+                                    <button
+                                        type="button"
+                                        aria-label={t("store.reviews")}
+                                        className="flex items-center gap-4 group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-lg"
                                         onClick={() => {
                                             setExtraTab("reviews")
                                             scrollToProductExtra()
@@ -410,7 +436,7 @@ export default function ProductDetailPage() {
                                             <Eye className="w-3 h-3 text-orange-500" />
                                             <span>{product.views || 0} {t("store.views")}</span>
                                         </div>
-                                    </div>
+                                    </button>
                                 </div>
 
                                 <div className="flex items-start justify-between gap-8">
@@ -419,13 +445,13 @@ export default function ProductDetailPage() {
                                     </h1>
 
                                     <div className="flex items-center gap-2 shrink-0">
-                                        <button onClick={() => setIsCartOpen(true)} className="w-12 h-12 rounded-2xl bg-card border border-border flex items-center justify-center text-muted-foreground hover:border-[#0066FF] hover:text-[#0066FF] transition-all relative group/cart">
+                                        <button type="button" aria-label={t("common.cart")} onClick={() => setIsCartOpen(true)} className="w-12 h-12 rounded-2xl bg-card border border-border flex items-center justify-center text-muted-foreground hover:border-[#0066FF] hover:text-[#0066FF] transition-all relative group/cart">
                                             <ShoppingCart className="w-5 h-5" />
-                                            {cartItem && <span className="absolute top-3 right-3 w-2 h-2 bg-[#0066FF] rounded-full border-2 border-border" />}
+                                            {cartItem && <span className="absolute top-3 inset-e-3 w-2 h-2 bg-[#0066FF] rounded-full border-2 border-border" />}
                                         </button>
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
-                                                <button className="w-12 h-12 rounded-2xl bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-all">
+                                                <button type="button" aria-label={t("common.menu")} className="w-12 h-12 rounded-2xl bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-all">
                                                     <MoreVertical className="w-5 h-5" />
                                                 </button>
                                             </DropdownMenuTrigger>
@@ -448,15 +474,31 @@ export default function ProductDetailPage() {
                                 </div>
                             </div>
 
-                            <div className={`flex items-baseline gap-4 pt-2 ${lang === 'ar' ? 'justify-start' : 'justify-start'}`}>
-                                <span className="text-4xl md:text-5xl font-medium text-foreground tracking-tight">
-                                    {(product.discountPrice || product.price) + (selectedZone?.price || 0)} {t("store.currency")}
-                                </span>
-                                {hasDiscount && (
-                                    <span className="text-xl text-muted-foreground line-through">
-                                        {product.price + (selectedZone?.price || 0)} {t("store.currency")}
+                            {/* R2 (A2-24): unit price and shipping
+                                are separate labelled lines; the old
+                                headline silently folded the zone fee
+                                into the price and checkout added it
+                                again. */}
+                            <div className="pt-2">
+                                <div className="flex items-baseline gap-4">
+                                    <span className="text-4xl md:text-5xl font-medium text-foreground tracking-tight">
+                                        {product.discountPrice || product.price} {t("store.currency")}
                                     </span>
-                                )}
+                                    {hasDiscount && (
+                                        <span className="text-xl text-muted-foreground line-through">
+                                            {product.price} {t("store.currency")}
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="mt-2 text-sm text-muted-foreground">
+                                    {t("common.unit_price")}
+                                    {" · "}
+                                    {zones.length === 0
+                                        ? t("common.shipping_unavailable")
+                                        : selectedZone
+                                          ? `${t("common.shipping")}: ${selectedZone.price} ${t("store.currency")}`
+                                          : t("common.shipping_calculated")}
+                                </p>
                             </div>
                         </div>
 
@@ -475,13 +517,14 @@ export default function ProductDetailPage() {
                                 <Image
                                     src={mainImage || product.image || "/placeholder.svg"}
                                     alt={name}
-                                    fill
+                                    fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                                    onError={(e) => { e.currentTarget.src = "/placeholder.svg" }}
                                     className="object-cover p-4 group-hover:scale-105 transition-transform duration-700 relative z-10 pointer-events-none"
                                     priority
                                 />
                                 <div className={`absolute top-6 ${lang === 'ar' ? 'left-6' : 'right-6'} flex gap-2 z-20 pointer-events-none`}>
                                     <span className="px-4 py-1.5 bg-[#0066FF] rounded-full text-xs font-black uppercase tracking-widest text-foreground shadow-[0_0_20px_rgba(0,102,255,0.4)]">
-                                        {lang === 'ar' && product.tag === 'NEW' ? t("store.tags.new") : (t(`store.tags.${(product.tag || 'NEW').toLowerCase()}`) || (product.tag || 'NEW'))}
+                                        {(() => { const rawTag = product.tag || 'NEW'; const key = `store.tags.${rawTag.toLowerCase()}`; const translated = t(key); return translated === key ? rawTag : translated; })()}
                                     </span>
                                     {hasDiscount && (
                                         <span className="px-4 py-1.5 bg-red-500 rounded-full text-xs font-black uppercase tracking-widest text-foreground shadow-[0_0_20px_rgba(239,68,68,0.4)]">
@@ -496,10 +539,13 @@ export default function ProductDetailPage() {
                                     {galleryImages.map((img: string, i: number) => (
                                         <button
                                             key={i}
+                                            type="button"
+                                            aria-label={`${t("common.view_image")} ${i + 1}`}
+                                            aria-pressed={mainImage === img}
                                             onClick={() => setMainImage(img)}
                                             className={`relative w-24 h-24 rounded-2xl bg-card border overflow-hidden shrink-0 transition-all ${mainImage === img ? 'border-[#0066FF] ring-2 ring-[#0066FF]/20 scale-95' : 'border-border opacity-50 hover:opacity-100 hover:border-white/20'}`}
                                         >
-                                            <Image src={img} alt={`${name} ${i}`} fill className="object-cover p-2" />
+                                            <Image src={img} alt={`${name} ${i + 1}`} fill sizes="96px" onError={(e) => { e.currentTarget.src = "/placeholder.svg" }} className="object-cover p-2" />
                                         </button>
                                     ))}
                                 </div>
@@ -507,7 +553,7 @@ export default function ProductDetailPage() {
                         </div>
 
                         {/* 3. Details Block (Description, Features, Buy) */}
-                        <div className={`flex flex-col space-y-6 lg:col-start-2 lg:row-start-2 ${lang === 'ar' ? 'text-right' : 'text-left'}`}>
+                        <div className={`flex flex-col space-y-6 lg:col-start-2 lg:row-start-2 text-start`}>
                             <div className="prose prose-invert max-w-none text-muted-foreground leading-relaxed bg-secondary p-6 rounded-3xl border border-border w-full">
                                 <h3 className="text-foreground font-bold mb-2 text-sm uppercase tracking-widest">
                                     {t("store.description")}
@@ -531,26 +577,28 @@ export default function ProductDetailPage() {
                                     <div className={`flex items-center gap-3 p-4 rounded-2xl bg-card border transition-all ${selectedZone ? 'border-primary/50 ring-1 ring-primary/20' : 'border-border'}`}>
                                         <MapPin className={`w-5 h-5 ${selectedZone ? 'text-[#0066FF]' : 'text-muted-foreground/70'}`} />
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest leading-none mb-1">
+                                            <label htmlFor="product-shipping-zone" className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest leading-none mb-1">
                                                 {t("store.shipping_zone")}
-                                            </p>
-                                            <select 
+                                            </label>
+                                            <NativeSelect
+                                                id="product-shipping-zone"
+                                                disabled={zones.length === 0}
                                                 onChange={(e) => {
                                                     const zone = zones.find(z => z.name === e.target.value)
                                                     setSelectedZone(zone || null)
                                                     if (zone) localStorage.setItem('nexit_shipping_city', zone.name)
                                                     else localStorage.removeItem('nexit_shipping_city')
                                                 }}
-                                                className={`w-full bg-transparent text-sm font-black text-foreground focus:outline-none appearance-none cursor-pointer ${lang === 'ar' ? 'pl-4' : 'pr-4'}`}
+                                                className="w-full bg-transparent text-sm font-black text-foreground appearance-none cursor-pointer pe-4 disabled:cursor-not-allowed disabled:opacity-60"
                                                 value={selectedZone?.name || ""}
                                             >
-                                                <option value="" className="bg-card text-muted-foreground/70">{t("store.select_governorate")}</option>
+                                                <option value="" className="bg-card text-muted-foreground/70">{zones.length === 0 ? t("common.shipping_unavailable") : t("store.select_governorate")}</option>
                                                 {zones.map(z => (
                                                     <option key={z.name} value={z.name} className="bg-card text-foreground">
                                                         {lang === 'ar' ? z.nameAr : z.nameEn} ({z.price} {t("store.currency")})
                                                     </option>
                                                 ))}
-                                            </select>
+                                            </NativeSelect>
                                         </div>
                                         <ChevronDown className="w-3.5 h-3.5 text-muted-foreground/70 group-hover/ship:translate-y-0.5 transition-transform" />
                                     </div>
@@ -573,11 +621,11 @@ export default function ProductDetailPage() {
                                 <div className="flex items-center gap-3">
                                     <p className="text-sm font-bold text-muted-foreground">{t("store.quantity")}</p>
                                     <div className="flex items-center gap-1 bg-card border border-border rounded-xl overflow-hidden">
-                                        <button onClick={() => setQty(q => Math.max(1, q - 1))} className="w-9 h-9 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
+                                        <button type="button" aria-label={t("common.decrease_quantity")} disabled={qty <= 1} onClick={() => setQty(q => Math.max(1, q - 1))} className="w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
                                             <Minus className="w-3.5 h-3.5" />
                                         </button>
-                                        <span className="w-10 text-center text-sm font-bold text-foreground">{qty}</span>
-                                        <button onClick={() => setQty(q => Math.min(product.stock || 99, q + 1))} className="w-9 h-9 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
+                                        <span className="w-10 text-center text-sm font-bold text-foreground" aria-label={t("common.quantity")}>{qty}</span>
+                                        <button type="button" aria-label={t("common.increase_quantity")} disabled={qty >= (product.stock ?? 0)} onClick={() => setQty(q => Math.min(product.stock ?? 0, q + 1))} className="w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all">
                                             <Plus className="w-3.5 h-3.5" />
                                         </button>
                                     </div>
@@ -621,7 +669,16 @@ export default function ProductDetailPage() {
                             <button
                                 type="button"
                                 role="tab"
+                                id="product-tab-description"
+                                aria-controls="product-panel-description"
                                 aria-selected={extraTab === "description"}
+                                tabIndex={extraTab === "description" ? 0 : -1}
+                                onKeyDown={(e) => {
+                                    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                                        setExtraTab("reviews")
+                                        document.getElementById("product-tab-reviews")?.focus()
+                                    }
+                                }}
                                 onClick={() => {
                                     setExtraTab("description")
                                     scrollToProductExtra()
@@ -637,7 +694,16 @@ export default function ProductDetailPage() {
                             <button
                                 type="button"
                                 role="tab"
+                                id="product-tab-reviews"
+                                aria-controls="product-panel-reviews"
                                 aria-selected={extraTab === "reviews"}
+                                tabIndex={extraTab === "reviews" ? 0 : -1}
+                                onKeyDown={(e) => {
+                                    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                                        setExtraTab("description")
+                                        document.getElementById("product-tab-description")?.focus()
+                                    }
+                                }}
                                 onClick={() => {
                                     setExtraTab("reviews")
                                     scrollToProductExtra()
@@ -654,8 +720,10 @@ export default function ProductDetailPage() {
 
                         {extraTab === "description" && (
                             <div
-                                className={`rounded-3xl border border-border bg-white/3 p-6 md:p-8 ${lang === "ar" ? "text-right" : "text-left"}`}
+                                className="rounded-3xl border border-border bg-white/3 p-6 md:p-8 text-start"
                                 role="tabpanel"
+                                id="product-panel-description"
+                                aria-labelledby="product-tab-description"
                             >
                                 {longDescription ? (
                                     <div className="text-muted-foreground leading-relaxed whitespace-pre-wrap text-sm md:text-base">
@@ -670,7 +738,7 @@ export default function ProductDetailPage() {
                         )}
 
                         {extraTab === "reviews" && (
-                            <div className="scroll-mt-32" id="reviews-section" role="tabpanel">
+                            <div className="scroll-mt-32" id="product-panel-reviews" role="tabpanel" aria-labelledby="product-tab-reviews">
                                 <ReviewsSection productId={product.id} embedded />
                             </div>
                         )}
@@ -704,8 +772,9 @@ export default function ProductDetailPage() {
                                             {p.image ? (
                                                 <Image 
                                                     src={p.image} 
-                                                    alt={p.name} 
-                                                    fill 
+                                                    alt={lang === "ar" ? p.nameAr || p.name : p.name}
+                                                    onError={(e) => { e.currentTarget.src = "/placeholder.svg" }}
+                                                    fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw" 
                                                     className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-80 group-hover:opacity-100" 
                                                 />
                                             ) : (
@@ -714,7 +783,7 @@ export default function ProductDetailPage() {
                                                 </div>
                                             )}
                                             
-                                            <div className={`absolute top-4 ${lang === 'ar' ? 'right-4' : 'left-4'}`}>
+                                            <div className="absolute top-4 inset-s-4">
                                                 <span className="px-3 py-1 bg-[#0066FF] rounded-full text-[10px] uppercase font-bold text-foreground shadow-lg">
                                                     {(() => {
                                                         const s = (p.category || "").toLowerCase()
@@ -725,17 +794,30 @@ export default function ProductDetailPage() {
                                                 </span>
                                             </div>
 
-                                            <div className={`absolute top-4 ${lang === "ar" ? "left-4" : "right-4"} flex flex-col gap-2 opacity-0 group-hover:opacity-100 translate-y-[-10px] group-hover:translate-y-0 transition-all duration-300`}>
-                                                <button className="p-2 backdrop-blur-md border bg-card/80 border-border text-foreground hover:bg-[#0066FF] hover:border-[#0066FF] rounded-full transition-all">
-                                                    <Heart className="w-4 h-4" />
-                                                </button>
-                                                <button className="p-2 bg-card/80 backdrop-blur-md border border-border rounded-full text-foreground hover:bg-[#0066FF] hover:border-[#0066FF] transition-all">
-                                                    <Share2 className="w-4 h-4" />
-                                                </button>
-                                            </div>
                                         </Link>
+                                        {/* R2 (A2-10): related-card actions
+                                            work and live outside the link. */}
+                                        <div className="absolute top-4 inset-e-4 flex flex-col gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-all duration-300 z-10">
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleFavoriteFor(p.id)}
+                                                aria-label={relatedFavorites.includes(p.id) ? t("common.remove_from_favorites") : t("common.add_to_favorites")}
+                                                aria-pressed={relatedFavorites.includes(p.id)}
+                                                className={`min-h-10 min-w-10 flex items-center justify-center backdrop-blur-md border rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${relatedFavorites.includes(p.id) ? "bg-[#0066FF] border-primary text-primary-foreground" : "bg-card/80 border-border text-foreground hover:bg-[#0066FF] hover:border-[#0066FF]"}`}
+                                            >
+                                                <Heart className={`w-4 h-4 ${relatedFavorites.includes(p.id) ? "fill-current" : ""}`} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => shareProduct(p.id)}
+                                                aria-label={t("common.share")}
+                                                className="min-h-10 min-w-10 flex items-center justify-center bg-card/80 backdrop-blur-md border border-border rounded-full text-foreground hover:bg-[#0066FF] hover:border-[#0066FF] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                            >
+                                                <Share2 className="w-4 h-4" />
+                                            </button>
+                                        </div>
 
-                                        <div className={`p-3 md:p-6 flex flex-col grow justify-between ${lang === 'ar' ? 'text-right' : 'text-left'}`}>
+                                        <div className={`p-3 md:p-6 flex flex-col grow justify-between text-start`}>
                                             <div>
                                                 <Link href={`/store/${p.id}`}>
                                                     <h3 className="text-sm md:text-base font-bold text-foreground mb-1 md:mb-2 line-clamp-1 hover:text-[#0066FF] transition-colors">
@@ -759,16 +841,16 @@ export default function ProductDetailPage() {
                                                     )}
                                                 </div>
                                                 <div className="flex gap-1 md:gap-2">
-                                                    <Link href={`/store/${p.id}`} className="flex-1">
-                                                        <Button variant="outline" className="w-full rounded-lg md:rounded-xl border-border h-8 md:h-10 text-[8px] md:text-[10px] font-black hover:bg-white hover:border-white hover:text-[#0066FF] transition-all px-0">
+                                                    <Button asChild variant="outline" className="flex-1 rounded-lg md:rounded-xl border-border h-8 md:h-10 text-[8px] md:text-[10px] font-black hover:bg-white hover:border-white hover:text-[#0066FF] transition-all px-0">
+                                                        <Link href={`/store/${p.id}`}>
                                                             {t("store.view")}
-                                                        </Button>
-                                                    </Link>
-                                                    <Link href={`/store/checkout?buyNow=${encodeURIComponent(JSON.stringify(p))}`} className="flex-1">
-                                                        <Button className="w-full rounded-lg md:rounded-xl bg-[#0066FF] h-8 md:h-10 text-[8px] md:text-[10px] font-black hover:bg-white hover:text-[#0066FF] transition-all px-0">
+                                                        </Link>
+                                                    </Button>
+                                                    <Button asChild className="flex-1 rounded-lg md:rounded-xl bg-[#0066FF] h-8 md:h-10 text-[8px] md:text-[10px] font-black hover:bg-white hover:text-[#0066FF] transition-all px-0">
+                                                        <Link href={`/store/checkout?buyNowId=${encodeURIComponent(p.id)}&qty=1`}>
                                                             {t("store.buy")}
-                                                        </Button>
-                                                    </Link>
+                                                        </Link>
+                                                    </Button>
                                                 </div>
                                             </div>
                                         </div>
@@ -807,7 +889,7 @@ export default function ProductDetailPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary product image URLs */}
                 <img
                     src={lightboxUrl}
-                    alt=""
+                    alt={name}
                     className="max-h-[85vh] max-w-full w-auto object-contain rounded-lg shadow-2xl"
                     onClick={(e) => e.stopPropagation()}
                 />

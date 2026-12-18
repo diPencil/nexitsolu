@@ -10,6 +10,8 @@ Checks (stdlib only):
   c) governance docs are English (no Arabic-script characters)
   d) docs/tooling/skills.lock.json parses; vendored skill paths exist and
      match the pinned HEAD when .git is present (warn-only otherwise)
+  e) literal public asset references in app/, components/, and lib/
+     exist under public/ (R2, A2-08)
 
 Exit code is non-zero if any check FAILs. WARNs are reported, not hidden.
 """
@@ -146,12 +148,38 @@ def check_skills_lock():
                f"head={head[:12]} lock={skill['commit'][:12]}")
 
 
+ASSET_RE = re.compile(
+    r'["\'`](/[A-Za-z0-9_./%()&-]+\.(?:png|jpg|jpeg|webp|svg|mp4|json))["\'`]'
+)
+
+
+def check_public_assets():
+    referenced = set()
+    for folder in ("app", "components", "lib"):
+        base = ROOT / folder
+        if not base.is_dir():
+            continue
+        for path in base.rglob("*"):
+            if path.suffix not in (".ts", ".tsx"):
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            referenced.update(ASSET_RE.findall(text))
+    missing = sorted(
+        ref for ref in referenced
+        if not (ROOT / "public" / ref.lstrip("/")).is_file()
+    )
+    report(not missing, "referenced public assets exist",
+           f"{len(referenced)} references checked"
+           + ("; missing: " + ", ".join(missing) if missing else ""))
+
+
 def main():
     print(f"verify-project: root={ROOT}")
     check_required()
     check_links()
     check_english()
     check_skills_lock()
+    check_public_assets()
     print(f"RESULT: {'FAIL' if failures else 'PASS'} "
           f"({len(failures)} failures, {len(warnings)} warnings)")
     return 1 if failures else 0

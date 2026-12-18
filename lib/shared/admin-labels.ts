@@ -13,6 +13,10 @@ export function currencyLabel(lang: AdminLang): string {
 }
 
 const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
+    // R3 (C2-03): this map mirrors lib/shared/status-transitions.
+    // Every status in that table has a label here; CONFIRMED,
+    // PARTIALLY_PAID, NEW, and INACTIVE are legacy display values
+    // kept so old stored rows never render as raw codes.
     // Orders
     PENDING: { en: "Pending", ar: "معلق" },
     CONFIRMED: { en: "Confirmed", ar: "مؤكد" },
@@ -33,9 +37,12 @@ const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
     NEW: { en: "New", ar: "جديد" },
     REVIEWED: { en: "Reviewed", ar: "تمت المراجعة" },
     CONVERTED: { en: "Converted", ar: "تم التحويل" },
+    QUOTED: { en: "Quoted", ar: "تم التسعير" },
+    HIDDEN: { en: "Hidden", ar: "مخفي" },
     // Users and subscriptions
     ACTIVE: { en: "Active", ar: "نشط" },
     BLOCKED: { en: "Blocked", ar: "محظور" },
+    PENDING_VERIFICATION: { en: "Pending verification", ar: "بانتظار التحقق" },
     INACTIVE: { en: "Inactive", ar: "غير نشط" },
     ENDED: { en: "Ended", ar: "منتهي" },
     // Support, contact, managed IT

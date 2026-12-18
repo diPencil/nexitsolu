@@ -54,13 +54,17 @@ Append an entry to the Delivery Record below and finish
 results, evidence location, remaining blockers. Report honestly what was
 not verified.
 
-## Type-check baseline (2026-12-17)
+## Type-check baseline (updated 2026-12-18, R3)
 
-`tsc --noEmit` on the current tree reports exactly **3 pre-existing
-errors** (profile dashboard section comparison TS2367,
-`components/sections/tools.tsx` TS2304, `lib/activity/activity-log.ts`
-TS2322). New work must introduce **zero** new errors; fixing baseline errors
-is welcome inside an approved task and updates this section.
+`tsc --noEmit` on the current tree reports exactly **1 pre-existing
+error** (profile dashboard section comparison TS2367). The original
+3-error baseline from 2026-12-17 shrank during the re-review fixes:
+the dead `components/sections/tools.tsx` was deleted in R3, the
+`lib/activity/activity-log.ts` error cleared with dependency updates,
+and a profile `useState` typing error was fixed. New work must
+introduce **zero** new errors; fixing the last baseline error is
+welcome inside an approved task and would allow removing
+`typescript.ignoreBuildErrors`.
 
 ## Risk Register (open risks, from the 2026-12-17 audit)
 
@@ -77,20 +81,20 @@ credentials when closing them.
 | R-04 | Critical | `GET /api/admin/stats` has no auth: leaks revenue, customer data, password hashes | `app/api/admin/stats/route.ts` | Closed 2026-12-17 (ADMIN session check + safe selects) |
 | R-05 | Critical | Hardcoded default passwords: production admin bootstrap fallback, local create-admin script, admin-created users, guest managed-IT accounts (also present in client bundle) | `lib/auth/ensure-default-admin.ts`, `create-admin.mjs`, `app/api/admin/customers/route.ts`, `app/services/managed-it/` | Closed 2026-12-17 (no hardcoded/default passwords in code; rotation still required, see task report) |
 | R-06 | Critical | Fallback MySQL connection string with embedded credentials | `prisma.config.ts` | Closed 2026-12-17 (env-only DATABASE_URL; rotation still required if fallback was real) |
-| R-07 | Critical | Pusher public channels including fixed `admin-messages`: anyone with the public key can eavesdrop support messages | `lib/messaging/pusher.ts`, `app/api/messages/route.ts` | Closed 2026-12-17 (private channels + /api/pusher/auth) |
+| R-07 | Critical | Pusher public channels including fixed `admin-messages`: anyone with the public key can eavesdrop support messages | `lib/messaging/pusher-server.ts`, `lib/messaging/pusher-client.ts`, `app/api/messages/route.ts` | Closed 2026-12-17 (private channels + /api/pusher/auth) |
 | R-08 | High | Password hashes returned in API responses (register, corporate register, profile update, admin customers/quotations) | `app/api/register/`, `app/api/corporate/register/`, `app/api/profile/update/`, `app/api/admin/customers/`, `app/api/admin/quotations/` | Closed 2026-12-17 (SAFE_USER_SELECT everywhere user objects return) |
 | R-09 | High | Public order tracking by enumerable sequential order number leaks name/phone/address/payment data | `app/api/orders/track/[id]/route.ts`, `app/api/orders/route.ts` | Closed 2026-12-17 (session + ownership required, 404 for non-owners) |
 | R-10 | High | Guest managed-IT submission creates accounts with a shared known password / attaches to existing accounts by email (pre-hijacking) | `app/api/managed-it/route.ts` | Closed 2026-12-17 (no attach-by-email; random unknown guest password; no auto-login) |
 | R-11 | High | Stale JWT authorization: blocked or demoted users keep access until token expiry (up to 30 days) | `lib/auth/auth.ts` | Mitigated 2026-12-17 (JWT role/status refresh every 5 min; blocked users lose role, full session revocation still open) |
 | R-12 | High | No rate limiting anywhere (login, public forms, AI chat cost abuse) | whole `app/api/` | Mitigated 2026-12-18 Phase 3 (in-memory limits on login failures, public forms, register, AI chat; single-process only, shared store still open for multi-instance) |
-| R-13 | High | Build runs `prisma db push --accept-data-loss`; no migrations; SQLite/LibSQL remnants vs MySQL runtime | `package.json`, `prisma/`, `lib/db/` | Partially mitigated 2026-12-18 Phase 3 (build no longer runs db push or touches the DB; migrations and SQLite/LibSQL remnants remain Phase 4) |
+| R-13 | High | Build runs `prisma db push --accept-data-loss`; no migrations; SQLite/LibSQL remnants vs MySQL runtime | `package.json`, `prisma/`, `lib/db/` | Partially mitigated 2026-12-18 (build and server start no longer run db push; SQLite and LibSQL remnants removed in R3; migrations baseline remains Phase 4, plan written) |
 | R-14 | Medium | SMTP TLS verification disabled; smtp-test endpoint exposes mail config details | `lib/messaging/mail.ts`, `app/api/admin/smtp-test/route.ts` | Closed 2026-12-17 (TLS verification on; smtp-test returns no password data; owner must verify SMTP cert) |
-| R-15 | Medium | Validation gaps: zod unused, unvalidated statuses/ratings/amounts, mass assignment in admin quotation PATCH, HTML injection into emails, Gemini key in URL | `app/api/`, `lib/messaging/mail.ts`, `app/api/ai/chat/` | Mitigated 2026-12-18 Phase 3 for admin routes and touched public forms (zod allowlists, field errors, mass assignment stripped); untouched customer routes and the Gemini key placement remain open |
+| R-15 | Medium | Validation gaps: zod unused, unvalidated statuses/ratings/amounts, mass assignment in admin quotation PATCH, HTML injection into emails, Gemini key in URL | `app/api/`, `lib/messaging/mail.ts`, `app/api/ai/chat/` | Mitigated 2026-12-18 (zod allowlists and field errors across admin and customer routes through R2 and R3; Gemini key moved to a header in R0; product, review, and cart validation completed in R3) |
 | R-16 | Medium | Quotation requests from the website are stored but never read by any admin page (lost leads); no quotation-to-invoice or order-to-invoice conversion | `app/api/quotations/request/`, `app/admin/quotations/` | Closed 2026-12-18 Phase 2 (lead surface, badge, notification, request to quotation to invoice to order conversion) |
 | R-17 | Medium | Subscriptions are manual records: no billing, renewal, or expiry automation; dashboard revenue includes unpaid PENDING orders | `app/admin/subscriptions/`, `app/api/admin/stats/route.ts` | Partially mitigated 2026-12-18 (revenue is collected only; renewal and expiry on read; automated billing needs owner decision) |
 | R-18 | Medium | Dual inconsistent checkout paths; manual payment to a hardcoded phone number; client-sent money figures (server re-pricing exists for orders) | `app/store/cart/`, `app/store/checkout/` | Partially mitigated 2026-12-18 Phase 2 (single checkout path, idempotency key, honest cash on delivery; manual payment flow unchanged) |
 | R-19 | Medium | Broken links (mobile menu, home About, 3 of 6 it-accelerators cards 404), missing i18n keys rendering raw, inconsistent marketing numbers and domains | `components/layout/`, `app/page.tsx`, `locales/` | Partially mitigated 2026-12-18 Phase 5 (missing i18n keys added, EN and AR key sets identical; broken links and marketing numbers still need a separate content pass) |
-| R-20 | Medium | No tests, no CI, `ignoreBuildErrors`, 3 baseline tsc errors, `framer-motion` not a direct dependency, money stored as Float | `package.json`, `next.config.mjs`, `prisma/schema.prisma` | Open |
+| R-20 | Medium | No tests, no CI, `ignoreBuildErrors`, 1 baseline tsc error, money stored as Float | `package.json`, `next.config.mjs`, `prisma/schema.prisma` | Partially mitigated 2026-12-18 (framer-motion is a direct dependency, lint and typecheck scripts run, baseline down to 1 error; tests, CI, Decimal money remain Phase 4 and owner decisions) |
 | R-21 | Low | Dead controls and duplication: footer newsletter, hosting Activate buttons, favorites vs wishlist duplication, ~31 copy-paste service pages, 41 unused ui primitives kept by decision | `components/layout/footer.tsx`, `app/services/hosting-vps/`, `components/ui/` | Partially mitigated 2026-12-18 Phase 5 (admin dead controls wired or made honest; footer newsletter, hosting Activate, favorites vs wishlist, and service page duplication remain) |
 
 ## Delivery Record
@@ -365,3 +369,81 @@ credentials when closing them.
 - Left uncommitted for owner review. Email delivery remains
   unverified and best effort; guest conversion still needs an
   existing customer account.
+
+### 2026-12-18, NexBot local-first answers and supervised learning
+- 81 bilingual intents (44 FAQ, 31 detail services, 6 categories)
+  from the shared service catalog and real site facts, Arabic and
+  English normalization matcher with confidence, dynamic database
+  answers for subscription plans and store categories, Gemini as
+  fallback only under the re-review caps, AI answer cache, and
+  suggestion chips initially and after answers.
+- Supervised learning without schema change: fallback questions
+  logged PII-stripped in ActivityLog, admin NexBot learning page
+  with stats and approve or dismiss, approved answers served
+  locally. Runtime verified 16/16 known questions local with zero
+  Gemini calls, unknown logged, approved, repeat answered approved,
+  marker data cleaned. Provider error path verified; successful
+  provider answer not proven in this environment.
+- Detail: [tasks/2026-12-18-nexbot-local-first/report.md](tasks/2026-12-18-nexbot-local-first/report.md).
+  Left uncommitted for joint owner review.
+
+### 2026-12-18, Curved public header
+- Joined the topbar and navbar with mirrored S curves and a shared scroll state. Preserved the existing menu actions and separate profile header.
+- [Report and evidence](tasks/2026-12-18-curved-header/report.md).
+
+### 2026-12-18, Re-review fixes R0 to R3 and final consolidation
+
+- All 70 findings from the 2026-12-18 full re-review were
+  worked phase by phase under owner approval: R0 urgent
+  (framework out of the React2Shell range, internal secret
+  origin, guest account claiming and password recovery, unpaid
+  order expiry, checkout races, NexBot budget, owner gates),
+  R1 correctness (Buy Now, support threads, company deep
+  links, zero stock, metadata and one domain, subscription
+  payment ledger), R2 product polish (sitemap and robots,
+  assets, boundaries, labels and keyboard behaviour, images,
+  portal and checkout honesty, reviews, NexBot feedback,
+  backend validation, rate limits, security headers, lint),
+  and R3 data and platform (mobile account entry, skip link
+  and single main landmark, reduced motion, portal invoice
+  print, dead code deletion, bounded non-admin lists and
+  numbering without whole-table scans, SQLite and LibSQL
+  removal with a complete env template, maintenance endpoint
+  for an external scheduler, verified-purchase reviews, mail
+  single-attempt transport, login timing and case handling,
+  product and cart validation, database health check, revenue
+  double-count warning, status vocabulary alignment, invoice
+  paid and due split, seeded-once services, read-only orphan
+  and retention report).
+- Final status: 57 fixed, 13 partially fixed with named
+  remainders, 0 deferred outright. Every remainder is an
+  owner decision, a Phase 4 schema item, or a named future
+  refactor. The written Phase 4 plan (migration baseline with
+  backup and rehearsal, unique constraints, foreign keys,
+  Decimal money and currency, payment table, enums, soft
+  delete and retention, indexes, sequence table, admin MFA)
+  is in
+  [tasks/2026-12-18-rereview-fixes/phase4-schema-plan.md](tasks/2026-12-18-rereview-fixes/phase4-schema-plan.md)
+  and was not executed.
+- Dependency audit: 30 vulnerabilities after the framework
+  upgrade, 29 after LibSQL removal, 7 after npm audit fix
+  without --force, lockfile only, no major upgrades. The
+  remaining 7 need breaking majors (next 16, nodemailer 10,
+  zod 4, prisma chain) and are owner decisions. Lint remains
+  at the 674 pre-existing problems, not mass-fixed.
+- No schema change, migration, db push, build, commit, or
+  push in any phase. Runtime checks: R0 65, R1 78, R2 45,
+  R3 78, total 266 on disposable marker records, cleaned up
+  with zero leftovers, temporary admins deleted, harnesses
+  removed, no real email sent. TypeScript is down to 1
+  baseline error with zero new, verify-project PASS,
+  UI controls TOTAL 1 and 0 admin, locale parity exact.
+- Detail and evidence:
+  [tasks/2026-12-18-rereview-fixes/report.md](tasks/2026-12-18-rereview-fixes/report.md).
+- Left uncommitted for joint owner review, with owner actions
+  listed in the report: fresh dev server on port 3000,
+  ACTIVITY_LOG_INTERNAL_SECRET, NEXTAUTH_URL, GEMINI_MODEL,
+  MAINTENANCE_SECRET and scheduler, SMTP verification,
+  credential rotation, revenue definition, HSTS HTTPS
+  confirmation, home metrics evidence, Phase 4 decisions,
+  and breaking dependency upgrades.

@@ -135,7 +135,28 @@ export const RATE_LIMITS = {
     loginFailures: { limit: 10, windowMs: 15 * 60 * 1000 },
     publicForm: { limit: 10, windowMs: 10 * 60 * 1000 },
     register: { limit: 10, windowMs: 60 * 60 * 1000 },
-    aiChat: { limit: 30, windowMs: 60 * 1000 },
+    // R0 (B2-07): 10 AI messages per minute per address, down from
+    // 30, and the route also caps total input characters and a
+    // daily global budget.
+    aiChat: { limit: 10, windowMs: 60 * 1000 },
+    // R0 (B2-05): checkout attempts per account and address.
+    checkout: { limit: 10, windowMs: 10 * 60 * 1000 },
+    // R2 (B2-12): authenticated mutations, counted per account and
+    // address. Generous for real use, stops spam loops.
+    message: { limit: 30, windowMs: 60 * 1000 },
+    review: { limit: 10, windowMs: 10 * 60 * 1000 },
+    toggle: { limit: 60, windowMs: 60 * 1000 },
+    profileUpdate: { limit: 30, windowMs: 10 * 60 * 1000 },
+    notificationRead: { limit: 60, windowMs: 60 * 1000 },
+    orderCancel: { limit: 10, windowMs: 10 * 60 * 1000 },
+    pusherAuth: { limit: 120, windowMs: 60 * 1000 },
+    adminSend: { limit: 30, windowMs: 10 * 60 * 1000 },
+    // R2 (B2-10): change-password attempts per account and address.
+    changePassword: { limit: 10, windowMs: 15 * 60 * 1000 },
+    // R2 (B2-16): product view/share counters per address and product.
+    productStats: { limit: 60, windowMs: 60 * 1000 },
+    // R2 (B2-18): failed internal-ingest secret guesses per address.
+    internalAuthFailure: { limit: 30, windowMs: 10 * 60 * 1000 },
 } as const;
 
 export function rateLimitResponse(retryAfterSec: number): NextResponse {

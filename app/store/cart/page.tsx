@@ -9,11 +9,24 @@ import { ArrowLeft, Trash2, Plus, Minus, ShoppingCart, ShieldCheck, Truck, Credi
 import { Button } from "@/components/ui/actions/button"
 import { toast } from "sonner"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
+import { useEffect, useRef } from "react"
 
 export default function CartPage() {
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
     const router = useRouter()
-    const { items, removeItem, updateQuantity, clearCart, totalItems, totalPrice } = useCart()
+    const { items, removeItem, updateQuantity, clearCart, revalidateCart, totalItems, totalPrice } = useCart()
+    const revalidatedRef = useRef(false)
+
+    // R2 (A2-23): refresh prices and stock from the live
+    // catalogue when the cart opens, and say so when they changed.
+    useEffect(() => {
+        if (revalidatedRef.current || items.length === 0) return
+        revalidatedRef.current = true
+        revalidateCart().then((result) => {
+            if (result.removed > 0) toast.error(t("common.item_unavailable"))
+            else if (result.changed) toast.info(t("common.price_changed"))
+        })
+    }, [items.length])
 
     // Phase 2 (C-12): one checkout path. The cart page used to post
     // a partial payload straight to the order API, which always
@@ -60,11 +73,11 @@ export default function CartPage() {
                         <p className="text-muted-foreground mb-8">
                             {lang === 'ar' ? 'أضف بعض المنتجات لبدء التسوق' : 'Add some products to start shopping'}
                         </p>
-                        <Link href="/store">
-                            <Button className="rounded-full bg-[#0066FF] hover:bg-blue-600 px-8 py-3 font-bold">
+                        <Button asChild className="rounded-full bg-[#0066FF] hover:bg-blue-600 px-8 py-3 font-bold">
+                            <Link href="/store">
                                 {lang === 'ar' ? 'تصفح المتجر' : 'Browse Store'}
-                            </Button>
-                        </Link>
+                            </Link>
+                        </Button>
                     </div>
                 ) : (
                     <div className="grid lg:grid-cols-3 gap-8">
@@ -81,7 +94,8 @@ export default function CartPage() {
                                                 <Image
                                                     src={item.image || "/placeholder.svg"}
                                                     alt={name}
-                                                    fill
+                                                    fill sizes="128px"
+                                                    onError={(e) => { e.currentTarget.src = "/placeholder.svg" }}
                                                     className="object-cover group-hover:scale-110 transition-transform duration-500"
                                                 />
                                             </div>
@@ -105,16 +119,27 @@ export default function CartPage() {
                                             <div className="flex items-center justify-between mt-4">
                                                 <div className="flex items-center gap-1 bg-secondary border border-border rounded-xl overflow-hidden">
                                                     <button
-                                                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                                                        className="w-9 h-9 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+                                                        type="button"
+                                                        aria-label={t("common.decrease_quantity")}
+                                                        onClick={() => {
+                                                            if (item.quantity <= 1) {
+                                                                removeItem(item.id)
+                                                                toast.success(lang === 'ar' ? 'تم إزالة المنتج' : 'Item removed')
+                                                            } else {
+                                                                updateQuantity(item.id, item.quantity - 1)
+                                                            }
+                                                        }}
+                                                        className="w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
                                                     >
                                                         <Minus className="w-3.5 h-3.5" />
                                                     </button>
                                                     <span className="w-10 text-center text-sm font-bold text-foreground">{item.quantity}</span>
                                                     <button
+                                                        type="button"
+                                                        aria-label={t("common.increase_quantity")}
                                                         onClick={() => updateQuantity(item.id, item.quantity + 1)}
                                                         disabled={item.quantity >= item.stock}
-                                                        className="w-9 h-9 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                                                        className="w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all disabled:opacity-30 disabled:cursor-not-allowed"
                                                     >
                                                         <Plus className="w-3.5 h-3.5" />
                                                     </button>
@@ -125,11 +150,13 @@ export default function CartPage() {
                                                          {(itemPrice * item.quantity).toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}
                                                     </span>
                                                     <button
+                                                        type="button"
+                                                        aria-label={t("common.remove_item")}
                                                         onClick={() => {
                                                             removeItem(item.id)
                                                             toast.success(lang === 'ar' ? 'تم إزالة المنتج' : 'Item removed')
                                                         }}
-                                                        className="p-2 rounded-xl text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-all"
+                                                        className="min-h-10 min-w-10 flex items-center justify-center rounded-xl text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-all"
                                                     >
                                                         <Trash2 className="w-4 h-4" />
                                                     </button>

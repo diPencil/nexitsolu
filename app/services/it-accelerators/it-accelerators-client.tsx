@@ -66,7 +66,7 @@ export default function ITAccelerators() {
                                         <Image
                                             src={sol.image}
                                             alt={sol.key}
-                                            fill
+                                            fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                                             className="object-cover opacity-80 group-hover:opacity-100 group-hover:scale-110 transition-all duration-1000 grayscale group-hover:grayscale-0"
                                         />
                                         <div className="absolute inset-0 bg-linear-to-t from-bg-primary/60 via-bg-primary/20 to-transparent pointer-events-none" />
@@ -141,8 +141,8 @@ export default function ITAccelerators() {
                     >
                         <Image
                             src="/services/it-accelerators/Why-Accelerators.jpg"
-                            alt="Why Accelerators"
-                            fill
+                            alt={t("services_pages.accelerators.hero_title")}
+                            fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                             className="object-cover group-hover:scale-105 transition-transform duration-1000 opacity-90 group-hover:opacity-100"
                         />
                         <div className="absolute inset-0 bg-linear-to-t from-bg-primary/60 via-bg-primary/20 to-transparent pointer-events-none" />

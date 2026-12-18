@@ -103,6 +103,19 @@ export default function AdminDashboard() {
                 </div>
             ) : null}
 
+            {data?.stats?.revenueDuplicateWarning?.count > 0 ? (
+                <div className="p-5 rounded-2xl bg-card border border-amber-500/40 text-sm text-amber-500" role="alert">
+                    {t('common.revenue_duplicate_warning')
+                        .replace('{{count}}', String(data.stats.revenueDuplicateWarning.count))
+                        .replace('{{amount}}', `${data.stats.revenueDuplicateWarning.amount.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')} ${lang === 'ar' ? 'ج.م' : 'EGP'}`)}
+                    <span className="block mt-1 text-xs text-muted-foreground">
+                        {data.stats.revenueDuplicateWarning.items
+                            .map((item: { invoiceNo: string; orderNumber: string | null }) => `${item.invoiceNo} / ${item.orderNumber ?? ''}`)
+                            .join(' · ')}
+                    </span>
+                </div>
+            ) : null}
+
             {/* Stats Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {stats.map((stat, i) => (

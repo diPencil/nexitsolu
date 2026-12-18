@@ -1,17 +1,35 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense, useState } from "react"
 import { signIn } from "next-auth/react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { Lock, User, Loader2, ShieldCheck, Eye, EyeOff } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
+import { LanguageToggle } from "@/components/layout/language-toggle"
+import { Input } from "@/components/ui/forms/input"
 
-export default function LoginPage() {
-    const { lang } = useLanguage()
+/**
+ * R0 (A2-04): honour a validated same-site redirect after login
+ * (checkout sends guests here with ?redirect=/store/checkout).
+ * Anything that is not a plain local path falls back to /store,
+ * so the parameter cannot become an open redirect.
+ */
+function safeRedirect(value: string | null): string {
+    if (!value) return "/store"
+    if (!value.startsWith("/") || value.startsWith("//")) return "/store"
+    if (value.includes("\\") || value.includes(":")) return "/store"
+    if (value.startsWith("/login") || value.startsWith("/register")) return "/store"
+    return value
+}
+
+function LoginForm() {
+    const { lang, t } = useLanguage()
     const router = useRouter()
+    const searchParams = useSearchParams()
+    const redirectTo = safeRedirect(searchParams.get("redirect"))
     const [isLoading, setIsLoading] = useState(false)
     const [error, setError] = useState("")
     const [showPassword, setShowPassword] = useState(false)
@@ -34,13 +52,15 @@ export default function LoginPage() {
             if (res?.error) {
                 if (res.error.includes("RATE_LIMITED")) {
                     setError(lang === 'ar' ? "محاولات تسجيل دخول كثيرة جداً. انتظر حوالي 15 دقيقة ثم حاول مرة أخرى." : "Too many login attempts. Wait about 15 minutes and try again.")
+                } else if (res.error.includes("ACCOUNT_PENDING_VERIFICATION")) {
+                    setError(t("auth.pendingVerification"))
                 } else if (res.error.includes("ACCOUNT_BLOCKED")) {
                     setError(lang === 'ar' ? "هذا الحساب محظور. تواصل مع الدعم." : "This account is blocked. Contact support.")
                 } else {
                     setError(lang === 'ar' ? "فشل تسجيل الدخول. تأكد من البيانات." : "Login failed. Check your credentials.")
                 }
             } else {
-                router.push("/store")
+                router.push(redirectTo)
                 router.refresh()
             }
         } catch (err) {
@@ -64,6 +84,9 @@ export default function LoginPage() {
                 className="w-full max-w-md relative z-10"
             >
                 <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 shadow-2xl backdrop-blur-xl">
+                    <div className="flex justify-end mb-4">
+                        <LanguageToggle />
+                    </div>
                     <div className="text-center mb-10">
                         <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#0066FF]/10 text-[#0066FF] mb-6">
                             <ShieldCheck className="w-8 h-8" />
@@ -79,23 +102,26 @@ export default function LoginPage() {
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="space-y-4">
                             <div className="relative">
-                                <User className={`absolute top-4 ${lang === 'ar' ? 'right-4' : 'left-4'} w-5 h-5 text-muted-foreground`} />
-                                <input
-                                    type="text"
+                                <User className={`absolute top-4 inset-s-4 w-5 h-5 text-muted-foreground`} />
+                                <Input variant="bare"
+                                    autoComplete="username"
+                                type="text"
                                     required
                                     placeholder={lang === 'ar' ? 'البريد أو اسم المستخدم' : 'Email or Username'}
-                                    className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-6' : 'pl-12 pr-6'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                aria-label={lang === 'ar' ? 'البريد أو اسم المستخدم' : 'Email or Username'}
+                                    className={`w-full bg-secondary border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] transition-all placeholder:text-muted-foreground`}
                                     value={formData.identifier}
                                     onChange={(e) => setFormData({ ...formData, identifier: e.target.value })}
                                 />
                             </div>
                             <div className="relative">
-                                <Lock className={`absolute top-4 ${lang === 'ar' ? 'right-4' : 'left-4'} w-5 h-5 text-muted-foreground`} />
-                                <input
+                                <Lock className={`absolute top-4 inset-s-4 w-5 h-5 text-muted-foreground`} />
+                                <Input variant="bare"
                                     type={showPassword ? "text" : "password"}
                                     required
                                     placeholder={lang === 'ar' ? 'كلمة المرور' : 'Password'}
-                                    className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-14' : 'pl-12 pr-14'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                aria-label={lang === 'ar' ? 'كلمة المرور' : 'Password'}
+                                    className={`w-full bg-secondary border border-border rounded-2xl py-4 ps-12 pe-14 text-foreground focus:border-[#0066FF] transition-all placeholder:text-muted-foreground`}
                                     value={formData.password}
                                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                                 />
@@ -129,6 +155,12 @@ export default function LoginPage() {
                         </Button>
                     </form>
 
+                    <div className="mt-4 text-center">
+                        <Link href="/forgot-password" className="text-[#0066FF] text-sm font-bold hover:underline">
+                            {t("auth.forgotPassword")}
+                        </Link>
+                    </div>
+
                     <div className="mt-8 text-center pt-8 border-t border-border">
                         <p className="text-muted-foreground text-sm">
                             {lang === 'ar' ? 'ليس لديك حساب؟' : "Don't have an account?"}{" "}
@@ -140,5 +172,13 @@ export default function LoginPage() {
                 </div>
             </motion.div>
         </div>
+    )
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense>
+            <LoginForm />
+        </Suspense>
     )
 }

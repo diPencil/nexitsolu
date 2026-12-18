@@ -7,6 +7,9 @@ import { Sparkles, Star, CheckCircle2, Bot, User, Loader2, Send, Plus, ArrowLeft
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import Link from "next/link"
+import { Input } from "@/components/ui/forms/input"
+import { toast } from "sonner"
+import { LanguageToggle } from "@/components/layout/language-toggle"
 
 const FormattedMessage = ({ content, role }: { content: string, role: 'user' | 'bot' }) => {
     if (role === 'user') return <>{content}</>;
@@ -23,22 +26,44 @@ const FormattedMessage = ({ content, role }: { content: string, role: 'user' | '
         }
         
         const label = match[1];
-        const url = match[2];
-        const isExternal = url.startsWith('http');
+        const url = match[2].trim();
+        // R2 (A2-26): bot output links are allowlisted. Internal
+        // paths open in place; http, https, mailto, and tel are
+        // the only schemes that become anchors. Anything else
+        // (javascript:, data:, protocol-relative) renders as
+        // plain label text.
+        const isInternal = url.startsWith('/') && !url.startsWith('//');
+        const isExternal = /^https?:\/\//i.test(url);
+        const isMailOrTel = /^(mailto|tel):/i.test(url);
         const isWhatsApp = url.includes('wa.me');
 
-        parts.push(
-            <Link 
-                key={`md-${match.index}`}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`text-[#0066FF] hover:underline inline-flex items-center gap-1 font-bold decoration-2 underline-offset-4 mx-1 ${isWhatsApp ? 'text-emerald-500' : ''}`}
-            >
-                {label}
-                {isWhatsApp ? <MessageCircle className="w-3 h-3" /> : (isExternal && <ExternalLink className="w-3 h-3" />)}
-            </Link>
-        );
+        if (!isInternal && !isExternal && !isMailOrTel) {
+            parts.push(label);
+        } else if (isInternal) {
+            parts.push(
+                <Link
+                    key={`md-${match.index}`}
+                    href={url}
+                    className="text-[#0066FF] hover:underline inline-flex items-center gap-1 font-bold decoration-2 underline-offset-4 mx-1"
+                >
+                    {label}
+                </Link>
+            );
+        } else {
+            parts.push(
+                <a
+                    key={`md-${match.index}`}
+                    href={url}
+                    {...(isExternal
+                        ? { target: "_blank", rel: "noopener noreferrer" }
+                        : {})}
+                    className={`text-[#0066FF] hover:underline inline-flex items-center gap-1 font-bold decoration-2 underline-offset-4 mx-1 ${isWhatsApp ? 'text-emerald-500' : ''}`}
+                >
+                    {label}
+                    {isWhatsApp ? <MessageCircle className="w-3 h-3" /> : (isExternal && <ExternalLink className="w-3 h-3" />)}
+                </a>
+            );
+        }
         lastIndex = match.index + match[0].length;
     }
     if (lastIndex < content.length) {
@@ -133,12 +158,12 @@ const FormattedMessage = ({ content, role }: { content: string, role: 'user' | '
 };
 
 export default function NexBotClient() {
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
     const searchParams = useSearchParams()
     const initialQuery = searchParams.get("q")
     
     const [inputValue, setInputValue] = useState("")
-    const [messages, setMessages] = useState<{ role: 'user' | 'bot', content: string }[]>([])
+    const [messages, setMessages] = useState<{ role: 'user' | 'bot', content: string, suggestions?: { label: string, message: string }[] }[]>([])
     const [feedback, setFeedback] = useState<Record<number, 'up' | 'down' | null>>({})
     const [isLoading, setIsLoading] = useState(false)
     const chatEndRef = useRef<HTMLDivElement>(null)
@@ -165,12 +190,22 @@ export default function NexBotClient() {
         ? [
             { id: 'services', label: 'خدماتنا', message: 'ماهي الخدمات التي تقدمها نكست؟' },
             { id: 'managed_it', label: 'الدعم المدار', message: 'أخبرني عن خدمات الدعم المدار (Managed IT)' },
-            { id: 'contact', label: 'التواصل', message: 'كيف يمكنني التواصل معكم؟' }
+            { id: 'contact', label: 'التواصل', message: 'كيف يمكنني التواصل معكم؟' },
+            { id: 'order', label: 'اطلب خدمة', message: 'ازاي اطلب خدمة؟' },
+            { id: 'hosting', label: 'الاستضافة', message: 'ما هي خطط الاستضافة والأسعار؟' },
+            { id: 'software', label: 'البرمجيات وERP', message: 'أخبرني عن تطوير البرمجيات وأنظمة ERP' },
+            { id: 'store', label: 'المتجر', message: 'ماذا يبيع متجر نكست؟' },
+            { id: 'subscription', label: 'الاشتراكات', message: 'ما هي اشتراكات نكست وكيف أجدد؟' }
         ]
         : [
             { id: 'services', label: 'Our Services', message: 'What services does Nexit offer?' },
             { id: 'managed_it', label: 'Managed IT', message: 'Tell me about Managed IT services' },
-            { id: 'contact', label: 'Support', message: 'How can I contact support?' }
+            { id: 'contact', label: 'Support', message: 'How can I contact support?' },
+            { id: 'order', label: 'Order a service', message: 'How do I order a service?' },
+            { id: 'hosting', label: 'Hosting', message: 'What are the hosting plans and prices?' },
+            { id: 'software', label: 'Software and ERP', message: 'Tell me about software development and ERP systems' },
+            { id: 'store', label: 'Store', message: 'What does the NexIT store sell?' },
+            { id: 'subscription', label: 'Subscriptions', message: 'What are NexIT subscriptions and how do I renew?' }
         ]
 
     useEffect(() => {
@@ -188,7 +223,10 @@ export default function NexBotClient() {
     }, [messages, isLoading])
 
     const handleSendMessage = async (text: string) => {
-        if (!text.trim()) return
+        // R2 (A2-26): one in-flight send at a time; Enter during
+        // loading and double-clicked quick replies cannot
+        // double-send.
+        if (!text.trim() || isLoading) return
         
         const userMsg = { role: 'user' as const, content: text }
         setMessages(prev => [...prev, userMsg])
@@ -201,12 +239,17 @@ export default function NexBotClient() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     message: text,
-                    history: messages.map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content })),
+                    // R0 (B2-07): stay inside the server input budget
+                    // (last 8 entries, each truncated) so long chats
+                    // keep working instead of failing validation.
+                    history: messages.slice(-8).map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content.slice(0, 1000) })),
                     lang
                 })
             })
             const data = await res.json().catch(() => null)
-            if (!res.ok) {
+            if (data?.response) {
+                setMessages(prev => [...prev, { role: 'bot', content: data.response, suggestions: Array.isArray(data.suggestions) ? data.suggestions : undefined }])
+            } else if (!res.ok) {
                 const message =
                     lang === 'ar' && data?.errorAr
                         ? data.errorAr
@@ -215,8 +258,6 @@ export default function NexBotClient() {
                               ? "عذراً، حدث خطأ ما."
                               : "Sorry, something went wrong.")
                 setMessages(prev => [...prev, { role: 'bot', content: message }])
-            } else if (data?.response) {
-                setMessages(prev => [...prev, { role: 'bot', content: data.response }])
             } else {
                 throw new Error("Empty response from AI")
             }
@@ -226,6 +267,50 @@ export default function NexBotClient() {
         } finally {
             setIsLoading(false)
         }
+    }
+
+    const sendFeedback = async (index: number, rating: 'up' | 'down', content: string) => {
+        const next = feedback[index] === rating ? null : rating
+        setFeedback(prev => ({ ...prev, [index]: next }))
+        if (!next) return
+        try {
+            const res = await fetch("/api/ai/feedback", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    rating: next,
+                    lang,
+                    excerpt: content.slice(0, 500),
+                }),
+            })
+            if (!res.ok) throw new Error("feedback failed")
+            toast.success(t("common.feedback_thanks"))
+        } catch {
+            setFeedback(prev => ({ ...prev, [index]: null }))
+            toast.error(t("common.feedback_failed"))
+        }
+    }
+
+    const copyMessage = async (content: string) => {
+        try {
+            await navigator.clipboard.writeText(content)
+            toast.success(t("common.copied"))
+        } catch {
+            toast.error(t("common.copy_failed"))
+        }
+    }
+
+    const shareMessage = async (content: string) => {
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: 'NexBot', text: content })
+            } catch {
+                // User dismissed the share sheet; nothing to report.
+            }
+            return
+        }
+        // Share fallback: copy instead of doing nothing.
+        await copyMessage(content)
     }
 
     const resetChat = () => {
@@ -273,21 +358,26 @@ export default function NexBotClient() {
                                     className="w-full flex flex-col md:block"
                                 >
                                     <div className="relative w-full">
-                                        <div className={`absolute top-1/2 -translate-y-1/2 ${lang === "ar" ? "right-5" : "left-5"} z-10 text-[#0066FF]`}>
+                                        <div className="absolute top-1/2 -translate-y-1/2 inset-s-5 z-10 text-[#0066FF]">
                                             <Star className="w-5 h-5 fill-[#0066FF]" />
                                         </div>
-                                        <input
+                                        <label htmlFor="nexbot-hero-input" className="sr-only">
+                                            {phrases[0]}
+                                        </label>
+                                        <Input variant="bare"
+                                            id="nexbot-hero-input"
                                             type="text"
+                                            autoComplete="off"
                                             value={inputValue}
                                             onChange={(e) => setInputValue(e.target.value)}
                                             placeholder={phrases[0]}
-                                            className={`w-full bg-secondary/50 backdrop-blur-xl border border-border rounded-full ${lang === "ar" ? "pr-14 pl-4 md:pl-44" : "pl-14 pr-4 md:pr-44"} py-5 md:py-7 text-sm md:text-xl focus:outline-none focus:border-[#0066FF] transition-all placeholder:text-muted-foreground shadow-2xl`}
+                                            className="w-full bg-secondary/50 backdrop-blur-xl border border-border rounded-full ps-14 pe-4 md:pe-44 py-5 md:py-7 text-sm md:text-xl focus:border-[#0066FF] transition-all placeholder:text-muted-foreground shadow-2xl"
                                         />
                                     </div>
                                     <Button 
                                         type="submit"
                                         disabled={isLoading}
-                                        className={`mt-4 md:mt-0 md:absolute ${lang === "ar" ? "md:left-2.5" : "md:right-2.5"} md:top-2.5  rounded-full px-10 py-5 md:py-0 h-14 md:h-[calc(100%-20px)] font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2 w-full md:w-auto transition-all shadow-lg`}
+                                        className="mt-4 md:mt-0 md:absolute md:inset-e-2.5 md:top-2.5 rounded-full px-10 py-5 md:py-0 h-14 md:h-[calc(100%-20px)] font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2 w-full md:w-auto transition-all shadow-lg"
                                     >
                                         {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : (lang === "ar" ? "اسأل الآن" : "ASK NOW")}
                                     </Button>
@@ -298,6 +388,8 @@ export default function NexBotClient() {
                                 {quickReplies.map((reply) => (
                                     <button
                                         key={reply.id}
+                                        type="button"
+                                        disabled={isLoading}
                                         onClick={() => handleSendMessage(reply.message)}
                                         className="px-6 py-3 rounded-full bg-accent/50 border border-border hover:border-[#0066FF]/50 text-muted-foreground hover:text-[#0066FF] transition-all text-xs font-bold uppercase tracking-widest backdrop-blur-sm"
                                     >
@@ -348,6 +440,14 @@ export default function NexBotClient() {
                                     </p>
                                 </div>
                             </div>
+                            <div className="flex items-center gap-2">
+                            <LanguageToggle />
+                            <Link
+                                href="/"
+                                className="text-muted-foreground hover:text-foreground border border-border rounded-full px-4 py-2 text-[10px] md:text-sm font-bold uppercase tracking-widest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                            >
+                                {t("common.back_home")}
+                            </Link>
                             <Button
                                 onClick={resetChat}
                                 variant="ghost"
@@ -356,6 +456,7 @@ export default function NexBotClient() {
                                 <RefreshCcw className="w-3 h-3 md:w-4 md:h-4" />
                                 <span>{lang === "ar" ? "محادثة جديدة" : "New Chat"}</span>
                             </Button>
+                            </div>
                         </div>
                     </motion.div>
                 )}
@@ -363,7 +464,7 @@ export default function NexBotClient() {
 
             {/* Chat Messages Section */}
             <section className="container mx-auto px-4 max-w-4xl pb-16 md:pb-20">
-                <div className="space-y-8">
+                <div className="space-y-8" aria-live="polite">
                     {messages.map((msg, i) => (
                         <motion.div
                             key={i}
@@ -392,28 +493,30 @@ export default function NexBotClient() {
                                     {msg.role === 'bot' && (
                                         <div className="flex flex-wrap items-center gap-3 md:gap-4 mt-1 md:mt-2 px-1 w-full" dir="ltr">
                                             <div className="flex items-center gap-0.5 md:gap-1.5 text-muted-foreground shrink-0">
-                                                <button className="p-1.5 md:p-2 hover:text-foreground hover:bg-muted rounded-lg transition-all" title="Copy" onClick={() => navigator.clipboard.writeText(msg.content)}>
+                                                <button type="button" aria-label={t("common.copy_message")} className="min-h-10 min-w-10 flex items-center justify-center hover:text-foreground hover:bg-muted rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" title={t("common.copy_message")} onClick={() => copyMessage(msg.content)}>
                                                     <Copy className="w-3.5 h-3.5 md:w-4 md:h-4" />
                                                 </button>
                                                 <button
-                                                    className={`p-1.5 md:p-2 rounded-lg transition-all ${feedback[i] === 'up' ? 'text-emerald-500 bg-muted' : 'hover:text-foreground hover:bg-muted'}`}
-                                                    title="Good Response"
-                                                    onClick={() => setFeedback(prev => ({ ...prev, [i]: prev[i] === 'up' ? null : 'up' }))}
+                                                    type="button"
+                                                    aria-label={t("common.helpful")}
+                                                    aria-pressed={feedback[i] === 'up'}
+                                                    className={`min-h-10 min-w-10 flex items-center justify-center rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${feedback[i] === 'up' ? 'text-emerald-500 bg-muted' : 'hover:text-foreground hover:bg-muted'}`}
+                                                    title={t("common.helpful")}
+                                                    onClick={() => sendFeedback(i, 'up', msg.content)}
                                                 >
                                                     <ThumbsUp className={`w-3.5 h-3.5 md:w-4 md:h-4 ${feedback[i] === 'up' ? 'fill-emerald-500' : ''}`} />
                                                 </button>
                                                 <button
-                                                    className={`p-1.5 md:p-2 rounded-lg transition-all ${feedback[i] === 'down' ? 'text-red-500 bg-muted' : 'hover:text-foreground hover:bg-muted'}`}
-                                                    title="Bad Response"
-                                                    onClick={() => setFeedback(prev => ({ ...prev, [i]: prev[i] === 'down' ? null : 'down' }))}
+                                                    type="button"
+                                                    aria-label={t("common.not_helpful")}
+                                                    aria-pressed={feedback[i] === 'down'}
+                                                    className={`min-h-10 min-w-10 flex items-center justify-center rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${feedback[i] === 'down' ? 'text-red-500 bg-muted' : 'hover:text-foreground hover:bg-muted'}`}
+                                                    title={t("common.not_helpful")}
+                                                    onClick={() => sendFeedback(i, 'down', msg.content)}
                                                 >
                                                     <ThumbsDown className={`w-3.5 h-3.5 md:w-4 md:h-4 ${feedback[i] === 'down' ? 'fill-red-500' : ''}`} />
                                                 </button>
-                                                <button className="p-1.5 md:p-2 hover:text-foreground hover:bg-muted rounded-lg transition-all" title="Share" onClick={() => {
-                                                    if (navigator.share) {
-                                                        navigator.share({ title: 'AI Response', text: msg.content })
-                                                    }
-                                                }}>
+                                                <button type="button" aria-label={t("common.share_message")} className="min-h-10 min-w-10 flex items-center justify-center hover:text-foreground hover:bg-muted rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" title={t("common.share_message")} onClick={() => shareMessage(msg.content)}>
                                                     <Share2 className="w-3.5 h-3.5 md:w-4 md:h-4" />
                                                 </button>
                                             </div>
@@ -421,6 +524,21 @@ export default function NexBotClient() {
                                                 <Sparkles className="w-2.5 h-2.5 md:w-3 md:h-3" />
                                                 Creation Using SuperFeliz
                                             </span>
+                                        </div>
+                                    )}
+                                    {msg.role === 'bot' && i === messages.length - 1 && !isLoading && msg.suggestions && msg.suggestions.length > 0 && (
+                                        <div className="flex flex-wrap gap-2 mt-2 px-1">
+                                            {msg.suggestions.map((suggestion) => (
+                                                <button
+                                                    key={suggestion.message}
+                                                    type="button"
+                                                    disabled={isLoading}
+                                                    onClick={() => handleSendMessage(suggestion.message)}
+                                                    className="px-4 py-2 rounded-full bg-accent/50 border border-border hover:border-[#0066FF]/50 text-muted-foreground hover:text-[#0066FF] transition-all text-[11px] md:text-xs font-bold"
+                                                >
+                                                    {suggestion.label}
+                                                </button>
+                                            ))}
                                         </div>
                                     )}
                                 </div>
@@ -456,20 +574,26 @@ export default function NexBotClient() {
                             onSubmit={(e) => { e.preventDefault(); handleSendMessage(inputValue); }}
                             className="relative w-full group"
                         >
-                            <div className={`absolute top-1/2 -translate-y-1/2 ${lang === "ar" ? "right-6" : "left-6"} z-10 text-[#0066FF] group-hover:scale-110 transition-transform`}>
+                            <div className="absolute top-1/2 -translate-y-1/2 inset-s-6 z-10 text-[#0066FF] group-hover:scale-110 transition-transform">
                                 <Star className="w-5 h-5 fill-[#0066FF]" />
                             </div>
-                            <input
+                            <label htmlFor="nexbot-chat-input" className="sr-only">
+                                {lang === "ar" ? "اكتب رسالتك هنا" : "Type your message here"}
+                            </label>
+                            <Input variant="bare"
+                                id="nexbot-chat-input"
                                 type="text"
+                                autoComplete="off"
                                 value={inputValue}
                                 onChange={(e) => setInputValue(e.target.value)}
                                 placeholder={lang === "ar" ? "اكتب رسالتك هنا..." : "Type your message here..."}
-                                className={`w-full bg-background/80 backdrop-blur-2xl border border-border rounded-full ${lang === "ar" ? "pr-14 pl-20" : "pl-14 pr-20"} py-5 md:py-6 text-sm md:text-lg focus:outline-none focus:border-[#0066FF]/50 transition-all placeholder:text-muted-foreground shadow-2xl focus:shadow-[#0066FF]/10`}
+                                className="w-full bg-background/80 backdrop-blur-2xl border border-border rounded-full ps-14 pe-20 py-5 md:py-6 text-sm md:text-lg focus:border-[#0066FF]/50 transition-all placeholder:text-muted-foreground shadow-2xl focus:shadow-[#0066FF]/10"
                             />
-                            <button 
+                            <button
                                 type="submit"
+                                aria-label={lang === "ar" ? "إرسال" : "Send"}
                                 disabled={isLoading || !inputValue.trim()}
-                                className={`absolute ${lang === "ar" ? "left-2" : "right-2"} top-1/2 -translate-y-1/2 w-12 h-12 md:w-14 md:h-14 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full flex items-center justify-center transition-all shadow-lg active:scale-90 disabled:opacity-50 disabled:scale-100`}
+                                className="absolute inset-e-2 top-1/2 -translate-y-1/2 w-12 h-12 md:w-14 md:h-14 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full flex items-center justify-center transition-all shadow-lg active:scale-90 disabled:opacity-50 disabled:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                             >
                                 {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5 md:w-6 md:h-6" />}
                             </button>

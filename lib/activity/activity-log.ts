@@ -17,8 +17,12 @@ export type ActivityPayload = {
     userAgent?: string | null;
 };
 
-/** Best-effort audit row; never throws to callers. */
-export async function recordActivity(p: ActivityPayload): Promise<void> {
+/**
+ * Best-effort audit row; never throws to callers. Returns
+ * whether the row was written so ingest endpoints that promise
+ * storage can answer honestly (R2 B2-18).
+ */
+export async function recordActivity(p: ActivityPayload): Promise<boolean> {
     try {
         await prisma.activityLog.create({
             data: {
@@ -37,14 +41,16 @@ export async function recordActivity(p: ActivityPayload): Promise<void> {
                 resourceId: p.resourceId
                     ? p.resourceId.slice(0, 128)
                     : undefined,
-                metadata: p.metadata ?? undefined,
+                metadata: (p.metadata ?? undefined) as never,
                 ip: p.ip ? p.ip.slice(0, 64) : undefined,
                 userAgent: p.userAgent
                     ? p.userAgent.slice(0, 500)
                     : undefined,
             },
         });
+        return true;
     } catch (e) {
         console.error("[activity-log] recordActivity failed:", e);
+        return false;
     }
 }

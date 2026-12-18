@@ -6,6 +6,7 @@ import { logBusinessActivity } from "@/lib/activity/log-business-activity";
 import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
 import { emailField, nullableString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+import { PENDING_VERIFICATION_STATUS } from "@/lib/auth/password-reset";
 
 const corporateRegisterSchema = z.object({
     name: requiredString(200, "Name"),
@@ -42,6 +43,19 @@ export async function POST(req: Request) {
         });
 
         if (emailExists) {
+            // R0 (B2-03): an unclaimed guest Managed IT account must
+            // not be a dead end for its email owner. Point them at
+            // the claim path instead of a plain conflict.
+            if (emailExists.status === PENDING_VERIFICATION_STATUS) {
+                return NextResponse.json(
+                    {
+                        error: "This email has a pending request waiting for verification. Use Forgot password on the login page to claim the account.",
+                        errorAr: "هذا البريد له طلب بانتظار التحقق. استخدم نسيت كلمة المرور في صفحة تسجيل الدخول لتفعيل الحساب.",
+                        code: "ACCOUNT_PENDING_CLAIM",
+                    },
+                    { status: 409 }
+                );
+            }
             return NextResponse.json({ error: "Email already exists" }, { status: 409 });
         }
 

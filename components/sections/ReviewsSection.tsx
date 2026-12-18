@@ -4,7 +4,10 @@ import { useState, useEffect } from "react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { Star, Send, User, MessageCircle } from "lucide-react"
 import { useSession } from "next-auth/react"
-import { format } from "date-fns"
+import { toast } from "sonner"
+import { readPublicError } from "@/lib/shared/public-form-error"
+import { Input } from "@/components/ui/forms/input"
+import { Textarea } from "@/components/ui/forms/textarea"
 
 export default function ReviewsSection({
     productId,
@@ -14,7 +17,7 @@ export default function ReviewsSection({
     /** When true, omit large top margin (e.g. inside product page tabs). */
     embedded?: boolean
 }) {
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
     const { data: session } = useSession()
     const [reviews, setReviews] = useState<any[]>([])
     const [rating, setRating] = useState(5)
@@ -22,26 +25,31 @@ export default function ReviewsSection({
     const [comment, setComment] = useState("")
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
+    const [loadFailed, setLoadFailed] = useState(false)
     const [customerReplyText, setCustomerReplyText] = useState<{ [key: string]: string }>({})
     const [isSubmittingReply, setIsSubmittingReply] = useState<{ [key: string]: boolean }>({})
 
+    // Refetch when the session resolves so an author's own
+    // pending review appears without a manual reload (A2-25).
     useEffect(() => {
         fetchReviews()
-    }, [productId])
+    }, [productId, session?.user])
 
     const fetchReviews = async () => {
         try {
             const res = await fetch(`/api/reviews?productId=${productId}`)
-            if (res.ok) {
-                const data = await res.json()
-                // Show approved reviews OR pending reviews that belong to the current user
-                const relevantReviews = data.filter((r: any) => 
-                    r.status === 'APPROVED' || (session?.user && r.userId === (session.user as any).id)
-                )
-                setReviews(relevantReviews)
-            }
+            if (!res.ok) throw new Error("reviews load failed")
+            const data = await res.json()
+            const list = Array.isArray(data) ? data : []
+            // Show approved reviews OR pending reviews that belong to the current user
+            const relevantReviews = list.filter((r: any) =>
+                r.status === 'APPROVED' || (session?.user && r.userId === (session.user as any).id)
+            )
+            setReviews(relevantReviews)
+            setLoadFailed(false)
         } catch (error) {
             console.error("Failed to fetch reviews", error)
+            setLoadFailed(true)
         } finally {
             setIsLoading(false)
         }
@@ -50,7 +58,7 @@ export default function ReviewsSection({
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!session) {
-            alert(lang === 'ar' ? 'يجب تسجيل الدخول لإضافة تقييم' : 'You must be logged in to review')
+            toast.error(lang === 'ar' ? 'يجب تسجيل الدخول لإضافة تقييم' : 'You must be logged in to review')
             return
         }
         if (!comment.trim()) return
@@ -68,9 +76,14 @@ export default function ReviewsSection({
                 setReviews(prev => [newReview, ...prev])
                 setComment("")
                 setRating(5)
+                toast.success(lang === 'ar' ? 'تم إرسال تقييمك وهو بانتظار الموافقة' : 'Your review was submitted and is pending approval')
+            } else {
+                // R2 (A2-25): failures are surfaced, never silent.
+                toast.error(await readPublicError(res, lang, t("common.load_failed")))
             }
         } catch (error) {
             console.error("Failed to submit review", error)
+            toast.error(t("common.load_failed"))
         } finally {
             setIsSubmitting(false)
         }
@@ -97,26 +110,47 @@ export default function ReviewsSection({
                     customerReplyAt: updatedReview.customerReplyAt 
                 } : r))
                 setCustomerReplyText(prev => ({ ...prev, [reviewId]: "" }))
+            } else {
+                toast.error(await readPublicError(res, lang, t("common.load_failed")))
             }
         } catch (error) {
             console.error("Failed to submit customer reply", error)
+            toast.error(t("common.load_failed"))
         } finally {
             setIsSubmittingReply(prev => ({ ...prev, [reviewId]: false }))
         }
     }
 
-    const averageRating = reviews.length > 0 
-        ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1)
+    // R2 (A2-25): average and count use approved reviews only,
+    // matching the product header; pending own reviews are shown
+    // in the list with their badge but never move the average.
+    const approvedReviews = reviews.filter((r) => r.status === 'APPROVED')
+    const averageRating = approvedReviews.length > 0
+        ? (approvedReviews.reduce((acc, r) => acc + r.rating, 0) / approvedReviews.length).toFixed(1)
         : "0.0"
+    const formatDate = (value: string) =>
+        new Date(value).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+        })
+    const formatDateTime = (value: string) =>
+        new Date(value).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        })
 
     return (
         <div
-            className={`${embedded ? "mt-0 pt-2" : "mt-20 border-t border-border pt-12"} w-full ${lang === 'ar' ? "dir-rtl text-right" : "dir-ltr text-left"}`}
+            className={`${embedded ? "mt-0 pt-2" : "mt-20 border-t border-border pt-12"} w-full text-start`}
         >
             <h2 className="text-2xl md:text-3xl font-bold mb-8 flex items-center gap-3">
                 <Star className="w-8 h-8 text-yellow-500 fill-yellow-500" />
                 {lang === 'ar' ? 'تقييمات العملاء' : 'Customer Reviews'}
-                <span className="text-lg text-muted-foreground ml-2 font-mono">({reviews.length})</span>
+                <span className="text-lg text-muted-foreground ms-2 font-mono">({approvedReviews.length})</span>
             </h2>
 
             <div className="grid lg:grid-cols-3 gap-12">
@@ -134,7 +168,7 @@ export default function ReviewsSection({
                             ))}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            {lang === 'ar' ? `بناءً على ${reviews.length} تقييم` : `Based on ${reviews.length} reviews`}
+                            {lang === 'ar' ? `بناءً على ${approvedReviews.length} تقييم` : `Based on ${approvedReviews.length} reviews`}
                         </p>
                     </div>
 
@@ -143,15 +177,20 @@ export default function ReviewsSection({
                         <h3 className="font-bold mb-4">{lang === 'ar' ? 'أضف تقييمك' : 'Write a Review'}</h3>
                         {session ? (
                             <form onSubmit={handleSubmit} className="space-y-4">
-                                <div className="flex gap-2 justify-center mb-6">
+                                <div className="flex gap-2 justify-center mb-6" role="radiogroup" aria-label={t("common.rate_stars")}>
                                     {[1, 2, 3, 4, 5].map(star => (
                                         <button
                                             key={star}
                                             type="button"
+                                            role="radio"
+                                            aria-checked={rating === star}
+                                            aria-label={`${star} ${t("common.stars")}`}
                                             onClick={() => setRating(star)}
                                             onMouseEnter={() => setHoverRating(star)}
                                             onMouseLeave={() => setHoverRating(0)}
-                                            className="focus:outline-none transition-transform hover:scale-110"
+                                            onFocus={() => setHoverRating(star)}
+                                            onBlur={() => setHoverRating(0)}
+                                            className="min-h-10 min-w-10 flex items-center justify-center rounded-lg transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                                         >
                                             <Star 
                                                 className={`w-8 h-8 ${(hoverRating || rating) >= star ? 'fill-yellow-500 text-yellow-500' : 'text-muted-foreground/40'}`} 
@@ -159,7 +198,11 @@ export default function ReviewsSection({
                                         </button>
                                     ))}
                                 </div>
-                                <textarea
+                                <label htmlFor="review-comment" className="sr-only">
+                                    {lang === 'ar' ? 'تعليقك' : 'Your comment'}
+                                </label>
+                                <Textarea variant="bare"
+                                    id="review-comment"
                                     value={comment}
                                     onChange={(e) => setComment(e.target.value)}
                                     placeholder={lang === 'ar' ? 'شاركنا رأيك في هذا المنتج...' : 'Share your thoughts on this product...'}
@@ -192,8 +235,20 @@ export default function ReviewsSection({
 
                 {/* Reviews List */}
                 <div className="lg:col-span-2 space-y-6">
+                    <p className="text-xs text-muted-foreground">{t("common.reviews_moderated_note")}</p>
                     {isLoading ? (
-                        <div className="text-center text-muted-foreground py-12">{lang === 'ar' ? 'جاري تحميل التقييمات...' : 'Loading reviews...'}</div>
+                        <div className="text-center text-muted-foreground py-12" role="status">{lang === 'ar' ? 'جاري تحميل التقييمات...' : 'Loading reviews...'}</div>
+                    ) : loadFailed ? (
+                        <div className="bg-card border border-border rounded-3xl p-12 text-center shadow-xl" role="alert">
+                            <p className="text-sm text-muted-foreground mb-4">{t("common.load_failed")}</p>
+                            <button
+                                type="button"
+                                onClick={() => { setIsLoading(true); fetchReviews() }}
+                                className="nexit-primary nexit-primary-sm"
+                            >
+                                {t("common.retry")}
+                            </button>
+                        </div>
                     ) : reviews.length === 0 ? (
                         <div className="bg-card border border-border rounded-3xl p-12 text-center flex flex-col items-center justify-center shadow-xl">
                             <MessageCircle className="w-12 h-12 text-muted-foreground mb-4" />
@@ -209,7 +264,14 @@ export default function ReviewsSection({
                                             <User className="w-5 h-5" />
                                         </div>
                                         <div>
-                                            <h4 className="font-bold text-foreground text-sm">{review.user.name || review.user.username || 'User'}</h4>
+                                            <h4 className="font-bold text-foreground text-sm flex flex-wrap items-center gap-2">
+                                                {review.user?.name || review.user?.username || (lang === 'ar' ? 'عميل' : 'Customer')}
+                                                {review.verifiedPurchase && (
+                                                    <span className="bg-emerald-500/10 text-emerald-500 text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-widest border border-emerald-500/20">
+                                                        {t("common.verified_purchase")}
+                                                    </span>
+                                                )}
+                                            </h4>
                                             <div className="flex items-center gap-1 mt-1">
                                                 {[1, 2, 3, 4, 5].map(star => (
                                                     <Star 
@@ -222,7 +284,7 @@ export default function ReviewsSection({
                                     </div>
                                     <div className="flex items-center gap-3">
                                         <span className="text-[10px] text-muted-foreground font-mono">
-                                            {format(new Date(review.createdAt), 'dd MMM yyyy')}
+                                            {formatDate(review.createdAt)}
                                         </span>
                                         {review.status === 'PENDING' && (
                                             <span className="bg-yellow-500/10 text-yellow-500 text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-widest border border-yellow-500/20">
@@ -268,12 +330,12 @@ export default function ReviewsSection({
                                                                     <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center">
                                                                         <User className="w-3 h-3 text-muted-foreground/60" />
                                                                     </div>
-                                                                    <span className="font-black text-[10px] uppercase tracking-widest text-muted-foreground">{review.user.name || 'Customer'}</span>
+                                                                    <span className="font-black text-[10px] uppercase tracking-widest text-muted-foreground">{review.user?.name || (lang === 'ar' ? 'عميل' : 'Customer')}</span>
                                                                 </div>
                                                             )}
                                                         </div>
                                                         <div className="text-[10px] font-mono opacity-40">
-                                                            {format(new Date(msg.createdAt), 'dd/MM/yyyy HH:mm')}
+                                                            {formatDateTime(msg.createdAt)}
                                                         </div>
                                                     </div>
                                                     <p className="leading-relaxed font-medium italic">"{msg.content}"</p>
@@ -285,15 +347,19 @@ export default function ReviewsSection({
                                         {session?.user && (session.user as any).id === review.userId && review.status === 'APPROVED' && (
                                             <div className="mt-6 flex gap-2">
                                                 <div className="flex-1 relative group">
-                                                    <input 
+                                                    <label htmlFor={`review-reply-${review.id}`} className="sr-only">
+                                                        {lang === 'ar' ? 'ردك' : 'Your reply'}
+                                                    </label>
+                                                    <Input variant="bare"
+                                                        id={`review-reply-${review.id}`}
                                                         type="text"
                                                         value={customerReplyText[review.id] || ""}
                                                         onChange={(e) => setCustomerReplyText(prev => ({ ...prev, [review.id]: e.target.value }))}
                                                         placeholder={lang === 'ar' ? 'أضف رداً جديداً...' : 'Add a follow-up reply...'}
-                                                        className="w-full bg-background/70 border border-border rounded-2xl px-5 py-3 text-xs text-foreground focus:border-[#0066FF]/50 focus:ring-1 focus:ring-[#0066FF]/20 outline-none transition-all pr-12"
+                                                        className="w-full bg-background/70 border border-border rounded-2xl px-5 py-3 text-xs text-foreground focus:border-[#0066FF]/50 focus:ring-1 focus:ring-[#0066FF]/20 transition-all pe-12"
                                                         onKeyDown={(e) => e.key === 'Enter' && handleSubmitCustomerReply(review.id)}
                                                     />
-                                                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-20 group-focus-within:opacity-100 transition-opacity">
+                                                    <div className="absolute inset-e-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-20 group-focus-within:opacity-100 transition-opacity">
                                                         <Send className={`w-3.5 h-3.5 ${lang === 'ar' ? 'rotate-180' : ''}`} />
                                                     </div>
                                                 </div>

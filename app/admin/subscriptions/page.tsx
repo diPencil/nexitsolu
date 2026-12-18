@@ -39,6 +39,7 @@ export default function AdminSubscriptions() {
     const [activeTab, setActiveTab] = useState<'ACTIVE' | 'EXPIRED' | 'HISTORY'>('ACTIVE')
     const [renewTarget, setRenewTarget] = useState<any>(null)
     const [renewMonths, setRenewMonths] = useState("1")
+    const [renewAmount, setRenewAmount] = useState("")
     const [isRenewing, setIsRenewing] = useState(false)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [serviceCatalog, setServiceCatalog] = useState<
@@ -268,6 +269,7 @@ export default function AdminSubscriptions() {
     const openRenew = (sub: any) => {
         setRenewTarget(sub)
         setRenewMonths(sub.type === "YEARLY" ? "12" : "1")
+        setRenewAmount(String(sub.amount ?? ""))
     }
 
     const handleRenew = async () => {
@@ -277,12 +279,17 @@ export default function AdminSubscriptions() {
             toast.error(lang === 'ar' ? 'أدخل مدة صحيحة بالشهور من 1 إلى 120' : 'Enter a whole number of months between 1 and 120')
             return
         }
+        const amount = Number(renewAmount)
+        if (renewAmount.trim() === "" || !Number.isFinite(amount) || amount < 0) {
+            toast.error(lang === 'ar' ? 'أدخل المبلغ المحصل' : 'Enter the amount collected')
+            return
+        }
         setIsRenewing(true)
         try {
             const result = await adminFetch<any>("/api/admin/subscriptions", {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ id: renewTarget.id, action: "renew", durationMonths: months })
+                body: JSON.stringify({ id: renewTarget.id, action: "renew", durationMonths: months, amount })
             })
             if (!result.ok) {
                 toastAdminError(result.error, lang === 'ar' ? "خطأ في التجديد" : "Error renewing")
@@ -769,6 +776,23 @@ export default function AdminSubscriptions() {
                                     onChange={(e) => setRenewMonths(e.target.value)}
                                     className="bg-secondary border-border rounded-xl h-auto py-2.5 px-3 text-sm"
                                 />
+                                <Label variant="bare" htmlFor="renew-amount" className="text-[9px] font-black text-muted-foreground uppercase tracking-widest pt-2 block">
+                                    {lang === 'ar' ? 'المبلغ المحصل (ج.م)' : 'Amount collected (EGP)'}
+                                </Label>
+                                <Input
+                                    id="renew-amount"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={renewAmount}
+                                    onChange={(e) => setRenewAmount(e.target.value)}
+                                    className="bg-secondary border-border rounded-xl h-auto py-2.5 px-3 text-sm"
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    {lang === 'ar'
+                                        ? 'يُسجل هذا المبلغ كدفعة في إيرادات الاشتراكات المحصلة.'
+                                        : 'This amount is recorded as a payment in collected subscription revenue.'}
+                                </p>
                             </div>
                             <div className="flex gap-3 px-5 py-4 border-t border-border">
                                 <Button variant="secondary" type="button" onClick={() => setRenewTarget(null)} className="flex-1 h-10 text-sm rounded-xl bg-secondary text-muted-foreground hover:text-foreground border border-border">

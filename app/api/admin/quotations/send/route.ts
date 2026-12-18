@@ -8,6 +8,7 @@ import {
 } from "@/lib/activity/log-business-activity"
 import { requireAdmin } from "@/lib/shared/require-admin";
 import { parseBody, requiredString, z } from "@/lib/shared/validation";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
 
 function num(v: unknown): number {
     if (typeof v === "number" && Number.isFinite(v)) return v
@@ -20,6 +21,15 @@ export async function POST(req: Request) {
         const auth = await requireAdmin();
         if (!auth.ok) return auth.response;
         const session = auth.session;
+
+        const limited = rateLimitGuard(
+            req,
+            "admin-document-send",
+            RATE_LIMITS.adminSend.limit,
+            RATE_LIMITS.adminSend.windowMs,
+            (session.user as any)?.id ?? null
+        );
+        if (limited) return limited;
 
         const parsed = await parseBody(
             req,

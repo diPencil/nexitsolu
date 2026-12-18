@@ -82,7 +82,7 @@ export default function CaseStudies() {
                                         <Image
                                             src={project.logo}
                                             alt={lang === "ar" ? project.title_ar : project.title_en}
-                                            fill
+                                            fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                                             className="object-cover opacity-70 grayscale group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-110 transition-all duration-1000"
                                         />
                                         <div className="absolute inset-0 bg-linear-to-t from-bg-primary via-bg-primary/10 to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-700" />

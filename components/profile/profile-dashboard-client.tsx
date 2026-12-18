@@ -35,18 +35,21 @@ import {
     CheckCheck,
     X,
     FileText,
-    DollarSign
 } from "lucide-react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import Link from "next/link"
 import Image from "next/image"
 import { motion, AnimatePresence } from "framer-motion"
 import { toast } from "sonner"
-import { pusherClient } from "@/lib/messaging/pusher"
+import { pusherClient } from "@/lib/messaging/pusher-client"
 import {
     getSubscriptionServiceLabel,
     type SubscriptionServiceCatalogRow,
 } from "@/lib/subscriptions/subscription-services"
+import { Input } from "@/components/ui/forms/input"
+import { NativeSelect } from "@/components/ui/forms/native-select"
+import { GOVERNORATES, governorateLabel, resolveGovernorateValue } from "@/lib/shared/governorates"
+import { readPublicError } from "@/lib/shared/public-form-error"
 
 const PROFILE_SECTIONS = new Set([
     "orders",
@@ -85,7 +88,7 @@ export function ProfileDashboardClient({
     const router = useRouter()
     const params = useParams<{ username: string }>()
     const username = decodeURIComponent(String(params.username ?? ""))
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
 
     const goToTab = (tab: string) => {
         const u = encodeURIComponent(username)
@@ -104,9 +107,14 @@ export function ProfileDashboardClient({
     })()
     
     // States
-    const [orders, setOrders] = useState([])
+    const [orders, setOrders] = useState<any[]>([])
     const [isLoading, setIsLoading] = useState(true)
-    const [isCompany, setIsCompany] = useState(false)
+    // R1 (A2-03): derive company role from the session during
+    // render. The old state started false and the redirect
+    // effect ran before the auth effect set it, bouncing
+    // company deep links (subscriptions, contracts, invoices)
+    // back to the overview on first load.
+    const isCompany = (session?.user as any)?.role === "COMPANY"
     const [selectedChat, setSelectedChat] = useState<string | null>(null)
     const [favorites, setFavorites] = useState<any[]>([])
     const [wishlist, setWishlist] = useState<any[]>([])
@@ -116,6 +124,35 @@ export function ProfileDashboardClient({
     const [managedRequests, setManagedRequests] = useState<any[]>([])
     const [invoices, setInvoices] = useState<any[]>([])
     const [viewInvoice, setViewInvoice] = useState<any>(null)
+    // R2 (A2-21): per-section load failures render an error with
+    // retry, distinct from a genuine empty state.
+    const [loadErrors, setLoadErrors] = useState<Record<string, boolean>>({})
+    const markLoad = (key: string, ok: boolean) =>
+        setLoadErrors((prev) => ({ ...prev, [key]: !ok }))
+    const currency = t("common.currency")
+    const formatDate = (value: string | Date) =>
+        new Date(value).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')
+    const statusLabel = (status: string) => {
+        const key = `common.status_${String(status || "").toLowerCase()}`
+        const label = t(key)
+        return label === key ? status : label
+    }
+    const renderLoadError = (key: string, retry: () => void) =>
+        loadErrors[key] ? (
+            <div
+                role="alert"
+                className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 px-4 py-3"
+            >
+                <p className="text-sm text-foreground/85">{t("common.load_failed")}</p>
+                <button
+                    type="button"
+                    onClick={retry}
+                    className="nexit-primary nexit-primary-sm"
+                >
+                    {t("common.retry")}
+                </button>
+            </div>
+        ) : null
     
     // Messaging State
     const [messages, setMessages] = useState<any[]>([])
@@ -157,6 +194,17 @@ export function ProfileDashboardClient({
     }
 
     useEffect(() => {
+        if (!showUpdateModal && !viewInvoice) return
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== "Escape") return
+            setShowUpdateModal(false)
+            setViewInvoice(null)
+        }
+        window.addEventListener("keydown", onKey)
+        return () => window.removeEventListener("keydown", onKey)
+    }, [showUpdateModal, viewInvoice])
+
+    useEffect(() => {
         if (activeTab === "messages" && selectedChat) {
             scrollToBottom()
         }
@@ -181,8 +229,6 @@ export function ProfileDashboardClient({
             router.push("/login")
         } else if (status === "authenticated") {
             const companyRole = (session?.user as any)?.role === "COMPANY"
-            setIsCompany(companyRole)
-            setIsCompany(companyRole)
 
             fetchOrders()
             fetchConversations()
@@ -198,13 +244,23 @@ export function ProfileDashboardClient({
             
             const sessionSlug =
                 (session?.user as any)?.username || session?.user?.name || "user"
+            // R1 (A2-03): the username segment must be the signed
+            // in user. A wrong segment used to render your own
+            // portal under someone else's URL; canonicalize it,
+            // preserving the section being opened.
+            const canonicalSlug = String(sessionSlug).toLowerCase().replace(/\s+/g, '-')
+            if (username && canonicalSlug && username.toLowerCase() !== canonicalSlug) {
+                const sectionPath = sectionSeg ? `/${sectionSeg}` : ""
+                router.replace(`/profile/${encodeURIComponent(canonicalSlug)}${sectionPath}`)
+                return
+            }
             const user = session.user as any;
             const incomplete = companyRole && (!user.whatsapp || !user.position || !user.governorate);
             setIsProfileComplete(!incomplete);
             setCompletionData({
                 whatsapp: user.whatsapp || "",
                 position: user.position || "",
-                governorate: user.governorate || ""
+                governorate: resolveGovernorateValue(user.governorate)
             })
 
             if (window.location.pathname === '/profile') {
@@ -212,15 +268,18 @@ export function ProfileDashboardClient({
                 router.replace(`/profile/${encodeURIComponent(cleanSlug)}`)
             }
         }
-    }, [status, router, session])
+    }, [status, router, session, username, sectionSeg])
 
     const fetchOrders = async () => {
         try {
             const res = await fetch("/api/orders")
-            const data = await res.json()
-            setOrders(data)
+            if (!res.ok) throw new Error("orders load failed")
+            const data = await res.json().catch(() => null)
+            setOrders(Array.isArray(data) ? data : [])
+            markLoad("orders", true)
         } catch (error) {
             console.error("Failed to load orders")
+            markLoad("orders", false)
         } finally {
             setIsLoading(false)
         }
@@ -229,18 +288,24 @@ export function ProfileDashboardClient({
     const fetchConversations = async () => {
         try {
             const res = await fetch("/api/messages/conversations")
-            const data = await res.json()
-            setConversations(data)
+            if (!res.ok) throw new Error("conversations load failed")
+            const data = await res.json().catch(() => null)
+            setConversations(Array.isArray(data) ? data : [])
+            markLoad("conversations", true)
         } catch (error) {
             console.error("Failed to load conversations")
+            markLoad("conversations", false)
         }
     }
 
     const fetchMessages = async (conversationId?: string) => {
         try {
             const res = await fetch(`/api/messages${conversationId ? `?conversationId=${conversationId}` : ""}`)
-            const data = await res.json()
+            if (!res.ok) throw new Error("messages load failed")
+            const raw = await res.json().catch(() => null)
+            const data = Array.isArray(raw) ? raw : []
             setMessages(data)
+            markLoad("messages", true)
             
             // If data has messages, check the conversation status from the first one
             if (data.length > 0 && data[0].conversation) {
@@ -253,18 +318,20 @@ export function ProfileDashboardClient({
             }
         } catch (error) {
             console.error("Failed to load messages")
+            markLoad("messages", false)
         }
     }
 
     const fetchFavorites = async () => {
         try {
             const res = await fetch("/api/favorites")
-            if (res.ok) {
-                const data = await res.json()
-                setFavorites(data)
-            }
+            if (!res.ok) throw new Error("favorites load failed")
+            const data = await res.json().catch(() => null)
+            setFavorites(Array.isArray(data) ? data : [])
+            markLoad("favorites", true)
         } catch (error) {
             console.error("Failed to fetch favorites")
+            markLoad("favorites", false)
         }
     }
 
@@ -283,6 +350,8 @@ export function ProfileDashboardClient({
                 setShowUpdateModal(false)
                 // Refresh session to update UI
                 window.location.reload()
+            } else {
+                toast.error(await readPublicError(res, lang, lang === 'ar' ? "فشل التحديث" : "Update failed"))
             }
         } catch (error) {
             toast.error(lang === 'ar' ? "فشل التحديث" : "Update failed")
@@ -291,15 +360,6 @@ export function ProfileDashboardClient({
         }
     }
 
-    const governorates = [
-        "القاهرة (Cairo)", "الإسكندرية (Alexandria)", "الجيزة (Giza)", "بورسعيد (Port Said)", "السويس (Suez)", "دمياط (Damietta)", 
-        "الدقهلية (Dakahlia)", "الشرقية (Sharkia)", "القليوبية (Kaliobia)", "كفر الشيخ (Kafr El Sheikh)", "الغربية (Gharbia)", 
-        "المنوفية (Menofia)", "البحيرة (Beheira)", "الإسماعيلية (Ismailia)", "بني سويف (Beni Suef)", "الفيوم (Faiyum)", 
-        "المنيا (Minya)", "أسيوط (Asyut)", "سوهاج (Sohag)", "قنا (Qena)", "الأقصر (Luxor)", "أسوان (Aswan)", 
-        "الغردقة (Hurghada)", "رأس غارب (Ras Gharib)", "سفاجا (Safaga)", "القصير (El Qusiar)", "مرسى علم (Marsa Alam)", "الشلاتين (Shalateen)", "حلايب (Halaib)", 
-        "الوادي الجديد (Wadi El Gedid)", "مطروح (Matrouh)", "شمال سيناء (North Sinai)", 
-        "شرم الشيخ (Sharm El Sheikh)", "دهب (Dahab)", "نويبع (Nuweiba)", "طابا (Taba)", "سانت كاترين (Saint Catherine)", "الطور (El Tor)", "رأس سدر (Ras Sedr)"
-    ]
 
     const toggleFavorite = async (productId: string) => {
         try {
@@ -310,6 +370,8 @@ export function ProfileDashboardClient({
             })
             if (res.ok) {
                 fetchFavorites()
+            } else {
+                toast.error(await readPublicError(res, lang, lang === 'ar' ? 'حدث خطأ ما' : 'Something went wrong'))
             }
         } catch (error) {
             toast.error(lang === 'ar' ? 'حدث خطأ ما' : 'Something went wrong')
@@ -319,24 +381,26 @@ export function ProfileDashboardClient({
     const fetchWishlist = async () => {
         try {
             const res = await fetch("/api/wishlist")
-            if (res.ok) {
-                const data = await res.json()
-                setWishlist(data)
-            }
+            if (!res.ok) throw new Error("wishlist load failed")
+            const data = await res.json().catch(() => null)
+            setWishlist(Array.isArray(data) ? data : [])
+            markLoad("wishlist", true)
         } catch (error) {
             console.error("Failed to fetch wishlist")
+            markLoad("wishlist", false)
         }
     }
 
     const fetchSubscriptions = async () => {
         try {
             const res = await fetch("/api/subscriptions")
-            if (res.ok) {
-                const data = await res.json()
-                setSubscriptions(data)
-            }
+            if (!res.ok) throw new Error("subscriptions load failed")
+            const data = await res.json().catch(() => null)
+            setSubscriptions(Array.isArray(data) ? data : [])
+            markLoad("subscriptions", true)
         } catch (error) {
             console.error("Failed to fetch subscriptions")
+            markLoad("subscriptions", false)
         }
     }
 
@@ -355,24 +419,26 @@ export function ProfileDashboardClient({
     const fetchManagedITRequests = async () => {
         try {
             const res = await fetch("/api/managed-it")
-            if (res.ok) {
-                const data = await res.json()
-                setManagedRequests(data)
-            }
+            if (!res.ok) throw new Error("managed load failed")
+            const data = await res.json().catch(() => null)
+            setManagedRequests(Array.isArray(data) ? data : [])
+            markLoad("managed", true)
         } catch (error) {
             console.error("Failed to fetch managed IT requests")
+            markLoad("managed", false)
         }
     }
 
     const fetchInvoices = async () => {
         try {
             const res = await fetch("/api/invoices")
-            if (res.ok) {
-                const data = await res.json()
-                setInvoices(data)
-            }
+            if (!res.ok) throw new Error("invoices load failed")
+            const data = await res.json().catch(() => null)
+            setInvoices(Array.isArray(data) ? data : [])
+            markLoad("invoices", true)
         } catch (error) {
             console.error("Failed to fetch invoices")
+            markLoad("invoices", false)
         }
     }
 
@@ -385,6 +451,8 @@ export function ProfileDashboardClient({
             })
             if (res.ok) {
                 fetchWishlist()
+            } else {
+                toast.error(await readPublicError(res, lang, lang === 'ar' ? 'حدث خطأ ما' : 'Something went wrong'))
             }
         } catch (error) {
             toast.error(lang === 'ar' ? 'حدث خطأ ما' : 'Something went wrong')
@@ -462,17 +530,31 @@ export function ProfileDashboardClient({
             const res = await fetch("/api/messages", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ content: newMessage })
+                // R1 (A2-02): reply into the selected ticket, not
+                // whatever thread the API would default to.
+                body: JSON.stringify({
+                    content: newMessage,
+                    ...(selectedConversation?.id
+                        ? { conversationId: selectedConversation.id }
+                        : {}),
+                })
             })
             if (res.ok) {
                 const msg = await res.json()
                 setMessages(prev => [msg, ...prev])
                 setNewMessage("")
                 
-                // If it was a new conversation, refresh the list
+                // If it was a new conversation, refresh the list.
+                // If the server landed the reply in a different
+                // thread than the open one, follow it honestly
+                // instead of showing the message in the wrong ticket.
                 if (!selectedConversation) {
                     fetchConversations()
                     setSelectedConversation(msg.conversation)
+                } else if (msg.conversationId && msg.conversationId !== selectedConversation.id) {
+                    fetchConversations()
+                    setSelectedConversation(msg.conversation)
+                    fetchMessages(msg.conversationId)
                 }
             } else {
                 toast.error(lang === 'ar' ? 'فشل إرسال الرسالة' : 'Failed to send message')
@@ -534,8 +616,7 @@ export function ProfileDashboardClient({
                 toast.success(lang === 'ar' ? 'تم تحديث كلمة المرور بنجاح!' : 'Password updated successfully!')
                 setPasswords({ current: "", new: "", confirm: "" })
             } else {
-                const errText = await res.text()
-                toast.error(errText || (lang === 'ar' ? 'فشل تحديث كلمة المرور' : 'Failed to update password'))
+                toast.error(await readPublicError(res, lang, lang === 'ar' ? 'فشل تحديث كلمة المرور' : 'Failed to update password'))
             }
         } catch (err) {
             toast.error(lang === 'ar' ? 'حدث خطأ' : 'An error occurred')
@@ -846,7 +927,7 @@ export function ProfileDashboardClient({
 
                                 {/* Stats Grid */}
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6">
-                                    <div onClick={() => goToTab("orders")} className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
+                                    <button type="button" onClick={() => goToTab("orders")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
                                         <div className="flex items-center justify-between mb-3 sm:mb-4">
                                             <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                                 <Package className="w-6 h-6" />
@@ -854,11 +935,11 @@ export function ProfileDashboardClient({
                                             <span className="text-2xl font-black text-white">{orders.length}</span>
                                         </div>
                                         <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'إجمالي الطلبات' : 'Total Orders'}</p>
-                                    </div>
+                                    </button>
 
                                     {isCompany ? (
                                         <>
-                                            <div onClick={() => goToTab("subscriptions")} className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
+                                            <button type="button" onClick={() => goToTab("subscriptions")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
                                                 <div className="flex items-center justify-between mb-3 sm:mb-4">
                                                     <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-[#0066FF] flex items-center justify-center group-hover:scale-110 transition-transform">
                                                         <Briefcase className="w-6 h-6" />
@@ -866,8 +947,8 @@ export function ProfileDashboardClient({
                                                     <span className="text-2xl font-black text-white">{subscriptions.length}</span>
                                                 </div>
                                                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'الاشتراكات' : 'Subscriptions'}</p>
-                                            </div>
-                                            <div onClick={() => goToTab("contracts")} className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
+                                            </button>
+                                            <button type="button" onClick={() => goToTab("contracts")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
                                                 <div className="flex items-center justify-between mb-3 sm:mb-4">
                                                     <div className="w-12 h-12 rounded-2xl bg-[#0066FF]/10 text-[#0066FF] flex items-center justify-center group-hover:scale-110 transition-transform">
                                                         <ShieldCheck className="w-6 h-6" />
@@ -875,20 +956,20 @@ export function ProfileDashboardClient({
                                                     <span className="text-2xl font-black text-white">{managedRequests.length}</span>
                                                 </div>
                                                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'العقود والطلبات' : 'Contracts'}</p>
-                                            </div>
+                                            </button>
                                         </>
                                     ) : (
                                         <>
-                                            <div onClick={() => goToTab("messages")} className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-purple-500/30 transition-all cursor-pointer group">
+                                            <button type="button" onClick={() => goToTab("messages")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-purple-500/30 transition-all cursor-pointer group">
                                                 <div className="flex items-center justify-between mb-3 sm:mb-4">
                                                     <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                                         <MessageSquare className="w-6 h-6" />
                                                     </div>
-                                                    <span className="text-2xl font-black text-white">{messages.length > 0 ? 1 : 0}</span>
+                                                    <span className="text-2xl font-black text-white">{conversations.length}</span>
                                                 </div>
                                                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'الرسائل' : 'Messages'}</p>
-                                            </div>
-                                            <div onClick={() => goToTab("favorites")} className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-red-500/30 transition-all cursor-pointer group">
+                                            </button>
+                                            <button type="button" onClick={() => goToTab("favorites")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-red-500/30 transition-all cursor-pointer group">
                                                 <div className="flex items-center justify-between mb-3 sm:mb-4">
                                                     <div className="w-12 h-12 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                                         <Heart className="w-6 h-6" />
@@ -896,7 +977,7 @@ export function ProfileDashboardClient({
                                                     <span className="text-2xl font-black text-white">{favorites.length}</span>
                                                 </div>
                                                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'المفضلة' : 'Favorites'}</p>
-                                            </div>
+                                            </button>
                                         </>
                                     )}
                                 </div>
@@ -922,7 +1003,7 @@ export function ProfileDashboardClient({
                                                     <div className="flex items-center gap-4 min-w-0">
                                                         <div className="w-12 h-12 rounded-2xl bg-zinc-900 overflow-hidden shrink-0 border border-border">
                                                             {order.items[0]?.product?.images?.[0] ? (
-                                                                <img src={order.items[0].product.images[0]} className="w-full h-full object-cover" />
+                                                                <Image src={order.items[0].product.images[0]} alt={order.items[0].product.name || ""} width={48} height={48} className="w-full h-full object-cover" />
                                                             ) : (
                                                                 <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">?</div>
                                                             )}
@@ -934,12 +1015,12 @@ export function ProfileDashboardClient({
                                                      </div>
                                                      <div className="flex items-center justify-between gap-4 sm:justify-end sm:gap-6 w-full sm:w-auto shrink-0">
                                                          <div className="text-start sm:text-end sm:hidden">
-                                                             <p className="font-black text-[#0066FF]">{order.total} {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
-                                                             <span className="text-[9px] px-2 py-0.5 bg-white/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{order.status}</span>
+                                                             <p className="font-black text-[#0066FF]">{order.total} {currency}</p>
+                                                             <span className="text-[9px] px-2 py-0.5 bg-white/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{statusLabel(order.status)}</span>
                                                          </div>
                                                          <div className="text-end hidden sm:block">
-                                                             <p className="font-black text-[#0066FF]">{order.total} {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
-                                                             <span className="text-[9px] px-2 py-0.5 bg-white/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{order.status}</span>
+                                                             <p className="font-black text-[#0066FF]">{order.total} {currency}</p>
+                                                             <span className="text-[9px] px-2 py-0.5 bg-white/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{statusLabel(order.status)}</span>
                                                          </div>
                                                          <button 
                                                              onClick={(e) => {
@@ -964,6 +1045,7 @@ export function ProfileDashboardClient({
                         {/* 1. Subscriptions Tab (Company Only) */}
                         {activeTab === "subscriptions" && isCompany && (
                             <div className="bg-zinc-950 border border-[#0066FF]/20 rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 relative overflow-hidden h-full min-w-0">
+                                {renderLoadError("subscriptions", fetchSubscriptions)}
                                 <div className="absolute top-0 right-0 w-64 h-64 bg-[#0066FF]/5 rounded-full blur-[80px] pointer-events-none" />
                                 <div className="flex justify-between items-center mb-5 md:mb-8">
                                     <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 md:gap-3">
@@ -993,7 +1075,7 @@ export function ProfileDashboardClient({
                                                         )}
                                                         <div className="flex items-center gap-2">
                                                             <p className="text-muted-foreground text-sm">
-                                                                {lang === 'ar' ? `ينتهي في: ${new Date(sub.endDate).toLocaleDateString('ar-EG')}` : `Expires: ${new Date(sub.endDate).toLocaleDateString()}`}
+                                                                {lang === 'ar' ? `ينتهي في: ${new Date(sub.endDate).toLocaleDateString('ar-EG')}` : `Expires: ${formatDate(sub.endDate)}`}
                                                             </p>
                                                             <div className={`w-1 h-1 rounded-full ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
                                                             <span className={`text-[10px] font-black uppercase tracking-widest ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'text-emerald-500' : 'text-red-500'}`}>
@@ -1003,7 +1085,7 @@ export function ProfileDashboardClient({
                                                     </div>
                                                 </div>
                                                 <div className="text-start sm:text-end shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t border-white/5 sm:border-0">
-                                                    <p className={`text-xl font-black ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'text-[#0066FF]' : 'text-muted-foreground'}`}>{sub.amount} {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                                                    <p className={`text-xl font-black ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'text-[#0066FF]' : 'text-muted-foreground'}`}>{sub.amount} {currency}</p>
                                                     <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'bg-[#0066FF]/10 text-[#0066FF]' : 'bg-red-500/5 text-red-500'}`}>
                                                         {sub.type}
                                                     </span>
@@ -1028,6 +1110,7 @@ export function ProfileDashboardClient({
                         {/* 1.1 Contracts Tab (Managed IT Requests) */}
                         {activeTab === "contracts" && isCompany && (
                             <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 relative overflow-hidden h-full">
+                                {renderLoadError("managed", fetchManagedITRequests)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <ShieldCheck className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF] shrink-0" />
                                     {lang === 'ar' ? 'طلبات Managed IT' : 'Managed IT Requests'}
@@ -1048,7 +1131,7 @@ export function ProfileDashboardClient({
                                                     <div>
                                                         <h4 className="font-bold text-lg">{req.model} Support</h4>
                                                         <p className="text-muted-foreground text-sm">
-                                                            {lang === 'ar' ? `تاريخ الطلب: ${new Date(req.createdAt).toLocaleDateString('ar-EG')}` : `Date: ${new Date(req.createdAt).toLocaleDateString()}`}
+                                                            {lang === 'ar' ? `تاريخ الطلب: ${new Date(req.createdAt).toLocaleDateString('ar-EG')}` : `Date: ${formatDate(req.createdAt)}`}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -1087,6 +1170,7 @@ export function ProfileDashboardClient({
                         {/* 2. Orders Tab */}
                         {activeTab === "orders" && (
                             <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full">
+                                {renderLoadError("orders", fetchOrders)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <ShoppingBag className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF] shrink-0" />
                                     {lang === 'ar' ? (isCompany ? 'مشتريات الشركة من المتجر' : 'طلباتي السابقة') : (isCompany ? 'Company Store Orders' : 'Order History')}
@@ -1116,7 +1200,7 @@ export function ProfileDashboardClient({
                                                     <div className="flex -space-x-4 space-x-reverse overflow-hidden shrink-0">
                                                         {order.items.slice(0, 3).map((item: any, i: number) => (
                                                             <div key={i} className="w-12 h-12 rounded-2xl border-2 border-zinc-950 bg-zinc-900 overflow-hidden shadow-lg" title={item.product.name}>
-                                                                {item.product.image ? <img src={item.product.image} className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center text-[10px] text-muted-foreground">{item.product.name[0]}</div>}
+                                                                {item.product.image ? <Image src={item.product.image} alt={item.product.name || ""} width={64} height={64} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[10px] text-muted-foreground">{item.product.name[0]}</div>}
                                                             </div>
                                                         ))}
                                                         {order.items.length > 3 && (
@@ -1129,21 +1213,21 @@ export function ProfileDashboardClient({
                                                     {/* Order Info */}
                                                     <div>
                                                          <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-black mb-0.5">#{order.orderNumber || order.id.slice(-6).toUpperCase()}</p>
-                                                         <p className="font-bold text-foreground text-sm">{new Date(order.createdAt).toLocaleDateString()}</p>
+                                                         <p className="font-bold text-foreground text-sm">{formatDate(order.createdAt)}</p>
                                                      </div>
                                                 </div>
 
                                                 <div className="flex w-full items-center justify-between gap-4 sm:w-auto sm:justify-end sm:gap-6">
                                                     <div className="text-start sm:text-end sm:hidden">
-                                                        <p className="text-base font-black text-[#0066FF] leading-tight">{order.total} {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                                                        <p className="text-base font-black text-[#0066FF] leading-tight">{order.total} {currency}</p>
                                                         <span className={`text-[9px] px-2 py-0.5 rounded-md font-black uppercase tracking-widest ${order.status === 'DELIVERED' ? 'bg-green-500/10 text-green-500' : 'bg-blue-500/10 text-blue-500'}`}>
-                                                            {order.status}
+                                                            {statusLabel(order.status)}
                                                         </span>
                                                     </div>
                                                     <div className="text-end hidden sm:block">
-                                                        <p className="text-lg font-black text-[#0066FF] leading-tight">{order.total} {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                                                        <p className="text-lg font-black text-[#0066FF] leading-tight">{order.total} {currency}</p>
                                                         <span className={`text-[9px] px-2 py-0.5 rounded-md font-black uppercase tracking-widest ${order.status === 'DELIVERED' ? 'bg-green-500/10 text-green-500' : 'bg-blue-500/10 text-blue-500'}`}>
-                                                            {order.status}
+                                                            {statusLabel(order.status)}
                                                         </span>
                                                     </div>
                                                     
@@ -1170,6 +1254,7 @@ export function ProfileDashboardClient({
                         {/* 3. Messages Tab */}
                         {activeTab === "messages" && (
                             <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-3 sm:p-6 md:p-10 min-h-0 h-[min(100dvh-8rem,850px)] max-h-[min(100dvh-8rem,850px)] md:h-[calc(100vh-180px)] md:min-h-[520px] md:max-h-[850px] flex flex-col overflow-hidden min-w-0">
+                                {renderLoadError("conversations", fetchConversations)}
                                 {!selectedChat ? (
                                     <>
                                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-8 shrink-0">
@@ -1343,9 +1428,10 @@ export function ProfileDashboardClient({
                                         ) : (
                                             <div className="max-w-4xl w-full mx-auto shrink-0 relative mt-auto">
                                                 <form onSubmit={handleSendMessage}>
-                                                    <input 
+                                                    <Input variant="bare" 
                                                         type="text" 
                                                         placeholder={lang === 'ar' ? 'اكتب رسالتك...' : 'Type a message...'}
+                                                    aria-label={lang === 'ar' ? 'اكتب رسالتك...' : 'Type a message...'}
                                                         required
                                                         value={newMessage}
                                                         onChange={(e)=>setNewMessage(e.target.value)}
@@ -1380,7 +1466,7 @@ export function ProfileDashboardClient({
                                     <form onSubmit={handleTrackOrder} className="flex flex-col sm:flex-row gap-3 sm:gap-2 mb-6 md:mb-10 w-full min-w-0">
                                         <div className="relative flex-1 min-w-0">
                                             <Search className={`absolute ${lang === 'ar' ? 'right-4' : 'left-4'} top-3.5 w-4 h-4 text-muted-foreground`} />
-                                            <input 
+                                            <Input variant="bare" 
                                                 type="text" 
                                                 value={trackId}
                                                 onChange={(e) => {
@@ -1389,6 +1475,7 @@ export function ProfileDashboardClient({
                                                     if (!val) setTrackResult(null);
                                                 }}
                                                 placeholder={lang === 'ar' ? 'رقم الطلب (Order ID)' : 'Order ID'}
+                                                    aria-label={lang === 'ar' ? 'رقم الطلب (Order ID)' : 'Order ID'}
                                                 className={`w-full bg-zinc-900 border border-border rounded-2xl py-3.5 ${lang === 'ar' ? 'pr-12' : 'pl-12'} px-4 text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
                                             />
                                         </div>
@@ -1410,12 +1497,12 @@ export function ProfileDashboardClient({
                                             >
                                                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 md:gap-6 mb-6 md:mb-12 relative z-10">
                                                     <div>
-                                                        <span className="text-[10px] uppercase tracking-[0.2em] text-[#0066FF] font-black mb-1 block">Status Found</span>
+                                                        <span className="text-[10px] uppercase tracking-[0.2em] text-[#0066FF] font-black mb-1 block">{t("common.status_found")}</span>
                                                         <h3 className="text-2xl font-black text-white">Order #{trackResult.id.slice(-6)}</h3>
-                                                        <p className="text-muted-foreground text-xs mt-1">{new Date(trackResult.createdAt).toLocaleDateString()} at {new Date(trackResult.createdAt).toLocaleTimeString()}</p>
+                                                        <p className="text-muted-foreground text-xs mt-1">{formatDate(trackResult.createdAt)} at {new Date(trackResult.createdAt).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
                                                     </div>
                                                     <div className="px-5 py-2 rounded-full bg-[#0066FF]/10 border border-[#0066FF]/20 text-[#0066FF] font-black text-xs uppercase tracking-widest">
-                                                        {trackResult.status}
+                                                        {statusLabel(trackResult.status)}
                                                     </div>
                                                 </div>
 
@@ -1463,17 +1550,17 @@ export function ProfileDashboardClient({
                                                 </div>
 
                                                 <div className="bg-secondary/50 rounded-3xl p-6 border border-border">
-                                                    <h4 className="text-xs font-black uppercase text-muted-foreground tracking-widest mb-4">Items Overview</h4>
+                                                    <h4 className="text-xs font-black uppercase text-muted-foreground tracking-widest mb-4">{t("common.items_overview")}</h4>
                                                     <div className="space-y-3">
                                                         {trackResult.items.map((item: any, i: number) => (
                                                             <div key={i} className="flex justify-between items-center text-sm">
                                                                 <span className="text-zinc-300">{lang === 'ar' ? (item.product.nameAr || item.product.name) : item.product.name} <span className="text-[#0066FF] ml-2">x{item.quantity}</span></span>
-                                                                <span className="text-white font-bold">{item.price * item.quantity} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
+                                                                <span className="text-white font-bold">{item.price * item.quantity} {currency}</span>
                                                             </div>
                                                         ))}
                                                         <div className="pt-3 mt-3 border-t border-white/5 flex justify-between items-center">
                                                             <span className="text-white font-black uppercase tracking-widest">{lang === 'ar' ? 'المبلغ الإجمالي' : 'Total Amount'}</span>
-                                                            <span className="text-xl font-black text-[#0066FF]">{trackResult.total} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
+                                                            <span className="text-xl font-black text-[#0066FF]">{trackResult.total} {currency}</span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1492,16 +1579,16 @@ export function ProfileDashboardClient({
                                     {lang === 'ar' ? 'الدعم الفني للشركات' : 'Corporate Support'}
                                 </h2>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-6">
-                                    <div className="bg-white/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer">
+                                    <button type="button" onClick={() => goToTab("messages")} className="bg-white/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                                         <Headset className="w-10 h-10 text-[#0066FF] mx-auto mb-4" />
                                         <h3 className="text-white font-bold mb-2">{lang === 'ar' ? 'طلب دعم مخصص' : 'Request Dedicated Support'}</h3>
                                         <p className="text-muted-foreground text-sm">{lang === 'ar' ? 'افتح تذكرة دعم فني وسيقوم مهندسونا بمتابعة طلبك' : 'Open a technical support ticket and our engineers will follow up'}</p>
-                                    </div>
-                                    <div className="bg-white/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer" onClick={()=>goToTab("messages")}>
+                                    </button>
+                                    <button type="button" className="bg-white/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" onClick={()=>goToTab("messages")}>
                                         <MessageSquare className="w-10 h-10 text-[#0066FF] mx-auto mb-4" />
                                         <h3 className="text-white font-bold mb-2">{lang === 'ar' ? 'تواصل معنا' : 'Chat with Us'}</h3>
                                         <p className="text-muted-foreground text-sm">{lang === 'ar' ? 'محادثة مباشرة مع فريق دعم المنصة' : 'Live chat with our platform support team'}</p>
-                                    </div>
+                                    </button>
                                 </div>
                             </div>
                         )}
@@ -1518,7 +1605,7 @@ export function ProfileDashboardClient({
                                     <div className="space-y-1">
                                         <label className="text-sm text-muted-foreground/70">{lang === 'ar' ? 'كلمة المرور الحالية' : 'Current Password'}</label>
                                         <div className="relative">
-                                            <input 
+                                            <Input variant="bare" 
                                                 type={showPassword.current ? "text" : "password"} 
                                                 required
                                                 value={passwords.current}
@@ -1534,9 +1621,9 @@ export function ProfileDashboardClient({
                                     <div className="space-y-1">
                                         <label className="text-sm text-muted-foreground/70">{lang === 'ar' ? 'كلمة المرور الجديدة' : 'New Password'}</label>
                                         <div className="relative">
-                                            <input 
+                                            <Input variant="bare" 
                                                 type={showPassword.new ? "text" : "password"} 
-                                                required minLength={6}
+                                                required minLength={8}
                                                 value={passwords.new}
                                                 onChange={(e)=>setPasswords({...passwords, new: e.target.value})}
                                                 className={`w-full bg-zinc-900 border border-border rounded-xl py-3 ${lang === 'ar' ? 'pr-4 pl-12' : 'pl-4 pr-12'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
@@ -1550,9 +1637,9 @@ export function ProfileDashboardClient({
                                     <div className="space-y-1">
                                         <label className="text-sm text-muted-foreground/70">{lang === 'ar' ? 'تأكيد كلمة المرور' : 'Confirm Password'}</label>
                                         <div className="relative">
-                                            <input 
+                                            <Input variant="bare" 
                                                 type={showPassword.confirm ? "text" : "password"} 
-                                                required minLength={6}
+                                                required minLength={8}
                                                 value={passwords.confirm}
                                                 onChange={(e)=>setPasswords({...passwords, confirm: e.target.value})}
                                                 className={`w-full bg-zinc-900 border border-border rounded-xl py-3 ${lang === 'ar' ? 'pr-4 pl-12' : 'pl-4 pr-12'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
@@ -1573,6 +1660,7 @@ export function ProfileDashboardClient({
                         {/* 9. Invoices Tab */}
                         {activeTab === "invoices" && (
                             <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
+                                {renderLoadError("invoices", fetchInvoices)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <div className="p-2 rounded-xl bg-[#0066FF]/10 shrink-0">
                                         <FileText className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF]" />
@@ -1592,18 +1680,18 @@ export function ProfileDashboardClient({
                                             <div key={inv.id} className="bg-secondary/50 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all flex flex-col justify-between">
                                                 <div className="flex justify-between items-start mb-4 md:mb-6">
                                                     <div>
-                                                        <span className="text-[10px] font-black text-[#0066FF] uppercase tracking-widest block mb-1">Invoice</span>
+                                                        <span className="text-[10px] font-black text-[#0066FF] uppercase tracking-widest block mb-1">{t("common.invoice")}</span>
                                                         <h4 className="text-white font-bold text-lg">#{inv.invoiceNo}</h4>
-                                                        <p className="text-muted-foreground text-xs">{new Date(inv.createdAt).toLocaleDateString()}</p>
+                                                        <p className="text-muted-foreground text-xs">{formatDate(inv.createdAt)}</p>
                                                     </div>
                                                     <span className={`px-3 py-1 rounded-full text-[10px] font-black border ${inv.status === 'PAID' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20'}`}>
-                                                        {inv.status}
+                                                        {statusLabel(inv.status)}
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center justify-between pt-6 border-t border-white/5">
                                                     <div>
                                                         <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">{lang === 'ar' ? 'المبلغ' : 'Amount'}</p>
-                                                        <p className="text-xl font-black text-white">{inv.amount} EGP</p>
+                                                        <p className="text-xl font-black text-white">{inv.amount} {currency}</p>
                                                     </div>
                                                     <button 
                                                         onClick={() => setViewInvoice(inv)}
@@ -1621,6 +1709,7 @@ export function ProfileDashboardClient({
                         {/* 7. Favorites Tab */}
                         {activeTab === "favorites" && (
                             <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
+                                {renderLoadError("favorites", fetchFavorites)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <Heart className="w-5 h-5 md:w-6 md:h-6 text-red-500 fill-red-500 shrink-0" />
                                     {lang === 'ar' ? 'المنتجات المفضلة' : 'My Favorites'}
@@ -1641,7 +1730,7 @@ export function ProfileDashboardClient({
                                             <div key={fav.id} className="group relative bg-[#111111] rounded-2xl sm:rounded-3xl overflow-hidden border border-border hover:border-[#0066FF]/30 transition-all p-4 flex gap-4">
                                                 <Link href={`/store/${fav.product.id}`} className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
                                                     {fav.product.image ? (
-                                                        <img src={fav.product.image} alt={fav.product.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                                                        <Image src={fav.product.image} alt={fav.product.name} fill sizes="(max-width: 768px) 50vw, 25vw" className="object-cover group-hover:scale-110 transition-transform duration-500" />
                                                     ) : (
                                                         <div className="w-full h-full flex items-center justify-center text-muted-foreground/80 bg-zinc-900">
                                                             <ShoppingBag className="w-8 h-8" />
@@ -1677,6 +1766,7 @@ export function ProfileDashboardClient({
                         {/* 8. Wishlist Tab */}
                         {activeTab === "wishlist" && (
                             <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
+                                {renderLoadError("wishlist", fetchWishlist)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <Bookmark className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF] shrink-0" />
                                     {lang === 'ar' ? 'قائمة الأماني' : 'My Wishlist'}
@@ -1697,7 +1787,7 @@ export function ProfileDashboardClient({
                                             <div key={item.id} className="group relative bg-[#111111] rounded-2xl sm:rounded-3xl overflow-hidden border border-border hover:border-[#0066FF]/30 transition-all p-4 flex gap-4">
                                                 <Link href={`/store/${item.product.id}`} className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
                                                     {item.product.image ? (
-                                                        <img src={item.product.image} alt={item.product.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                                                        <Image src={item.product.image} alt={item.product.name} fill sizes="(max-width: 768px) 50vw, 25vw" className="object-cover group-hover:scale-110 transition-transform duration-500" />
                                                     ) : (
                                                         <div className="w-full h-full flex items-center justify-center text-muted-foreground/80 bg-zinc-900">
                                                             <ShoppingBag className="w-8 h-8" />
@@ -1909,7 +1999,10 @@ export function ProfileDashboardClient({
                             onClick={() => setShowUpdateModal(false)}
                             className="absolute inset-0 bg-black/95 backdrop-blur-md"
                         />
-                        <motion.div 
+                        <motion.div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label={lang === 'ar' ? 'بيانات المؤسسة' : 'Company Details'}
                             initial={{ opacity: 0, scale: 0.9, y: 30 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.9, y: 30 }}
@@ -1932,14 +2025,14 @@ export function ProfileDashboardClient({
                                 <div className="grid md:grid-cols-2 gap-6">
                                     {/* Company Name - ReadOnly */}
                                     <div className="space-y-3">
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-2">{lang === 'ar' ? 'اسم الشركة' : 'Company Name'}</label>
+                                        <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ms-2">{lang === 'ar' ? 'اسم الشركة' : 'Company Name'}</label>
                                         <div className="w-full bg-zinc-900/40 border border-border rounded-2xl py-4 px-6 text-muted-foreground cursor-not-allowed font-medium text-sm">
                                             {(session?.user as any)?.username || (session?.user as any)?.name}
                                         </div>
                                     </div>
                                     {/* Phone - ReadOnly */}
                                     <div className="space-y-3">
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-2">{lang === 'ar' ? 'رقم الهاتف' : 'Contact Phone'}</label>
+                                        <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ms-2">{lang === 'ar' ? 'رقم الهاتف' : 'Contact Phone'}</label>
                                         <div className="w-full bg-zinc-900/40 border border-border rounded-2xl py-4 px-6 text-muted-foreground cursor-not-allowed font-medium text-sm">
                                             {(session?.user as any)?.phone}
                                         </div>
@@ -1949,14 +2042,14 @@ export function ProfileDashboardClient({
                                 <div className="grid md:grid-cols-2 gap-6 pt-8 border-t border-white/5">
                                     {/* Position */}
                                     <div className="space-y-3">
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-[#0066FF] ml-2">{lang === 'ar' ? 'منصبك الوظيفي' : 'Your Position'} *</label>
+                                        <label className="text-[10px] font-black uppercase tracking-widest text-[#0066FF] ms-2">{lang === 'ar' ? 'منصبك الوظيفي' : 'Your Position'} *</label>
                                         <div className="relative group">
-                                            <Briefcase className="absolute left-4 top-4 w-5 h-5 text-muted-foreground group-focus-within:text-[#0066FF] transition-colors" />
-                                            <input
+                                            <Briefcase className="absolute inset-s-4 top-4 w-5 h-5 text-muted-foreground group-focus-within:text-[#0066FF] transition-colors" />
+                                            <Input variant="bare"
                                                 type="text"
                                                 required
                                                 placeholder="CEO, IT Manager, etc."
-                                                className="w-full bg-zinc-900 border border-border rounded-2xl py-4 pl-12 pr-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all placeholder:text-muted-foreground text-sm"
+                                                className="w-full bg-zinc-900 border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all placeholder:text-muted-foreground text-sm"
                                                 value={completionData.position}
                                                 onChange={(e) => setCompletionData({...completionData, position: e.target.value})}
                                             />
@@ -1964,14 +2057,14 @@ export function ProfileDashboardClient({
                                     </div>
                                     {/* WhatsApp */}
                                     <div className="space-y-3">
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-[#0066FF] ml-2">{lang === 'ar' ? 'رقم الواتساب' : 'WhatsApp Number'} *</label>
+                                        <label className="text-[10px] font-black uppercase tracking-widest text-[#0066FF] ms-2">{lang === 'ar' ? 'رقم الواتساب' : 'WhatsApp Number'} *</label>
                                         <div className="relative group">
-                                            <MessageSquare className="absolute left-4 top-4 w-5 h-5 text-muted-foreground group-focus-within:text-[#0066FF] transition-colors" />
-                                            <input
+                                            <MessageSquare className="absolute inset-s-4 top-4 w-5 h-5 text-muted-foreground group-focus-within:text-[#0066FF] transition-colors" />
+                                            <Input variant="bare"
                                                 type="tel"
                                                 required
                                                 placeholder="+20 123..."
-                                                className="w-full bg-zinc-900 border border-border rounded-2xl py-4 pl-12 pr-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all placeholder:text-muted-foreground text-sm"
+                                                className="w-full bg-zinc-900 border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all placeholder:text-muted-foreground text-sm"
                                                 value={completionData.whatsapp}
                                                 onChange={(e) => setCompletionData({...completionData, whatsapp: e.target.value})}
                                             />
@@ -1981,20 +2074,20 @@ export function ProfileDashboardClient({
 
                                 {/* Governorate */}
                                 <div className="space-y-3">
-                                    <label className="text-[10px] font-black uppercase tracking-widest text-[#0066FF] ml-2">{lang === 'ar' ? 'المحافظة' : 'Governorate'} *</label>
+                                    <label className="text-[10px] font-black uppercase tracking-widest text-[#0066FF] ms-2">{lang === 'ar' ? 'المحافظة' : 'Governorate'} *</label>
                                     <div className="relative group">
-                                        <MapPin className="absolute left-4 top-4 w-5 h-5 text-muted-foreground group-focus-within:text-[#0066FF] transition-colors" />
-                                        <select
+                                        <MapPin className="absolute inset-s-4 top-4 w-5 h-5 text-muted-foreground group-focus-within:text-[#0066FF] transition-colors" />
+                                        <NativeSelect
                                             required
-                                            className="w-full bg-zinc-900 border border-border rounded-2xl py-4 pl-12 pr-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all appearance-none cursor-pointer text-sm"
+                                            className="w-full bg-zinc-900 border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all appearance-none cursor-pointer text-sm"
                                             value={completionData.governorate}
                                             onChange={(e) => setCompletionData({...completionData, governorate: e.target.value})}
                                         >
                                             <option value="" disabled className="text-muted-foreground/80">{lang === 'ar' ? 'اختر المحافظة' : 'Select Governorate'}</option>
-                                            {governorates.map((gov) => (
-                                                <option key={gov} value={gov} className="bg-zinc-900">{gov}</option>
+                                            {GOVERNORATES.map((gov) => (
+                                                <option key={gov.value} value={gov.value} className="bg-zinc-900">{governorateLabel(gov.value, lang)}</option>
                                             ))}
-                                        </select>
+                                        </NativeSelect>
                                     </div>
                                 </div>
 
@@ -2031,6 +2124,9 @@ export function ProfileDashboardClient({
                 {viewInvoice && (
                     <div className="fixed inset-0 z-100 flex items-center justify-center p-4 backdrop-blur-xl bg-black/80" onClick={() => setViewInvoice(null)}>
                         <motion.div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label={lang === 'ar' ? 'فاتورة' : 'Invoice'}
                             initial={{ scale: 0.95, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.95, opacity: 0 }}
@@ -2045,7 +2141,7 @@ export function ProfileDashboardClient({
                                             {/* Nexit Logo */}
                                             <Image 
                                                 src="/nexitlogo.png" 
-                                                alt="Nexitweb Logo" 
+                                                alt="NexIT Solutions logo" 
                                                 width={160} 
                                                 height={50} 
                                                 className="object-contain"
@@ -2057,12 +2153,12 @@ export function ProfileDashboardClient({
                                     </div>
                                     <div className="text-start sm:text-end space-y-1 sm:mt-4">
                                         <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest">{lang === 'ar' ? 'تاريخ الإصدار' : 'Issue Date'}</p>
-                                        <p className="text-sm font-medium border-b border-white/5 pb-2 text-white">{new Date(viewInvoice.createdAt).toLocaleDateString()}</p>
+                                        <p className="text-sm font-medium border-b border-white/5 pb-2 text-white">{formatDate(viewInvoice.createdAt)}</p>
                                         
                                         {viewInvoice.dueDate && (
                                             <div className="pt-2">
                                                 <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest mt-4">{lang === 'ar' ? 'تاريخ الاستحقاق' : 'Due Date'}</p>
-                                                <p className="text-sm font-medium text-red-500">{new Date(viewInvoice.dueDate).toLocaleDateString()}</p>
+                                                <p className="text-sm font-medium text-red-500">{formatDate(viewInvoice.dueDate)}</p>
                                             </div>
                                         )}
                                     </div>
@@ -2072,7 +2168,7 @@ export function ProfileDashboardClient({
                                     <div>
                                         <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest mb-4">{lang === 'ar' ? 'مقدم من' : 'From'}</p>
                                         <p className="font-bold text-lg text-white">Nexit Solutions</p>
-                                        <p className="text-sm text-muted-foreground mt-1">admin@nexitweb.com</p>
+                                        <p className="text-sm text-muted-foreground mt-1">info@nexitsolu.com</p>
                                     </div>
                                     <div className="text-start sm:text-end">
                                         <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest mb-4">{lang === 'ar' ? 'إلى عميل' : 'Bill To'}</p>
@@ -2113,27 +2209,27 @@ export function ProfileDashboardClient({
                                         {viewInvoice.subtotal !== null && viewInvoice.subtotal !== undefined && (
                                             <div className="flex justify-between text-sm">
                                                 <span className="text-muted-foreground font-medium">{lang === 'ar' ? 'المجموع الفرعي:' : 'Subtotal:'}</span>
-                                                <span className="font-bold text-white">{Number(viewInvoice.subtotal).toFixed(2)} EGP</span>
+                                                <span className="font-bold text-white">{Number(viewInvoice.subtotal).toFixed(2)} {currency}</span>
                                             </div>
                                         )}
                                         {viewInvoice.discount > 0 && (
                                             <div className="flex justify-between text-sm">
                                                 <span className="text-emerald-500 font-medium">{lang === 'ar' ? 'الخصم:' : 'Discount:'}</span>
-                                                <span className="font-bold text-emerald-500">- {Number(viewInvoice.discount).toFixed(2)} EGP</span>
+                                                <span className="font-bold text-emerald-500">- {Number(viewInvoice.discount).toFixed(2)} {currency}</span>
                                             </div>
                                         )}
                                         {viewInvoice.tax > 0 && (
                                             <div className="flex justify-between text-sm">
                                                 <span className="text-yellow-500 font-medium">{lang === 'ar' ? 'الضريبة:' : `Tax (${viewInvoice.tax}%):`}</span>
                                                 <span className="font-bold text-yellow-500">
-                                                    + {viewInvoice.subtotal ? ((Number(viewInvoice.subtotal) * Number(viewInvoice.tax)) / 100).toFixed(2) : 'Included'} EGP
+                                                    + {viewInvoice.subtotal ? ((Number(viewInvoice.subtotal) * Number(viewInvoice.tax)) / 100).toFixed(2) : 'Included'} {currency}
                                                 </span>
                                             </div>
                                         )}
                                         
                                         <div className="pt-4 border-t border-white/10 flex justify-between items-center mt-2">
                                             <span className="text-xs text-muted-foreground font-bold uppercase tracking-widest">{lang === 'ar' ? 'الإجمالي النهائي' : 'Grand Total'}</span>
-                                            <span className="text-3xl font-black text-[#0066FF]">{Number(viewInvoice.amount).toFixed(2)} EGP</span>
+                                            <span className="text-3xl font-black text-[#0066FF]">{Number(viewInvoice.amount).toFixed(2)} {currency}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -2166,7 +2262,7 @@ export function ProfileDashboardClient({
                                         onClick={() => window.print()}
                                         className="nexit-primary flex"
                                     >
-                                        <DollarSign className="w-4 h-4" />
+                                        <span className="text-[10px] font-black">{currency}</span>
                                         {lang === 'ar' ? 'طباعة / تحميل' : 'Print / Download'}
                                     </button>
                                 </div>

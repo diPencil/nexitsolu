@@ -1,0 +1,63 @@
+R1 runtime tests, 2026-12-18, dev server on port 3001
+(Next.js 15.5.31, React 19.3.1). Disposable r1-test marker
+records only, reserved example.invalid addresses, no real
+email. Temporary test harness route removed after testing.
+
+First full run: 74 of 78 passed. The 4 failures were test
+script mistakes (cash-on-delivery claimed paid amount in the
+order payload, and an expected ledger row count of 5 instead
+of 4), not product failures.
+Rerun after fixing the test script: 77 of 78 passed. The one
+failure was a transient dev-server 500 on GET /terms; the
+page passed in the first run and returned 200 with its
+metadata twice on immediate recheck.
+
+Coverage, all passing in the rerun except the transient above:
+- Metadata and domain: home, store, services index, digital,
+  hardware, hosting, about team, tech support, case studies,
+  tech insights, contact, nexit-land, privacy, terms all 200
+  with their own metadata, no nexit-solutions.com and no
+  apple-icon.png in the HTML; home About link points to
+  /about/nexit-land with no broken /nexit-land/ href;
+  /icon.svg 200; sitemap and robots use nexitsolu.com only;
+  store canonical https://nexitsolu.com/store with Arabic
+  title present.
+- Products API (B2-14 public part): page 1 pageSize 2
+  envelope bounded, pageSize 500 capped to 100, malformed
+  page 400, legacy bare array bounded (117 products), search
+  returns only the 2 marker products.
+- Zero stock (A2-05): marker zero-stock product reports
+  stock 0 from the API, order for it rejected server-side.
+- Buy Now (A2-01): product refetch gives live price 100,
+  discount 80, stock 5; tampered-price total rejected 400;
+  quantity 3 order accepted, total 290 (3 x 80 + 50
+  shipping), stock decremented from 5 to 2.
+- Support replies (A2-02): first message opens a ticket, a
+  second newer open ticket exists, a reply naming the first
+  ticket lands in the first ticket and is present after
+  reload; unknown conversationId 404; closed ticket 409.
+- Company portal (A2-03): marker company session role
+  COMPANY; deep links subscriptions, contracts, invoices
+  serve 200; wrong-username URL serves the shell for client
+  canonicalization (redirect verified by code inspection).
+- Subscription payments (C2-01): baseline collected
+  subscription revenue 28,000 EGP; marker subscription
+  initial 1,000 then renewal 1,200 recorded, collected
+  30,200; amount edit to 9,999 moved nothing; legacy 700
+  subscription counted once, edit to 5,000 kept collected
+  at the old amount, renewal 800 added exactly 800; ledger
+  rows 4 with sources initial, renewal, legacy-baseline,
+  renewal, each with amount and recorded date.
+- Cleanup: marker users, products, subscriptions, and
+  payment rows all 0 remaining; temporary admin deleted and
+  its login fails.
+
+Static verification on Windows:
+- tsc --noEmit: exactly the 3 baseline errors
+  (profile-dashboard-client TS2367, components/sections/tools
+  TS2304, lib/activity/activity-log TS2322), 0 new.
+- verify-project.py: PASS, 0 failures, 0 warnings.
+- check-ui-controls.py: 43 total, 0 admin, unchanged.
+- Locale parity: 1,232 keys English and Arabic, identical
+  sets.
+- Home 200 on port 3001. Port 3000 stale server untouched.

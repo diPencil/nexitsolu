@@ -1,0 +1,29 @@
+NexBot local-first runtime evidence, 2026-12-18, local DB, dev port 3001.
+Disposable marker data cleaned up, temporary admin deleted, zero leftovers.
+
+Known questions, all source=local with 3+ suggestion chips (16/16):
+hello (greeting 0.65), Arabic greeting (0.69), what services do you offer
+(services-list 0.80), Arabic logo request (graphic-design 0.58), Arabic
+hosting price (hosting-plans 0.71), Arabic order service (0.67), Arabic
+subscription renew (dynamic:subscription-plans 0.90), English subscription
+renew (dynamic 0.90), ERP systems (0.67), Arabic CCTV (0.71), hosting plans
+and prices (dynamic 0.90), Arabic subscription plans (dynamic 0.90),
+contact support (0.60), Arabic store question (0.59), payment methods
+(0.69), invoice pdf (0.70). Zero Gemini calls for known questions.
+
+Learning loop: unknown gibberish marker question returned fallback with
+chips (provider error path, source=unknown), appeared in admin pending,
+approved through POST /api/admin/nexbot by temporary admin, repeat
+question answered source=approved. Admin stats showed localRatio 0.8889
+at that point (8 local, 1 unknown). Unauthenticated admin API 401.
+Admin NexBot page 200, public NexBot page 200. Final scripted run:
+22 pass, 0 fail.
+
+Matcher sweeps: 787/787 keywords match own intent, 95/95 chip messages
+match an intent, 81 unique intent ids, EN/AR answers and chips present.
+Engine logic tests with mocked Prisma: 21/21.
+
+Note: Gemini provider returned HTTP error in this environment, so a
+successful provider answer and live cache fill were not proven here;
+cache lookup was proven in engine logic tests. Rate limit observed
+working (429 after the per-minute budget during repeated test runs).

@@ -19,6 +19,7 @@ import { requireAdmin } from "@/lib/shared/require-admin";
 import { listResponse, parsePagination } from "@/lib/shared/pagination";
 import { nullableString, optionalDate, optionalString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { issueNumber, numberWasIssued, recordManualNumber } from "@/lib/shared/numbering";
+import { duplicateInvoiceWarning } from "@/lib/shared/revenue-dedupe";
 
 // Phase 1: PAID and CANCELLED invoices are locked. Correction happens
 // through a new document, never by editing or deleting history.
@@ -297,7 +298,15 @@ export async function POST(req: Request) {
             resourceId: invoice.id,
             req,
         });
-        return NextResponse.json(invoice);
+        const warning =
+            status === "PAID"
+                ? await duplicateInvoiceWarning({
+                      userId,
+                      amount: computed.totals.amount,
+                      orderId: orderId || null,
+                  })
+                : null;
+        return NextResponse.json(warning ? { ...invoice, warning } : invoice);
     } catch (error) {
         if (prismaErrorCode(error) === "P2002") {
             return jsonError("An invoice with this number already exists", 409);

@@ -19,11 +19,33 @@ type ParsedBody =
     | { ok: true; body: Record<string, unknown> }
     | { ok: false; response: NextResponse };
 
+/**
+ * R2 (B2-12): same 1 MB body cap as lib/shared/validation, applied
+ * to the manual parsers so no route reads an unbounded body.
+ */
+const MAX_BODY_BYTES = 1024 * 1024;
+
+async function readCappedText(
+    req: Request
+): Promise<{ ok: true; text: string } | { ok: false; response: NextResponse }> {
+    const declared = Number(req.headers.get("content-length") || "0");
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+        return { ok: false, response: jsonError("Request body is too large", 413) };
+    }
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
+        return { ok: false, response: jsonError("Request body is too large", 413) };
+    }
+    return { ok: true, text };
+}
+
 /** Parse a JSON object body; malformed JSON or a non-object body is a 400, not a 500. */
 export async function readJsonBody(req: Request): Promise<ParsedBody> {
+    const raw = await readCappedText(req);
+    if (!raw.ok) return raw;
     let value: unknown;
     try {
-        value = await req.json();
+        value = JSON.parse(raw.text);
     } catch {
         return { ok: false, response: jsonError("Invalid JSON body", 400) };
     }
@@ -39,8 +61,10 @@ type ParsedValue =
 
 /** Parse any JSON body (object or array, for seed-style bulk creates). */
 export async function readJsonValue(req: Request): Promise<ParsedValue> {
+    const raw = await readCappedText(req);
+    if (!raw.ok) return raw;
     try {
-        return { ok: true, value: await req.json() };
+        return { ok: true, value: JSON.parse(raw.text) };
     } catch {
         return { ok: false, response: jsonError("Invalid JSON body", 400) };
     }

@@ -7,7 +7,9 @@ import {
     sessionUser,
 } from "@/lib/activity/log-business-activity";
 import { requireAdmin } from "@/lib/shared/require-admin";
+import { listResponse, parsePagination } from "@/lib/shared/pagination";
 import { nullableString, optionalBoolean, optionalNumber, parseBody, requiredString, z } from "@/lib/shared/validation";
+import { productConsistencyError, shippingZoneNamesOf } from "@/lib/shared/product-validation";
 import {
     cleanString,
     finiteNumber,
@@ -50,53 +52,122 @@ const productCreateSchema = z.object({
     ...productFields,
 });
 
-// GET all products
-export async function GET() {
+// GET products, bounded and paginated (R1, B2-14 public part).
+// Before this the list returned the whole table with order
+// items joined per product, about 594 KB on the dev catalogue.
+// Contract matches lib/shared/pagination: ?page and ?pageSize
+// (max 100) return an envelope, no params keep the legacy bare
+// array but capped, malformed params are a 400. Search matches
+// name, Arabic name, and category.
+export async function GET(req: Request) {
     try {
         const session = await getServerSession(authOptions);
         const isAdmin = session?.user && (session.user as any).role === "ADMIN";
 
-        const products = await prisma.product.findMany({
-            where: isAdmin ? {} : { active: true },
+        const { searchParams } = new URL(req.url);
+        const pagination = parsePagination(searchParams);
+        if (!pagination.ok) return pagination.response;
+        const { search } = pagination.params;
+        const where = {
+            ...(isAdmin ? {} : { active: true }),
+            ...(search
+                ? {
+                      OR: [
+                          { name: { contains: search } },
+                          { nameAr: { contains: search } },
+                          { category: { contains: search } },
+                      ],
+                  }
+                : {}),
+        };
+
+        const [products, total] = await Promise.all([
+            prisma.product.findMany({
+            where,
             include: {
                 favoritedBy: { select: { id: true } },
                 wishlistedBy: { select: { id: true } },
                 reviews: { select: { id: true } },
-                orderItems: {
-                    where: { order: { status: "DELIVERED" } },
-                    select: {
-                        quantity: true,
-                        price: true,
-                        order: { select: { total: true, paidAmount: true } },
-                    },
-                }
+                // R2 (B2-11): sales aggregates are admin-only. The
+                // public catalogue does not join order items at
+                // all, so it neither discloses revenue nor grows
+                // with sales history.
+                ...(isAdmin
+                    ? {
+                          orderItems: {
+                              where: { order: { status: "DELIVERED" } },
+                              select: {
+                                  quantity: true,
+                                  price: true,
+                                  order: {
+                                      select: { total: true, paidAmount: true },
+                                  },
+                              },
+                          },
+                      }
+                    : {}),
             },
             orderBy: { createdAt: "desc" },
+            skip: pagination.params.skip,
+            take: pagination.params.take,
+            }),
+            prisma.product.count({ where }),
+        ]);
+
+        // Map to include counts. Sales count, units sold, and
+        // collected revenue are present only for admins (B2-11);
+        // the fields are absent, not zeroed, for everyone else.
+        const productsWithCounts = products.map((p: any) => {
+            const orderItems = (p.orderItems ?? []) as Array<{
+                quantity: number;
+                price: number;
+                order: { total: number; paidAmount: number | null };
+            }>;
+            return {
+                ...p,
+                favoriteCount: p.favoritedBy.length,
+                wishlistCount: p.wishlistedBy.length,
+                reviewCount: p.reviews.length,
+                ...(isAdmin
+                    ? {
+                          salesCount: orderItems.length,
+                          totalUnitsSold: orderItems.reduce(
+                              (acc, item) => acc + item.quantity,
+                              0
+                          ),
+                          // Collected revenue: each delivered line
+                          // counts in proportion to what was
+                          // actually paid on its order.
+                          revenue:
+                              Math.round(
+                                  orderItems.reduce((acc, item) => {
+                                      const ratio =
+                                          item.order.total > 0
+                                              ? Math.min(
+                                                    1,
+                                                    Math.max(
+                                                        0,
+                                                        (item.order.paidAmount ??
+                                                            0) / item.order.total
+                                                    )
+                                                )
+                                              : 0;
+                                      return (
+                                          acc +
+                                          item.price * item.quantity * ratio
+                                      );
+                                  }, 0) * 100
+                              ) / 100,
+                      }
+                    : {}),
+                favoritedBy: undefined, // Remove to keep response light
+                wishlistedBy: undefined,
+                reviews: undefined,
+                orderItems: undefined,
+            };
         });
 
-        // Map to include counts
-        const productsWithCounts = products.map(p => ({
-            ...p,
-            favoriteCount: p.favoritedBy.length,
-            wishlistCount: p.wishlistedBy.length,
-            reviewCount: p.reviews.length,
-            salesCount: p.orderItems.length,
-            totalUnitsSold: p.orderItems.reduce((acc, item) => acc + item.quantity, 0),
-            // Collected revenue: each delivered line counts in
-            // proportion to what was actually paid on its order.
-            revenue: Math.round(p.orderItems.reduce((acc, item) => {
-                const ratio = item.order.total > 0
-                    ? Math.min(1, Math.max(0, (item.order.paidAmount ?? 0) / item.order.total))
-                    : 0;
-                return acc + item.price * item.quantity * ratio;
-            }, 0) * 100) / 100,
-            favoritedBy: undefined, // Remove to keep response light
-            wishlistedBy: undefined,
-            reviews: undefined,
-            orderItems: undefined
-        }));
-
-        return NextResponse.json(productsWithCounts);
+        return listResponse(productsWithCounts, total, pagination.params);
     } catch (error) {
         console.error("Fetch products error:", error);
         return jsonError("Internal Server Error", 500);
@@ -187,6 +258,14 @@ export async function POST(req: Request) {
                 return jsonError("shippingZones must be a JSON list of zone names", 400);
             }
         }
+
+        const consistencyError = await productConsistencyError({
+            price: priceValue,
+            discountPrice: discountValue,
+            category,
+            shippingZoneNames: shippingZoneNamesOf(shippingZonesValue),
+        });
+        if (consistencyError) return jsonError(consistencyError, 400);
 
         const product = await prisma.product.create({
             data: {

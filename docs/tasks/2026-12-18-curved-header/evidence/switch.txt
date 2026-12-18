@@ -1,0 +1,208 @@
+ar 200
+Error: Switched to client rendering because the server rendering errored:
+
+Cannot read properties of undefined (reading 'call')
+    at __webpack_require__ (D:\Development\Nexit\Nexitweb\.next\server\webpack-runtime.js:25:43)
+    at eval (webpack-inte
+ar dark 1440 [
+  32.5,
+  62,
+  [
+    216,
+    '116px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  1440,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar dark 1280 [
+  32.5,
+  62,
+  [
+    188,
+    '113.906px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  1280,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar dark 1024 [
+  32.5,
+  68,
+  [
+    118,
+    '96px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  1024,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar dark 768 [
+  32.5,
+  68,
+  [
+    88,
+    '76.7969px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  768,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar dark 390 [
+  32.5,
+  68,
+  [
+    45,
+    '39px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  390,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar dark 360 [
+  32.5,
+  68,
+  [
+    34,
+    '28.7969px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  360,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar dark 320 [
+  49,
+  68,
+  [
+    30,
+    '25.5938px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  320,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar light 1440 [
+  32.5,
+  62,
+  [
+    216,
+    '116px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  1440,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar light 1280 [
+  32.5,
+  62,
+  [
+    188,
+    '113.906px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  1280,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar light 1024 [
+  32.5,
+  68,
+  [
+    118,
+    '96px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  1024,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar light 768 [
+  32.5,
+  68,
+  [
+    88,
+    '76.7969px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  768,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar light 390 [
+  32.5,
+  68,
+  [
+    45,
+    '39px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  390,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar light 360 [
+  32.5,
+  68,
+  [
+    34,
+    '28.7969px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  360,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar light 320 [
+  49,
+  68,
+  [
+    30,
+    '25.5938px',
+    'ar',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  320,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+dropdown { x: 851.8125, y: 97.5, width: 200, height: 218 }
+scroll [ 600, 'false', -131.609375, '0' ]
+scroll [ 250, 'true', 0, '1' ]
+scroll [ 0, 'true', 0, '1' ]
+mobile { x: 0, y: 0, width: 360, height: 800 }
+closed true

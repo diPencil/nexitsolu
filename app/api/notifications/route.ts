@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import { cleanString, isRecord, jsonError } from "@/lib/shared/admin-api";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
 
 /**
  * Phase 2 (C-22): customer notifications were write-only. This is
@@ -34,8 +35,23 @@ export async function PATCH(req: Request) {
         const userId = (session?.user as any)?.id as string | undefined;
         if (!session || !userId) return jsonError("Unauthorized", 401);
 
+        const limited = rateLimitGuard(
+            req,
+            "notification-read",
+            RATE_LIMITS.notificationRead.limit,
+            RATE_LIMITS.notificationRead.windowMs,
+            userId
+        );
+        if (limited) return limited;
+        const declared = Number(req.headers.get("content-length") || "0");
+        if (Number.isFinite(declared) && declared > 1024 * 1024) {
+            return jsonError("Request body is too large", 413);
+        }
         let data: unknown = {};
         const rawBody = await req.text();
+        if (rawBody.length > 1024 * 1024) {
+            return jsonError("Request body is too large", 413);
+        }
         if (rawBody.trim() !== "") {
             try {
                 data = JSON.parse(rawBody);

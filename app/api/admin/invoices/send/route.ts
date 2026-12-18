@@ -8,6 +8,7 @@ import {
 } from "@/lib/activity/log-business-activity"
 import { requireAdmin } from "@/lib/shared/require-admin";
 import { parseBody, requiredString, z } from "@/lib/shared/validation";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
 
 function num(v: unknown): number {
     if (typeof v === "number" && Number.isFinite(v)) return v
@@ -21,6 +22,15 @@ export async function POST(req: Request) {
         if (!auth.ok) return auth.response;
         const session = auth.session;
 
+        const limited = rateLimitGuard(
+            req,
+            "admin-document-send",
+            RATE_LIMITS.adminSend.limit,
+            RATE_LIMITS.adminSend.windowMs,
+            (session.user as any)?.id ?? null
+        );
+        if (limited) return limited;
+
         const parsed = await parseBody(
             req,
             z.object({ id: requiredString(100, "Document id") })
@@ -29,7 +39,10 @@ export async function POST(req: Request) {
         const { id } = parsed.data
         const inv = await prisma.invoice.findUnique({
             where: { id },
-            include: { user: { select: { id: true, name: true, email: true, phone: true, governorate: true } } }
+            include: {
+                user: { select: { id: true, name: true, email: true, phone: true, governorate: true } },
+                order: { select: { paidAmount: true } },
+            }
         })
 
         if (!inv || !inv.user) {
@@ -43,6 +56,16 @@ export async function POST(req: Request) {
         }
 
         const items = Array.isArray(inv.items) ? (inv.items as Record<string, unknown>[]) : []
+        // R3 (C2-04): the email shows the same paid and
+        // remaining split as the PDF. Invoices have no paidAmount
+        // column yet (Phase 4), so the paid amount comes from a
+        // linked order, or the full total when PAID.
+        const invoiceTotal = num(inv.amount)
+        const amountPaid =
+            inv.status === "PAID"
+                ? invoiceTotal
+                : Math.min(Math.max(num(inv.order?.paidAmount), 0), invoiceTotal)
+        const amountDue = inv.status === "CANCELLED" ? 0 : Math.max(invoiceTotal - amountPaid, 0)
 
         // Prepare email content
         const subject = `New Invoice: ${inv.invoiceNo} from NexIT Solutions`
@@ -99,6 +122,15 @@ export async function POST(req: Request) {
                         <tr style="background: #3b82f6; color: white;">
                             <td colspan="3" style="padding: 12px; text-align: right; font-weight: bold; font-size: 1.2em;">Total:</td>
                             <td style="padding: 12px; text-align: right; font-weight: bold; font-size: 1.2em;">${num(inv.amount).toFixed(2)} EGP</td>
+                        </tr>
+                        ${amountPaid > 0 ? `
+                        <tr>
+                            <td colspan="3" style="padding: 12px; text-align: right; font-weight: bold;">Amount paid:</td>
+                            <td style="padding: 12px; text-align: right;">${amountPaid.toFixed(2)} EGP</td>
+                        </tr>` : ''}
+                        <tr>
+                            <td colspan="3" style="padding: 12px; text-align: right; font-weight: bold;">Amount due:</td>
+                            <td style="padding: 12px; text-align: right; font-weight: bold;">${amountDue.toFixed(2)} EGP</td>
                         </tr>
                     </tfoot>
                 </table>

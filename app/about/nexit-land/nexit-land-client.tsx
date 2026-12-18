@@ -112,8 +112,8 @@ export default function NexitLand() {
                 <div className="relative aspect-video lg:aspect-auto h-full min-h-[500px] rounded-4xl overflow-hidden border border-border-color shadow-3xl group">
                     <Image
                         src="/The-Nexit-Story.jpg"
-                        alt="The Nexit Story"
-                        fill
+                        alt={t("about_pages.nexit_land.hero_title")}
+                        fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                         className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-90 group-hover:opacity-100"
                         priority
                     />

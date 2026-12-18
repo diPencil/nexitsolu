@@ -8,6 +8,7 @@ import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { Building2, HeartPulse, ShoppingCart, Factory, GraduationCap, Gavel, Lightbulb, Ship, Palmtree, Bed, Coffee, ArrowUpRight, Zap, ShieldCheck, Sparkles } from "lucide-react"
 import Image from "next/image"
 import { Card } from "@/components/ui/data-display/card"
+import Link from "next/link"
 
 export default function Industries() {
     const { lang, t } = useLanguage()
@@ -64,10 +65,14 @@ export default function Industries() {
                                         </p>
                                     </div>
                                     
-                                    <div className="mt-auto flex items-center gap-4 text-accent text-[10px] font-black uppercase tracking-[0.4em] border-b border-accent/20 pb-2 w-fit group-hover:border-accent group-hover:tracking-[0.6em] transition-all">
-                                        {lang === "ar" ? "استكشف الحلول" : "Review Intel"}
-                                        <span className={lang === "ar" ? "rotate-180" : ""}>→</span>
-                                    </div>
+                                    <Link
+                                        href="/contact"
+                                        aria-label={`${lang === "ar" ? "استكشف الحلول" : "Explore solutions"}: ${(t("industries") as any)[ind.key]?.title || ind.key}`}
+                                        className="mt-auto flex min-h-10 items-center gap-4 text-accent text-[10px] font-black uppercase tracking-[0.4em] border-b border-accent/20 pb-2 w-fit group-hover:border-accent group-hover:tracking-[0.6em] transition-all rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                    >
+                                        {lang === "ar" ? "استكشف الحلول" : "Explore Solutions"}
+                                        <span aria-hidden="true" className={lang === "ar" ? "rotate-180" : ""}>→</span>
+                                    </Link>
                                 </div>
                                 <div className="absolute bottom-0 left-0 w-0 h-1.5 bg-accent opacity-0 group-hover:opacity-100 group-hover:w-full transition-all duration-1000 shadow-[0_0_15px_rgba(0,102,255,0.4)]" />
                             </Card>
@@ -131,8 +136,8 @@ export default function Industries() {
                     >
                         <Image
                             src="/resources/industries-solutions/How-we-design-solutions.jpg"
-                            alt="How we design solutions"
-                            fill
+                            alt={t("resources_pages.industries.hero_title")}
+                            fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                             className="object-cover transition-transform duration-1000 group-hover:scale-110 opacity-90 group-hover:opacity-100 grayscale hover:grayscale-0"
                         />
                         <div className="absolute inset-0 bg-linear-to-t from-bg-primary/80 via-bg-primary/10 to-transparent pointer-events-none" />

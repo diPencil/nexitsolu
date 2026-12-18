@@ -78,8 +78,8 @@ export default function Team() {
                 <div className="relative aspect-video lg:aspect-auto h-full min-h-[500px] rounded-[50px] overflow-hidden border border-border-color shadow-none dark:shadow-3xl group">
                     <Image
                         src="/expert-team.png"
-                        alt="Team Culture"
-                        fill
+                        alt={t("about_pages.team.hero_title")}
+                        fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                         className="object-cover grayscale hover:grayscale-0 group-hover:scale-110 transition-all duration-1000 opacity-90 group-hover:opacity-100"
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-bg-primary/60 via-transparent to-transparent pointer-events-none" />
@@ -97,11 +97,11 @@ export default function Team() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.1 }}
                         >
-                            <Card className="group relative h-[600px] rounded-[40px] overflow-hidden border-border-color bg-bg-secondary shadow-none dark:shadow-2xl cursor-pointer">
+                            <Card className="group relative h-[600px] rounded-[40px] overflow-hidden border-border-color bg-bg-secondary shadow-none dark:shadow-2xl">
                                 <Image
                                     src={dept.image}
-                                    alt={dept.key}
-                                    fill
+                                    alt={(t("about_pages.team.departments") as any)[dept.key] || dept.key}
+                                    fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                                     className="object-cover opacity-70 group-hover:opacity-100 group-hover:scale-110 transition-transform duration-1000"
                                 />
                                 <div className="absolute inset-0 bg-linear-to-t from-bg-primary via-bg-primary/20 to-transparent opacity-90 group-hover:opacity-60 transition-opacity duration-700" />

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { adminFetch, ensureArray, toastAdminError } from "@/lib/shared/admin-fetch"
 import { AdminPagination, type PaginatedList } from "@/components/feedback/admin-pagination"
 import { Label } from "@/components/ui/forms/label"
+import { statusLabel } from "@/lib/shared/admin-labels"
 
 /**
  * Phase 2 (A-01, C-02): quotation request leads, following the
@@ -19,13 +20,12 @@ import { Label } from "@/components/ui/forms/label"
  * There is no delete: sales history is kept.
  */
 
-const STATUS_LABELS: Record<string, { en: string; ar: string }> = {
-    PENDING: { en: "New", ar: "جديد" },
-    REVIEWED: { en: "Reviewed", ar: "تمت المراجعة" },
-    QUOTED: { en: "Quoted", ar: "تم التسعير" },
-    CONVERTED: { en: "Converted", ar: "تم التحويل" },
-    CLOSED: { en: "Closed", ar: "مغلق" },
-}
+// R3 (C2-03): labels come from the shared map in
+// lib/shared/admin-labels, which mirrors the transition table.
+// CONVERTED is deliberately not a manual target below: a lead
+// becomes CONVERTED only through the convert action, even
+// though the server table allows the state itself.
+const LEAD_STATUSES = ["PENDING", "REVIEWED", "QUOTED", "CONVERTED", "CLOSED"]
 
 const NEXT_STATUSES: Record<string, string[]> = {
     PENDING: ["REVIEWED", "QUOTED", "CLOSED"],
@@ -139,7 +139,7 @@ export default function AdminQuotationRequests() {
             prev?.id === id ? { ...prev, status } : prev
         )
         if (!silent) {
-            toast.success(ar ? "تم تحديث الحالة" : `Status updated to ${STATUS_LABELS[status]?.en || status}`)
+            toast.success(ar ? "تم تحديث الحالة" : `Status updated to ${statusLabel(status, "en")}`)
         }
         return true
     }
@@ -255,9 +255,9 @@ export default function AdminQuotationRequests() {
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="ALL">{ar ? "كل الحالات" : "All statuses"}</SelectItem>
-                        {Object.keys(STATUS_LABELS).map((status) => (
+                        {LEAD_STATUSES.map((status) => (
                             <SelectItem key={status} value={status}>
-                                {ar ? STATUS_LABELS[status].ar : STATUS_LABELS[status].en}
+                                {statusLabel(status, lang)}
                             </SelectItem>
                         ))}
                     </SelectContent>
@@ -287,7 +287,7 @@ export default function AdminQuotationRequests() {
                             <div className="relative z-30">
                                 <div className="flex justify-between items-start mb-6">
                                     <span className={`text-[10px] px-3 py-1 rounded-full font-black tracking-widest uppercase border ${statusColors[row.status] || statusColors.PENDING}`}>
-                                        {ar ? STATUS_LABELS[row.status]?.ar || row.status : STATUS_LABELS[row.status]?.en || row.status}
+                                        {statusLabel(row.status, lang)}
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-4 mb-4">
@@ -358,7 +358,7 @@ export default function AdminQuotationRequests() {
                                             {ar ? "تفاصيل الطلب" : "Request Details"}
                                         </h2>
                                         <p className="text-[10px] text-muted-foreground uppercase tracking-widest mt-1">
-                                            {ar ? STATUS_LABELS[active.status]?.ar : STATUS_LABELS[active.status]?.en}
+                                            {statusLabel(active.status, lang)}
                                             {active.convertedQuotation
                                                 ? `, ${active.convertedQuotation.quotationNo}`
                                                 : ""}
@@ -506,7 +506,7 @@ export default function AdminQuotationRequests() {
                                         onClick={() => updateStatus(active.id, status)}
                                         className="px-5 h-12 rounded-2xl bg-muted border border-border font-bold text-sm hover:bg-accent transition-all"
                                     >
-                                        {ar ? STATUS_LABELS[status].ar : STATUS_LABELS[status].en}
+                                        {statusLabel(status, lang)}
                                     </Button>
                                 ))}
                                 {active.status !== "CONVERTED" && active.status !== "CLOSED" && !converting && (

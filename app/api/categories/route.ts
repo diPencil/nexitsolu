@@ -1,15 +1,23 @@
 import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
+import { listResponse, parsePagination } from "@/lib/shared/pagination";
 
 /** Public list of store categories (same data as admin Categories UI). */
-export async function GET() {
+export async function GET(req: Request) {
     try {
-        const categories = await prisma.category.findMany({
-            orderBy: { createdAt: "asc" },
-        });
-        return NextResponse.json(categories);
+        const pagination = parsePagination(new URL(req.url).searchParams);
+        if (!pagination.ok) return pagination.response;
+        const [categories, total] = await Promise.all([
+            prisma.category.findMany({
+                orderBy: { createdAt: "asc" },
+                skip: pagination.params.skip,
+                take: pagination.params.take,
+            }),
+            prisma.category.count(),
+        ]);
+        return listResponse(categories, total, pagination.params);
     } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : "Unknown error";
-        return NextResponse.json({ error: message }, { status: 500 });
+        console.error("Fetch categories error:", error);
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

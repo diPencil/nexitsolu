@@ -16,6 +16,8 @@ import {
 import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { Card } from "@/components/ui/data-display/card"
 import { readPublicError } from "@/lib/shared/public-form-error"
+import { Input } from "@/components/ui/forms/input"
+import { toast } from "sonner"
 
 export default function ManagedITClient() {
     const { lang, t } = useLanguage()
@@ -42,10 +44,10 @@ export default function ManagedITClient() {
             const user = session.user as any;
             setFormData(prev => ({
                 ...prev,
-                companyName: user.username || user.name || "",
-                contactName: user.name || "",
-                email: user.email || "",
-                phone: user.phone || ""
+                companyName: prev.companyName || user.username || user.name || "",
+                contactName: prev.contactName || user.name || "",
+                email: prev.email || user.email || "",
+                phone: prev.phone || user.phone || ""
             }))
         }
     }, [session, status])
@@ -72,6 +74,12 @@ export default function ManagedITClient() {
     }
 
     const handleSubmit = async () => {
+        if (status === 'unauthenticated' && (!formData.contactName.trim() || !formData.email.trim() || !formData.phone.trim())) {
+            toast.error(lang === 'ar'
+                ? "يرجى إدخال اسم التواصل والبريد الإلكتروني ورقم الهاتف حتى نتمكن من الوصول إليك"
+                : "Please add a contact name, email, and phone so we can reach you")
+            return
+        }
         setIsSubmitting(true)
         try {
             const res = await fetch("/api/managed-it", {
@@ -87,7 +95,7 @@ export default function ManagedITClient() {
                 // The team contacts the guest using the submitted details.
                 setIsSuccess(true)
             } else {
-                alert(
+                toast.error(
                     await readPublicError(
                         res,
                         lang,
@@ -97,6 +105,7 @@ export default function ManagedITClient() {
             }
         } catch (error) {
             console.error("Submission error:", error)
+            toast.error(t("common.load_failed"))
         } finally {
             setIsSubmitting(false)
         }
@@ -476,7 +485,7 @@ export default function ManagedITClient() {
                                                                     </button>
                                                                 ))}
                                                                 <div className="relative group/input">
-                                                                    <input
+                                                                    <Input variant="bare"
                                                                         type="text"
                                                                         placeholder={t("services_pages.managed_it.form.scheduling.custom_placeholder")}
                                                                         className={`h-16 px-10 rounded-2xl border-2 bg-bg-primary outline-none transition-all duration-500 placeholder:text-text-secondary/40 text-lg font-black w-64 shadow-xl ${!["2", "4", "6", "8", "9", "10", "12", "24/7"].includes(formData.hours) && formData.hours !== "" 
@@ -498,7 +507,7 @@ export default function ManagedITClient() {
                                                                 <label className="text-xs font-black text-text-secondary uppercase tracking-widest px-2">{t("services_pages.managed_it.form.company_data.name")}</label>
                                                                 <div className="relative group/form">
                                                                     <Building2 className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary mt-0.5 group-focus-within/form:text-accent transition-colors" />
-                                                                    <input
+                                                                    <Input variant="bare"
                                                                         type="text"
                                                                         placeholder={t("services_pages.managed_it.form.company_data.placeholder_name")}
                                                                         className={`w-full border-2 rounded-2xl py-5 ps-16 pe-8 outline-none transition-all h-20 text-lg font-bold ${status === 'authenticated' ? 'bg-bg-secondary/50 border-border-color text-text-secondary/60 cursor-not-allowed' : 'bg-bg-primary border-border-color focus:border-accent'}`}
@@ -512,7 +521,7 @@ export default function ManagedITClient() {
                                                                 <label className="text-xs font-black text-text-secondary uppercase tracking-widest px-2">{t("services_pages.managed_it.form.company_data.industry")} <span className="text-accent">*</span></label>
                                                                 <div className="relative group/form">
                                                                     <Briefcase className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary mt-0.5 group-focus-within/form:text-accent transition-colors" />
-                                                                    <input
+                                                                    <Input variant="bare"
                                                                         type="text"
                                                                         placeholder={t("services_pages.managed_it.form.company_data.placeholder_industry")}
                                                                         className="w-full bg-bg-primary border-2 border-border-color rounded-2xl py-5 ps-16 pe-8 focus:border-accent outline-none transition-all h-20 text-lg font-bold"
@@ -529,7 +538,7 @@ export default function ManagedITClient() {
                                                                 <label className="text-xs font-black text-text-secondary uppercase tracking-widest px-2">{t("services_pages.managed_it.form.company_data.contact_name")} <span className="text-accent">*</span></label>
                                                                 <div className="relative group/form">
                                                                     <UserCheck className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary mt-0.5 group-focus-within/form:text-accent transition-colors" />
-                                                                    <input
+                                                                    <Input variant="bare"
                                                                         type="text"
                                                                         placeholder={t("services_pages.managed_it.form.company_data.placeholder_contact")}
                                                                         className="w-full bg-bg-primary border-2 border-border-color rounded-2xl py-5 ps-16 pe-8 focus:border-accent outline-none transition-all h-20 text-lg font-bold"
@@ -542,7 +551,7 @@ export default function ManagedITClient() {
                                                             <div className="grid md:grid-cols-2 gap-8">
                                                                 <div className="space-y-3">
                                                                     <label className="text-xs font-black text-text-secondary uppercase tracking-widest px-2">{t("services_pages.managed_it.form.company_data.email")}</label>
-                                                                    <input
+                                                                    <Input variant="bare"
                                                                         type="email"
                                                                         className={`w-full border-2 rounded-2xl py-5 px-8 outline-none transition-all h-20 text-lg font-bold ${status === 'authenticated' ? 'bg-bg-secondary/50 border-border-color text-text-secondary/60 cursor-not-allowed' : 'bg-bg-primary border-border-color focus:border-accent'}`}
                                                                         value={formData.email}
@@ -552,7 +561,7 @@ export default function ManagedITClient() {
                                                                 </div>
                                                                 <div className="space-y-3">
                                                                     <label className="text-xs font-black text-text-secondary uppercase tracking-widest px-2">{t("services_pages.managed_it.form.company_data.phone")}</label>
-                                                                    <input
+                                                                    <Input variant="bare"
                                                                         type="tel"
                                                                         className={`w-full border-2 rounded-2xl py-5 px-8 outline-none transition-all h-20 text-lg font-bold ${status === 'authenticated' ? 'bg-bg-secondary/50 border-border-color text-text-secondary/60 cursor-not-allowed' : 'bg-bg-primary border-border-color focus:border-accent'}`}
                                                                         value={formData.phone}
@@ -593,7 +602,7 @@ export default function ManagedITClient() {
                                         ) : (
                                             <button
                                                 onClick={handleSubmit}
-                                                disabled={isSubmitting || !formData.industry || !formData.contactName}
+                                                disabled={isSubmitting || !formData.industry || !formData.contactName || (status === 'unauthenticated' && (!formData.email.trim() || !formData.phone.trim()))}
                                                 className="nexit-primary flex group/submit disabled:opacity-50"
                                             >
                                                 {isSubmitting ? t("services_pages.managed_it.form.footer.submitting") : t("services_pages.managed_it.form.footer.confirm")}
@@ -640,10 +649,15 @@ export default function ManagedITClient() {
                                     <p className="text-text-secondary text-[10px] font-black uppercase tracking-[0.4em] mb-6 opacity-40">
                                         {t("services_pages.managed_it.locked.help")}
                                     </p>
-                                    <Link href="/contact" className="inline-flex items-center gap-3 text-accent hover:underline text-lg font-black tracking-tight group">
-                                        {t("services_pages.managed_it.locked.consult")}
-                                        <ArrowUpRight className="w-5 h-5 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                                    </Link>
+                                    <div className="flex flex-wrap items-center justify-center gap-4">
+                                        <Link href="/register/corporate" className="nexit-primary nexit-primary-sm">
+                                            {t("common.register_company")}
+                                        </Link>
+                                        <Link href="/contact" className="inline-flex items-center gap-3 text-accent hover:underline text-lg font-black tracking-tight group">
+                                            {t("services_pages.managed_it.locked.consult")}
+                                            <ArrowUpRight className="w-5 h-5 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
+                                        </Link>
+                                    </div>
                                 </div>
                             </motion.div>
                         )}

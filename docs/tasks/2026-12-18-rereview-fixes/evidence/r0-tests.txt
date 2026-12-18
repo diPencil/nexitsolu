@@ -1,0 +1,81 @@
+R0 runtime tests, 2026-12-18, dev server on 127.0.0.1:3001 (port 3000 held by an owner process feliz cannot restart, see report)
+Versions before: next 15.1.7, react 19.2.0, react-dom 19.2.0
+Versions after: next 15.5.31, react 19.3.1, react-dom 19.3.1 (npm install --save-exact, exit 0)
+
+STARTED3001_PID: 27240
+READY3001 after 10s
+MARKER r0-test-mxt4fkk4
+TEST| GET / 200 | PASS | status=200
+TEST| GET /admin/ 200 | PASS | status=200
+TEST| GET /services/ 200 | PASS | status=200
+TEST| GET /store/ 200 | PASS | status=200
+TEST| GET /login/ 200 | PASS | status=200
+TEST| GET /forgot-password/ 200 | PASS | status=200
+TEST| GET /reset-password/ 200 | PASS | status=200
+TEST| GET /register/ 200 | PASS | status=200
+TEST| GET /login/?redirect=/store/checkout 200 | PASS | status=200
+TEST| unauth GET /api/orders/ 401 | PASS | status=401
+TEST| unauth GET /api/invoices/ 401 | PASS | status=401
+TEST| unauth GET /api/subscriptions/ 401 | PASS | status=401
+TEST| unauth GET /api/messages/ 401 | PASS | status=401
+TEST| unauth GET /api/messages/conversations/ 401 | PASS | status=401
+TEST| unauth GET /api/favorites/ 401 | PASS | status=401
+TEST| unauth GET /api/wishlist/ 401 | PASS | status=401
+TEST| unauth GET /api/managed-it/ 401 | PASS | status=401
+TEST| unauth GET /api/profile/ 401 | PASS | status=401
+TEST| internal activity wrong secret refused (401, or 503 when secret not configured) | PASS | status=503
+TEST| host-spoofed mutating request handled locally 401 | PASS | status=401
+TEST| register marker user A | PASS | status=200
+TEST| login A session has id | PASS | role=CUSTOMER
+TEST| forgot unknown email generic 200 no token | PASS | status=200
+TEST| forgot marker email generic 200 | PASS | status=200
+TEST| harness issued reset token for marker A | PASS | status=200
+TEST| tampered reset token rejected 400 | PASS | status=400
+TEST| reset password with token ok | PASS | status=200
+TEST| reset token single-use (reuse 400) | PASS | status=400
+TEST| old password no longer logs in | PASS | 
+TEST| new password logs in | PASS | 
+TEST| guest managed-it accepted pending verification | PASS | status=200
+TEST| register squatted email gives claim guidance 409 | PASS | status=409 code=ACCOUNT_PENDING_CLAIM
+TEST| pending account cannot log in | PASS | 
+TEST| pending account status stored | PASS | status=PENDING_VERIFICATION
+TEST| claim via reset token ok | PASS | status=200
+TEST| claimed account logs in as COMPANY | PASS | role=COMPANY
+TEST| claimed account sees own managed-it request | PASS | status=200 count=1
+TEST| guest managed-it existing active email 409 | PASS | status=409
+TEST| seed marker product and zone | PASS | stock=20
+TEST| checkout COD order created | PASS | status=200
+TEST| stock decremented once | PASS | stock=19
+TEST| duplicate checkout key returns same order | PASS | status=200
+TEST| stock not decremented twice | PASS | stock=19
+TEST| concurrent same checkout key one order | PASS | statuses=200,200
+TEST| concurrent key stock decremented once | PASS | stock=18
+TEST| wallet order with reference created | PASS | status=200
+TEST| normalized reference reuse rejected 409 | PASS | status=409
+TEST| concurrent same payment reference one wins | PASS | statuses=200,409
+TEST| customer cancel setup order | PASS | status=200
+TEST| customer cancels own unpaid order | PASS | status=200
+TEST| cancel restocked | PASS | stock=16
+TEST| second cancel idempotent no double restock | PASS | status=200 stock=16
+TEST| other customer cannot cancel order 404 | PASS | status=404
+TEST| paid order self-cancel refused 409 | PASS | status=409
+TEST| expiry setup order holds stock | PASS | status=200
+TEST| stale unpaid order expired on read | PASS | status=CANCELLED
+TEST| expiry restocked | PASS | stock=15
+TEST| paid order not expired | PASS | status=PENDING
+TEST| five open unpaid orders allowed | PASS | 
+TEST| sixth open unpaid order capped 409 | PASS | status=409 code=OPEN_UNPAID_CAP
+TEST| nexbot oversized message rejected | PASS | status=400
+TEST| nexbot total input budget rejected | PASS | status=400
+TEST| nexbot forged model role rejected | PASS | status=400
+TEST| nexbot normal message answered or honest 502 | PASS | status=200
+TEST| cleanup marker records | PASS | deletedUsers=4 remaining=0
+SUMMARY 65/65 PASS
+TEST_EXIT=0
+HOME3001_AFTER 200
+
+Static checks on Windows:
+tsc --noEmit: exactly the 3 baseline errors (profile-dashboard-client TS2367, sections/tools TS2304, activity-log TS2322), 0 new
+verify-project.py: PASS (0 failures, 0 warnings, 116 links)
+check-ui-controls.py: TOTAL 43 raw controls in 12 files, 0 admin, unchanged from baseline
+Locale parity: en 1189 keys, ar 1189 keys, identical sets

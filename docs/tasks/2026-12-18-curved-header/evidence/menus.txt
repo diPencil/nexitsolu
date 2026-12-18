@@ -1,0 +1,6 @@
+dropdown { x: 372.640625, y: 97.5, width: 200, height: 218 }
+scroll [ 600, 'false', -116.375, '0.015207' ]
+scroll [ 250, 'true', -159.453125, '0.00682918' ]
+scroll [ 0, 'true', 0, '1' ]
+mobile { x: 0, y: 0, width: 360, height: 800 }
+closed true

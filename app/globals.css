@@ -289,7 +289,11 @@ body {
     transition-property: color, background-color, border-color !important;
   }
 
-  /* Global input/textarea/select reset, keep native checkbox/radio so toggles stay visible */
+  /* Global input/textarea/select reset, keep native checkbox/radio so toggles stay visible.
+     R2 (A2-19): the old reset forced outline and shadow off with
+     !important, including on :focus, so keyboard focus was nearly
+     invisible. Appearance normalization stays; focus gets a
+     consistent visible ring from the design token instead. */
   input:not([type="checkbox"]):not([type="radio"]),
   textarea,
   select {
@@ -297,15 +301,13 @@ body {
     -moz-appearance: none;
     appearance: none;
     border-radius: inherit;
-    outline: none !important;
-    box-shadow: none !important;
   }
 
-  input:not([type="checkbox"]):not([type="radio"]):focus,
-  textarea:focus,
-  select:focus {
-    outline: none !important;
-    box-shadow: none !important;
+  input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--ring, #0066ff);
+    outline-offset: 1px;
   }
 
   input[type="checkbox"],
@@ -612,6 +614,76 @@ body {
         transparent);
   }
 }
+/* Only the public navigation joins the contact strip. */
+.site-header:has(.public-nav) {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.site-header:has(.public-nav) > .bg-sidebar {
+  border-bottom: 0;
+}
+
+.site-header:has(.public-nav[data-visible="false"]):not(:focus-within) {
+  top: -10rem;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-header:has(.public-nav) {
+    transition: top .5s ease-in-out, opacity .35s ease-in-out;
+  }
+}
+
+.public-nav {
+  --curve-width: min(8.9vw, 7.25rem);
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  min-width: min(70%, 72rem);
+  background-color: var(--sidebar);
+}
+
+/* Mask only the wings so menus and focus rings can extend past the edge. */
+.public-nav::before,
+.public-nav::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: var(--curve-width);
+  background-color: inherit;
+  mask: url("/nav-curve.svg") center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+.public-nav::before {
+  right: calc(100% - 1px);
+}
+
+.public-nav::after {
+  left: calc(100% - 1px);
+  scale: -1 1;
+}
+
+@media (width < 80rem) {
+  .public-nav {
+    --curve-width: min(10vw, 6rem);
+    min-width: 77%;
+  }
+}
+
+@media (width < 24rem) {
+  .public-nav {
+    --curve-width: 8vw;
+    min-width: 81%;
+  }
+}
+
 /* Home hero. Keep the bright texture above the copy as lines wrap. */
 .nexit-hero {
   --hero-blue: #0066ff;
@@ -631,4 +703,55 @@ body {
   mix-blend-mode: screen;
   mask-image: linear-gradient(black 56%, transparent 71%);
   pointer-events: none;
+}
+
+/* R3 (A2-34): reduced motion pauses marquees and decorative
+   perpetual animation and disables smooth scrolling. Content
+   stays fully visible and usable; only movement stops. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  .animate-marquee,
+  [dir="rtl"] .animate-marquee {
+    animation: none !important;
+  }
+  .animate-pulse,
+  .animate-ping,
+  .animate-bounce,
+  .animate-spin,
+  .animate-line-race-1,
+  .animate-line-race-2,
+  .animate-line-race-3,
+  .animate-line-race-4 {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* R3 (A2-35): printing from the portal invoice modal prints the
+   invoice only, not the portal chrome and backdrop. Scoped with
+   :has so ordinary pages still print normally when no invoice
+   print area is open. */
+@media print {
+  body:has(.invoice-print-area) * {
+    visibility: hidden;
+  }
+  body:has(.invoice-print-area) .invoice-print-area,
+  body:has(.invoice-print-area) .invoice-print-area * {
+    visibility: visible;
+  }
+  body:has(.invoice-print-area) .invoice-print-area {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: white !important;
+    color: black !important;
+  }
+  body:has(.invoice-print-area) .invoice-print-area * {
+    color: black !important;
+    border-color: #dddddd !important;
+  }
 }

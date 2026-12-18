@@ -4,14 +4,16 @@ import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { MessageCircle, X, Send, Loader2, Sparkles, CheckCheck, History, ArrowLeft, Clock } from "lucide-react"
 import { useSession } from "next-auth/react"
-import { pusherClient } from "@/lib/messaging/pusher"
+import { pusherClient } from "@/lib/messaging/pusher-client"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { usePathname } from "next/navigation"
 import { toast } from "sonner"
+import { Input } from "@/components/ui/forms/input"
+import Link from "next/link"
 
 export function ChatBubble() {
     const { data: session } = useSession()
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
     const pathname = usePathname()
     const [isOpen, setIsOpen] = useState(false)
     const [messages, setMessages] = useState<any[]>([])
@@ -30,8 +32,10 @@ export function ChatBubble() {
         try {
             const res = await fetch("/api/messages/conversations")
             if (res.ok) {
-                const data = await res.json()
-                setConversations(data)
+                const data = await res.json().catch(() => null)
+                setConversations(Array.isArray(data) ? data : [])
+            } else {
+                toast.error(t("common.load_failed"))
             }
         } catch (error) {
             console.error("Failed to fetch conversations")
@@ -49,8 +53,9 @@ export function ChatBubble() {
                 ? `/api/messages?conversationId=${selectedConversationId}`
                 : "/api/messages"
             fetch(url)
-                .then(res => res.json())
+                .then(res => (res.ok ? res.json() : []))
                 .then(data => {
+                    if (!Array.isArray(data)) data = []
                     // messages in DB are desc (newest first), we want asc for chat view
                     setMessages([...data].reverse())
                     
@@ -70,11 +75,13 @@ export function ChatBubble() {
         // Fetch general profile closure status (for the latest active chat)
         if (!selectedConversationId) {
             fetch("/api/profile")
-                .then(res => res.json())
-                .then(data => {
-                    setIsClosed(data.isSupportClosed)
-                    setCloseReason(data.closedReason)
-                })
+                    .then(res => (res.ok ? res.json() : null))
+                    .then(data => {
+                        if (!data) return
+                        setIsClosed(Boolean(data.isSupportClosed))
+                        setCloseReason(data.closedReason ?? null)
+                    })
+                    .catch(() => {})
         }
 
         // Subscribe to real-time events
@@ -111,6 +118,15 @@ export function ChatBubble() {
         scrollRef.current?.scrollIntoView({ behavior: "smooth" })
     }, [messages])
 
+    useEffect(() => {
+        if (!isOpen) return
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setIsOpen(false)
+        }
+        window.addEventListener("keydown", onKey)
+        return () => window.removeEventListener("keydown", onKey)
+    }, [isOpen])
+
     const handleSend = async (e: React.FormEvent) => {
         e.preventDefault()
         if (!input.trim() || isLoading) return
@@ -120,12 +136,21 @@ export function ChatBubble() {
             const res = await fetch("/api/messages", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
+                // R1 (A2-02): reply into the selected ticket.
                 body: JSON.stringify({
-                    content: input
+                    content: input,
+                    ...(selectedConversationId
+                        ? { conversationId: selectedConversationId }
+                        : {}),
                 })
             })
             if (res.ok) {
+                const msg = await res.json().catch(() => null)
                 setInput("")
+                // Follow the thread the server actually used.
+                if (msg?.conversationId && msg.conversationId !== selectedConversationId) {
+                    setSelectedConversationId(msg.conversationId)
+                }
             } else {
                 const errText = await res.text()
                 const detail =
@@ -149,36 +174,40 @@ export function ChatBubble() {
 
     if (
         !isMounted ||
-        !session?.user ||
         pathname?.includes("/nexbot") ||
         pathname?.startsWith("/profile") ||
         pathname?.startsWith("/admin")
     )
         return null
 
-    const myUserId = String((session.user as any)?.id ?? "")
-    const isViewerAdmin = (session.user as any)?.role === "ADMIN"
+    const isGuest = !session?.user
+    const myUserId = String((session?.user as any)?.id ?? "")
+    const isViewerAdmin = (session?.user as any)?.role === "ADMIN"
 
     return (
-        <div className="fixed bottom-4 right-4 z-9999 md:bottom-5 md:right-5">
+        <div className="fixed bottom-4 inset-e-4 z-9999 md:bottom-5 md:inset-e-5">
             <AnimatePresence>
                 {isOpen && (
                     <motion.div
+                        role="dialog"
+                        aria-label={lang === 'ar' ? 'دعم نيكسيت' : 'NexIT Support'}
                         initial={{ opacity: 0, y: 100, scale: 0.8 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 100, scale: 0.8 }}
-                        className="absolute bottom-14 right-0 w-[calc(100vw-2rem)] max-w-[min(100vw-2rem,380px)] sm:max-w-[340px] md:bottom-16 md:max-w-[320px] h-[min(420px,58dvh)] md:h-[min(480px,58dvh)] bg-popover border border-border rounded-2xl md:rounded-3xl shadow-2xl flex flex-col overflow-hidden backdrop-blur-3xl"
+                        className="absolute bottom-14 inset-e-0 w-[calc(100vw-2rem)] max-w-[min(100vw-2rem,380px)] sm:max-w-[340px] md:bottom-16 md:max-w-[320px] h-[min(420px,58dvh)] md:h-[min(480px,58dvh)] bg-popover border border-border rounded-2xl md:rounded-3xl shadow-2xl flex flex-col overflow-hidden backdrop-blur-3xl"
                     >
                         {/* Header */}
                         <div className="p-4 sm:p-5 bg-[#0066FF] text-primary-foreground flex items-center justify-between shrink-0">
                             <div className="flex items-center gap-3">
                                 {view === 'chat' && selectedConversationId ? (
-                                    <button 
+                                    <button
+                                        type="button"
+                                        aria-label={lang === 'ar' ? 'العودة إلى السجل' : 'Back to history'}
                                         onClick={() => {
                                             setView('history')
                                             setSelectedConversationId(null)
                                         }}
-                                        className="p-2 -ml-2 hover:bg-white/10 rounded-full transition-all"
+                                        className="min-h-10 min-w-10 flex items-center justify-center -ms-2 hover:bg-white/10 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                                     >
                                         <ArrowLeft className={`w-5 h-5 ${lang === 'ar' ? 'rotate-180' : ''}`} />
                                     </button>
@@ -189,33 +218,65 @@ export function ChatBubble() {
                                 )}
                                 <div>
                                     <h3 className="text-sm font-bold text-primary-foreground">
-                                        {view === 'history' ? (lang === 'ar' ? 'سجل المحادثات' : 'History') : (lang === 'ar' ? 'دعم نيكسيت' : 'NexIT Support')}
+                                        {isGuest ? (
+                            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-background/70">
+                                <p className="text-sm leading-relaxed text-foreground/85">
+                                    {t("common.support_guest_body")}
+                                </p>
+                                <div className="space-y-2">
+                                    <Link
+                                        href="/login"
+                                        onClick={() => setIsOpen(false)}
+                                        className="nexit-primary nexit-primary-sm w-full"
+                                    >
+                                        {t("common.sign_in")}
+                                    </Link>
+                                    <Link
+                                        href="/nexbot"
+                                        onClick={() => setIsOpen(false)}
+                                        className="flex w-full items-center justify-center rounded-full border border-border px-4 py-2.5 text-xs font-bold uppercase tracking-widest hover:bg-muted transition-colors"
+                                    >
+                                        {t("common.ask_nexbot")}
+                                    </Link>
+                                    <Link
+                                        href="/contact"
+                                        onClick={() => setIsOpen(false)}
+                                        className="flex w-full items-center justify-center rounded-full border border-border px-4 py-2.5 text-xs font-bold uppercase tracking-widest hover:bg-muted transition-colors"
+                                    >
+                                        {t("common.contact_us")}
+                                    </Link>
+                                </div>
+                            </div>
+                        ) : view === 'history' ? (lang === 'ar' ? 'سجل المحادثات' : 'History') : (lang === 'ar' ? 'دعم نيكسيت' : 'NexIT Support')}
                                     </h3>
-                                    <p className="text-[10px] text-primary-foreground/80 uppercase font-black tracking-widest">{lang === 'ar' ? 'متصل الآن' : 'Always Online'}</p>
+                                    <p className="text-[10px] text-primary-foreground/80 uppercase font-black tracking-widest">{t("common.support_subtitle")}</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-1">
-                                {view === 'chat' && !selectedConversationId && (
-                                    <button 
+                                {!isGuest && view === 'chat' && !selectedConversationId && (
+                                    <button
+                                        type="button"
+                                        aria-label={lang === 'ar' ? 'سجل المحادثات' : 'Conversation history'}
                                         onClick={() => {
                                             setView('history')
                                             fetchConversations()
                                         }}
-                                        className="p-2 hover:bg-white/10 rounded-full transition-all"
+                                        className="min-h-10 min-w-10 flex items-center justify-center hover:bg-white/10 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                                         title={lang === 'ar' ? 'السجل' : 'History'}
                                     >
                                         <History className="w-5 h-5" />
                                     </button>
                                 )}
                                 {view === 'history' && (
-                                    <button 
+                                    <button
+                                        type="button"
                                         onClick={() => setView('chat')}
-                                        className="p-2 hover:bg-white/10 rounded-full transition-all text-xs font-bold uppercase tracking-wider"
+                                        className="min-h-10 px-3 hover:bg-white/10 rounded-full transition-all text-xs font-bold uppercase tracking-wider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                                     >
                                         {lang === 'ar' ? 'الدردشة' : 'Chat'}
                                     </button>
                                 )}
-                                <button onClick={() => setIsOpen(false)} className="p-2 hover:bg-white/10 rounded-full transition-all">
+                                <button type="button" aria-label={t("common.close")} onClick={() => setIsOpen(false)} className="min-h-10 min-w-10 flex items-center justify-center hover:bg-white/10 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
                                     <X className="w-5 h-5" />
                                 </button>
                             </div>
@@ -242,7 +303,7 @@ export function ChatBubble() {
                                                 setSelectedConversationId(conv.id)
                                                 setView('chat')
                                             }}
-                                            className="w-full p-4 rounded-3xl bg-secondary border border-border hover:bg-muted transition-all text-left flex items-center justify-between group"
+                                            className="w-full p-4 rounded-3xl bg-secondary border border-border hover:bg-muted transition-all text-start flex items-center justify-between group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                                         >
                                             <div className="flex-1 min-w-0" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
                                                 <div className="flex items-center gap-2 mb-1">
@@ -286,7 +347,7 @@ export function ChatBubble() {
                                             : "text-[#0066FF]"
                                         return (
                                             <div key={m.id || i} className={`flex flex-col gap-2 w-full ${isMine ? 'items-end' : 'items-start'}`}>
-                                                <div className={`max-w-[85%] p-3 rounded-2xl text-xs sm:text-sm shadow-md whitespace-pre-wrap ${isMine ? 'bg-[#0066FF] text-primary-foreground rounded-br-none' : 'bg-secondary text-foreground rounded-bl-none border border-border'
+                                                <div className={`max-w-[85%] p-3 rounded-2xl text-xs sm:text-sm shadow-md whitespace-pre-wrap ${isMine ? 'bg-[#0066FF] text-primary-foreground rounded-ee-none' : 'bg-secondary text-foreground rounded-es-none border border-border'
                                                     }`}>
                                                     {showNexitSupportLine && (
                                                         <span
@@ -333,7 +394,12 @@ export function ChatBubble() {
                                     </div>
                                 ) : (
                                     <form onSubmit={handleSend} className="p-4 sm:p-5 border-t border-border bg-muted/30 flex gap-2 sm:gap-3 shrink-0">
-                                        <input
+                                        <label htmlFor="support-message-input" className="sr-only">
+                                            {lang === 'ar' ? 'رسالتك' : 'Your message'}
+                                        </label>
+                                        <Input variant="bare"
+                                            id="support-message-input"
+                                            autoComplete="off"
                                             value={input}
                                             onChange={(e) => setInput(e.target.value)}
                                             placeholder={lang === 'ar' ? 'اكتب رسالتك...' : "Type your message..."}
@@ -341,6 +407,7 @@ export function ChatBubble() {
                                         />
                                         <button
                                             type="submit"
+                                            aria-label={lang === 'ar' ? 'إرسال الرسالة' : 'Send message'}
                                             disabled={isLoading}
                                             className="h-11 w-11 shrink-0 rounded-xl bg-[#0066FF] text-primary-foreground flex items-center justify-center hover:bg-blue-600 transition-all shadow-lg shadow-blue-500/20 disabled:opacity-50"
                                         >
@@ -361,7 +428,6 @@ export function ChatBubble() {
                 aria-label={isOpen ? (lang === "ar" ? "إغلاق الدردشة" : "Close chat") : (lang === "ar" ? "فتح الدردشة" : "Open chat")}
             >
                 {isOpen ? <X className="w-5 h-5 md:w-6 md:h-6" /> : <MessageCircle className="w-5 h-5 md:w-6 md:h-6" />}
-                <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 md:w-3 md:h-3 bg-red-500 rounded-full border-2 border-zinc-950 animate-pulse" />
             </button>
         </div>
     )

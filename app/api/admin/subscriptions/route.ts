@@ -20,6 +20,10 @@ import { requireAdmin } from "@/lib/shared/require-admin";
 import { listResponse, parsePagination } from "@/lib/shared/pagination";
 import { optionalNumber, optionalString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { logBusinessActivity, sessionUser } from "@/lib/activity/log-business-activity";
+import {
+    ensureLegacyBaselinePayment,
+    recordSubscriptionPayment,
+} from "@/lib/subscriptions/subscription-payments";
 
 async function resolveServiceKeyForWrite(
     raw: unknown,
@@ -169,16 +173,26 @@ export async function POST(req: Request) {
 
         const endDate = addMonths(new Date(), durationValue);
 
-        const sub = await prisma.subscription.create({
-            data: {
-                userId,
-                planName,
-                serviceKey: sk,
+        // R1 (C2-01): the initial collected amount is recorded
+        // as a payment in the same transaction as the creation.
+        const sub = await prisma.$transaction(async (tx) => {
+            const created = await tx.subscription.create({
+                data: {
+                    userId,
+                    planName,
+                    serviceKey: sk,
+                    amount: amountValue,
+                    type: typeValue,
+                    endDate,
+                    status: "ACTIVE",
+                },
+            });
+            await recordSubscriptionPayment(tx, sessionUser(session), created, {
                 amount: amountValue,
-                type: typeValue,
-                endDate,
-                status: "ACTIVE",
-            },
+                source: "initial",
+                durationMonths: durationValue,
+            });
+            return created;
         });
 
         // Notify User
@@ -241,15 +255,33 @@ export async function PATCH(req: Request) {
                     400
                 );
             }
+            // R1 (C2-01): renewal collects money, so it records a
+            // payment. The amount defaults to the subscription
+            // price; the admin may send the amount actually
+            // collected, which also becomes the future price.
+            const renewalAmount = body.amount ?? existing.amount;
+            if (renewalAmount === null || renewalAmount < 0) {
+                return jsonError("Amount must be a number of 0 or more", 400);
+            }
             const wasLive = effectiveSubscriptionStatus(existing) === "ACTIVE";
             const endDate = renewedEndDate(existing.endDate, durationValue);
-            const renewed = await prisma.subscription.update({
-                where: { id },
-                data: {
-                    status: "ACTIVE",
-                    endDate,
-                    ...(wasLive ? {} : { startDate: new Date() }),
-                },
+            const renewed = await prisma.$transaction(async (tx) => {
+                await ensureLegacyBaselinePayment(tx, sessionUser(session), existing);
+                const updated = await tx.subscription.update({
+                    where: { id },
+                    data: {
+                        status: "ACTIVE",
+                        endDate,
+                        amount: renewalAmount,
+                        ...(wasLive ? {} : { startDate: new Date() }),
+                    },
+                });
+                await recordSubscriptionPayment(tx, sessionUser(session), updated, {
+                    amount: renewalAmount,
+                    source: "renewal",
+                    durationMonths: durationValue,
+                });
+                return updated;
             });
             await prisma.notification.create({
                 data: {
@@ -261,12 +293,15 @@ export async function PATCH(req: Request) {
             });
             await logBusinessActivity(sessionUser(session), {
                 action: "SUBSCRIPTION_RENEW",
-                summary: `Renewed subscription ${existing.planName} for user ${existing.userId} by ${durationValue} months`,
+                summary: `Renewed subscription ${existing.planName} for user ${existing.userId} by ${durationValue} months, payment ${renewalAmount} EGP recorded`,
                 resourceType: "Subscription",
                 resourceId: id,
                 req,
             });
-            return NextResponse.json(withEffectiveStatus(renewed));
+            return NextResponse.json({
+                ...withEffectiveStatus(renewed),
+                paymentRecordedAmount: renewalAmount,
+            });
         }
 
         const data: Record<string, unknown> = {};
@@ -330,9 +365,28 @@ export async function PATCH(req: Request) {
             }
             data.serviceKey = sk;
         }
-        const sub = await prisma.subscription.update({
-            where: { id },
-            data: data as any,
+        // R1 (C2-01): before an amount edit, materialize the
+        // legacy baseline at the old amount so collected history
+        // does not move. Reactivating an ended subscription for
+        // a new period also records its payment.
+        const reactivating =
+            existing.status === "ENDED" && data.status === "ACTIVE";
+        const sub = await prisma.$transaction(async (tx) => {
+            if (data.amount !== undefined || reactivating) {
+                await ensureLegacyBaselinePayment(tx, sessionUser(session), existing);
+            }
+            const updated = await tx.subscription.update({
+                where: { id },
+                data: data as any,
+            });
+            if (reactivating) {
+                await recordSubscriptionPayment(tx, sessionUser(session), updated, {
+                    amount: updated.amount,
+                    source: "reactivation",
+                    durationMonths: body.durationMonths ?? null,
+                });
+            }
+            return updated;
         });
         await logBusinessActivity(sessionUser(session), {
             action: "SUBSCRIPTION_UPDATE",

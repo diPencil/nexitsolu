@@ -57,6 +57,7 @@ export default function TechSupport() {
 
             if (res.ok) {
                 setSuccess(true)
+                setForm({ name: "", email: "", phone: "", whatsapp: "", message: "" })
                 toast.success(lang === "ar" ? "تم إرسال طلب الدعم الفني بنجاح!" : "Tech support request submitted successfully!")
             } else {
                 toast.error(
@@ -113,8 +114,10 @@ export default function TechSupport() {
                             transition={{ delay: i * 0.1 }}
                         >
                             <button
+                                type="button"
+                                aria-pressed={selectedService === service.id}
                                 onClick={() => setSelectedService(service.id)}
-                                className="w-full h-full block group outline-none focus:ring-0"
+                                className="w-full h-full block group rounded-4xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                             >
                                 <Card className={`h-full p-8 border-2 transition-all duration-700 flex flex-col items-center text-center gap-6 relative overflow-hidden rounded-4xl ${selectedService === service.id
                                     ? "ring-4 ring-accent/10 border-accent bg-accent/5 shadow-4xl"
@@ -132,7 +135,7 @@ export default function TechSupport() {
                                     {selectedService === service.id && (
                                         <motion.div 
                                             layoutId="selected-indicator"
-                                            className="absolute top-4 right-4 text-accent"
+                                            className="absolute top-4 inset-e-4 text-accent"
                                         >
                                             <CheckCircle2 className="w-6 h-6" />
                                         </motion.div>
@@ -160,7 +163,7 @@ export default function TechSupport() {
                                 <div className="absolute top-0 right-0 w-80 h-80 bg-accent/5 rounded-full blur-[120px] pointer-events-none group-hover:bg-accent/10 transition-all duration-1000" />
                                 
                                 {success ? (
-                                    <div className="text-center py-20 space-y-10 flex flex-col items-center">
+                                    <div role="status" className="text-center py-20 space-y-10 flex flex-col items-center">
                                         <motion.div 
                                             initial={{ scale: 0.5, opacity: 0 }}
                                             animate={{ scale: 1, opacity: 1 }}
@@ -203,32 +206,33 @@ export default function TechSupport() {
                                         <form className="space-y-10" onSubmit={handleSubmit}>
                                             <div className="grid md:grid-cols-2 gap-8">
                                                 <div className="space-y-4">
-                                                    <label className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === "ar" ? "الاسم الكامل" : "Agent Name"} <span className="text-accent">*</span></label>
-                                                    <Input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={lang === "ar" ? "أدخل اسمك" : "Full legal name..."} className="bg-bg-primary border-2 border-border-color rounded-2xl h-20 px-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all" />
+                                                    <label htmlFor="support-name" className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === "ar" ? "الاسم الكامل" : "Agent Name"} <span className="text-accent">*</span></label>
+                                                    <Input id="support-name" autoComplete="name" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={lang === "ar" ? "أدخل اسمك" : "Full legal name..."} className="bg-bg-primary border-2 border-border-color rounded-2xl h-20 px-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all" />
                                                 </div>
                                                 <div className="space-y-4">
-                                                    <label className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === "ar" ? "البريد الإلكتروني" : "Comm Link"} <span className="text-accent">*</span></label>
-                                                    <Input required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="email@nexus.com" className="bg-bg-primary border-2 border-border-color rounded-2xl h-20 px-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all" />
+                                                    <label htmlFor="support-email" className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === "ar" ? "البريد الإلكتروني" : "Comm Link"} <span className="text-accent">*</span></label>
+                                                    <Input id="support-email" autoComplete="email" required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder={lang === "ar" ? "بريدك الإلكتروني" : "you@example.com"} className="bg-bg-primary border-2 border-border-color rounded-2xl h-20 px-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all" />
                                                 </div>
                                             </div>
                                             <div className="grid md:grid-cols-2 gap-8">
                                                 <div className="space-y-4">
-                                                    <label className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === "ar" ? "رقم الهاتف" : "Direct Ph"}</label>
-                                                    <Input type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+00 000 000 0000" className="bg-bg-primary border-2 border-border-color rounded-2xl h-20 px-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all text-start" dir="ltr" />
+                                                    <label htmlFor="support-phone" className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === "ar" ? "رقم الهاتف" : "Direct Ph"}</label>
+                                                    <Input id="support-phone" autoComplete="tel" type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+20 1xx xxx xxxx" className="bg-bg-primary border-2 border-border-color rounded-2xl h-20 px-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all text-start" dir="ltr" />
                                                 </div>
                                                 <div className="space-y-4">
-                                                    <label className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === "ar" ? "رقم الواتساب" : "WhatsApp"}</label>
-                                                    <Input type="tel" value={form.whatsapp} onChange={e => setForm({ ...form, whatsapp: e.target.value })} placeholder="+00 000 000 0000" className="bg-bg-primary border-2 border-border-color rounded-2xl h-20 px-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all text-start" dir="ltr" />
+                                                    <label htmlFor="support-whatsapp" className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === "ar" ? "رقم الواتساب" : "WhatsApp"}</label>
+                                                    <Input id="support-whatsapp" autoComplete="tel" type="tel" value={form.whatsapp} onChange={e => setForm({ ...form, whatsapp: e.target.value })} placeholder="+20 1xx xxx xxxx" className="bg-bg-primary border-2 border-border-color rounded-2xl h-20 px-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all text-start" dir="ltr" />
                                                 </div>
                                             </div>
                                             <div className="space-y-4">
-                                                <label className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === 'ar' ? 'وصف المشكلة التقنية' : 'Diagnostic Overview' } <span className="text-accent">*</span></label>
+                                                <label htmlFor="support-message" className="text-xs font-black text-text-secondary uppercase tracking-[0.3em] px-2">{lang === 'ar' ? 'وصف المشكلة التقنية' : 'Diagnostic Overview' } <span className="text-accent">*</span></label>
                                                 <Textarea
+                                                    id="support-message"
                                                     required
                                                     value={form.message}
                                                     onChange={e => setForm({ ...form, message: e.target.value })}
                                                     placeholder={t("about_pages.tech_support.form_placeholder")}
-                                                    className="bg-bg-primary border-2 border-border-color rounded-3xl min-h-[220px] p-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all resize-none"
+                                                    className="bg-bg-primary border-2 border-border-color rounded-3xl min-h-[220px] p-8 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all resize-none"
                                                 />
                                             </div>
                                             <Button disabled={submitting} type="submit" className="w-full bg-accent hover:bg-accent/90 text-white rounded-3xl py-10 text-sm font-black uppercase tracking-[0.4em] transition-all shadow-none dark:shadow-4xl dark:shadow-accent/20 group disabled:opacity-50 active:scale-[0.98]">

@@ -4,7 +4,7 @@ import { useSession, signOut } from "next-auth/react"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
-import { LayoutDashboard, Package, ShoppingCart, Users, MessageCircle, Inbox, LogOut, Menu, X, ChevronRight, Bell, Settings, ExternalLink, Briefcase, ShieldCheck, Clock, Star, FileText, Truck, Warehouse, ScrollText, Wallet, Layers, ListOrdered } from "lucide-react"
+import { LayoutDashboard, Package, ShoppingCart, Users, MessageCircle, Inbox, LogOut, Menu, X, ChevronRight, Bell, Settings, ExternalLink, Briefcase, ShieldCheck, Clock, Star, FileText, Truck, Warehouse, ScrollText, Wallet, Layers, ListOrdered, Bot } from "lucide-react"
 import { useState, useEffect } from "react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { motion, AnimatePresence } from "framer-motion"
@@ -48,7 +48,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     useEffect(() => {
         if (status === "unauthenticated") {
-            router.push("/login")
+            router.push("/login?redirect=/admin")
         }
         if (status === "authenticated" && (session?.user as any)?.role !== "ADMIN") {
             router.push("/")
@@ -125,6 +125,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             title: lang === 'ar' ? 'النظام' : 'System',
             items: [
                 { name: lang === 'ar' ? 'سجل النشاط' : 'Activity log', icon: ScrollText, href: '/admin/activity' },
+                { name: lang === 'ar' ? 'تعلم نيكسيت' : 'NexBot learning', icon: Bot, href: '/admin/nexbot' },
                 { name: lang === 'ar' ? 'الإعدادات' : 'Settings', icon: Settings, href: '/admin/settings' },
             ]
         }

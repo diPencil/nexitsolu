@@ -184,7 +184,7 @@ export async function GET(req: NextRequest) {
         page.drawText(processArabic(titleText), { x: rightX, y: titleY, size: 24, font: fontBold, color: rgb(0, 0, 0) });
 
         // Left side address updated
-        drawText("Nexit Solutions Ltd - Engineering Excellence.", leftX, subSize + 1, fontBold);
+        drawText("Nexit Solutions LLC- Engineering Excellence.", leftX, subSize + 1, fontBold);
         y -= 12;
         drawText("Operational Zone - Nationwide Coverage", leftX, subSize);
         y -= 12;

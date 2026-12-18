@@ -4,13 +4,14 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
-import { ShoppingBag } from "lucide-react"
+import { ShoppingBag, ShoppingCart } from "lucide-react"
 import { NavDropdown } from "./nav-dropdown"
 import { MobileMenu } from "./mobile-menu"
 import { ThemeToggle } from "../providers/theme-toggle"
 
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { useSession } from "next-auth/react"
+import { useCart } from "@/lib/cart/cart-context"
 
 export function Navbar() {
   const [isVisible, setIsVisible] = useState(true)
@@ -18,6 +19,7 @@ export function Navbar() {
   const { data: session, status } = useSession()
   const { lang, setLang, t } = useLanguage()
   const pathname = usePathname()
+  const { totalItems } = useCart()
   const [isChatActive, setIsChatActive] = useState(false)
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll)
   }, [lastScrollY])
 
-  if (pathname?.startsWith('/admin') || pathname?.startsWith('/login') || pathname?.startsWith('/register') || isChatActive) return null
+  if (pathname?.startsWith('/admin') || pathname?.startsWith('/login') || pathname?.startsWith('/register') || pathname?.startsWith('/forgot-password') || pathname?.startsWith('/reset-password') || isChatActive) return null
   
   if (pathname?.startsWith('/profile')) {
       return (
@@ -62,6 +64,8 @@ export function Navbar() {
                   <div className="flex items-center gap-4">
                       <ThemeToggle />
                       <button
+                        type="button"
+                        aria-label={lang === "en" ? "التبديل إلى العربية" : "Switch to English"}
                         onClick={() => setLang(lang === "en" ? "ar" : "en")}
                         className="p-2 rounded-full border border-border hover:bg-accent text-foreground transition-colors text-xs font-bold w-10 h-10 flex items-center justify-center shrink-0"
                       >
@@ -78,20 +82,18 @@ export function Navbar() {
       )
   }
 
+  // The shared header positions both rows. Keep the menu outside the curve masks.
   return (
-    <nav
-      className={`fixed left-1/2 -translate-x-1/2 z-50 px-6 w-full max-w-7xl transition-all duration-700 ease-in-out ${isVisible ? "top-8 opacity-100" : "-top-24 opacity-0"
-        }`}
-    >
-      <div className="bg-background/50 border-border/80 backdrop-blur-[120px] rounded-full px-4 md:px-8 py-3 flex items-center justify-between shadow-lg border w-full shrink-0">
+    <nav className="public-nav" data-visible={isVisible}>
+      <div className="flex items-center justify-between gap-1 py-3 sm:gap-2">
         <div className="flex items-center shrink-0">
           <Link href="/">
-            <Image src="/nexit-logo.png" alt="Nexit Logo" width={130} height={30} className="h-6 md:h-8 w-auto object-contain dark:hidden" />
-            <Image src="/nexitlogo.png" alt="Nexit Logo" width={130} height={30} className="h-6 md:h-8 w-auto object-contain brightness-110 hidden dark:block" />
+            <Image src="/nexit-logo.png" alt="Nexit Logo" width={130} height={30} className="h-5 min-[360px]:h-6 md:h-8 w-auto object-contain dark:hidden" />
+            <Image src="/nexitlogo.png" alt="Nexit Logo" width={130} height={30} className="h-5 min-[360px]:h-6 md:h-8 w-auto object-contain brightness-110 hidden dark:block" />
           </Link>
         </div>
 
-        <div className="hidden md:flex items-center justify-center gap-0.5 flex-1">
+        <div className="hidden xl:flex items-center justify-center gap-0.5 flex-auto xl:max-2xl:[&_button]:px-2">
           <NavDropdown
             title={t("nav.about")}
             items={[
@@ -140,15 +142,29 @@ export function Navbar() {
             <ShoppingBag className="w-4 h-4" />
             {t("nav.nexit_store")}
           </Link>
+          <Link
+            href="/store/cart"
+            aria-label={t("common.cart")}
+            className="relative px-3 py-2 text-foreground hover:text-[#0066FF] transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <ShoppingCart className="w-5 h-5" />
+            {totalItems > 0 && (
+              <span className="absolute -top-0.5 inset-e-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0066FF] px-1 text-[10px] font-bold text-white">
+                {totalItems}
+              </span>
+            )}
+          </Link>
         </div>
 
         <div className="flex items-center justify-end gap-3 shrink-0">
-          <span className="hidden md:inline-flex">
+          <span className="hidden xl:inline-flex">
             <ThemeToggle />
           </span>
           <button
+            type="button"
+            aria-label={lang === "en" ? "التبديل إلى العربية" : "Switch to English"}
             onClick={() => setLang(lang === "en" ? "ar" : "en")}
-            className="hidden md:flex px-4 py-2 rounded-full border border-border text-sm font-medium hover:bg-muted transition-colors uppercase"
+            className="hidden xl:flex px-4 py-2 rounded-full border border-border text-sm font-medium hover:bg-muted transition-colors uppercase"
           >
             {lang === "en" ? "AR" : "EN"}
           </button>
@@ -180,14 +196,28 @@ export function Navbar() {
             </div>
           ) : null}
 
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex xl:hidden items-center gap-1 sm:gap-2">
             <ThemeToggle />
             <button
+              type="button"
+              aria-label={lang === "en" ? "التبديل إلى العربية" : "Switch to English"}
               onClick={() => setLang(lang === "en" ? "ar" : "en")}
               className="px-3 py-1.5 rounded-full border border-border text-xs font-medium uppercase"
             >
               {lang === "en" ? "AR" : "EN"}
             </button>
+            <Link
+              href="/store/cart"
+              aria-label={t("common.cart")}
+              className="relative flex min-h-11 min-w-11 items-center justify-center text-foreground hover:text-[#0066FF] transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <ShoppingCart className="w-5 h-5" />
+              {totalItems > 0 && (
+                <span className="absolute top-0.5 inset-e-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0066FF] px-1 text-[10px] font-bold text-white">
+                  {totalItems}
+                </span>
+              )}
+            </Link>
             <MobileMenu />
           </div>
         </div>

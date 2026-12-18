@@ -97,8 +97,8 @@ export default function HostingVPS() {
                                         <div className="relative aspect-16/10 w-full rounded-[2.5rem] overflow-hidden border border-border-color bg-bg-primary shadow-2xl group-hover:border-accent/40 transition-all duration-700">
                                             <Image
                                                 src={item.image}
-                                                alt={item.key}
-                                                fill
+                                                alt={(t("services_pages.hosting") as any)[item.key] || item.key}
+                                                fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                                                 className="object-cover opacity-80 group-hover:opacity-100 group-hover:scale-110 transition-all duration-1000 grayscale group-hover:grayscale-0"
                                             />
                                             <div className="absolute inset-0 bg-linear-to-t from-bg-primary/60 via-bg-primary/20 to-transparent pointer-events-none" />

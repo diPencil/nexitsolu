@@ -8,6 +8,16 @@ import { notifyAdmins } from "@/lib/messaging/notifications";
 import { emailField, nullableString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
 import { logBusinessActivity } from "@/lib/activity/log-business-activity";
+import { requireUser, sessionUserId } from "@/lib/shared/require-user";
+import {
+    ACCOUNT_CLAIM_TTL_MS,
+    PENDING_VERIFICATION_STATUS,
+    createPasswordResetToken,
+    passwordResetLink,
+} from "@/lib/auth/password-reset";
+import { sendMail } from "@/lib/messaging/mail";
+import { prismaErrorCode } from "@/lib/shared/admin-api";
+import { listResponse, parsePagination } from "@/lib/shared/pagination";
 
 const stringOrNumber = (label: string) =>
     z
@@ -52,72 +62,150 @@ export async function POST(req: Request) {
         if (!parsed.ok) return parsed.response;
         const data = parsed.data;
         const session = await getServerSession(authOptions);
+        // R0 (B2-09): a session without an id claim fails closed
+        // instead of silently becoming a guest submission.
+        if (session?.user && !sessionUserId(session)) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+        let userId = sessionUserId(session);
+        let pendingClaimUser: { id: string; password: string } | null = null;
 
-        let userId = (session?.user as any)?.id;
+        const requestData = {
+            companyName: data.companyName,
+            industry: data.industry,
+            services: JSON.stringify(data.services),
+            model: data.model,
+            days: data.days,
+            hours: data.hours,
+            contactName: data.contactName,
+            email: data.email,
+            phone: data.phone,
+        };
 
-        // If guest submission (no session), find or create a user account
-        if (!userId) {
-            // Never attach a guest request to an existing account based on
-            // email alone (account pre-hijacking, risk R-10). The owner of
-            // the account must log in first.
+        let request;
+        if (userId) {
+            request = await prisma.managedITRequest.create({
+                data: { userId, ...requestData },
+            });
+        } else {
+            // Guest submission. Never attach a guest request to an
+            // existing account based on email alone (account
+            // pre-hijacking, risk R-10). The owner must log in, or,
+            // for a still-unclaimed guest account, claim it through
+            // the emailed reset link first.
             const existing = await prisma.user.findUnique({
                 where: { email: data.email },
-                select: { id: true },
+                select: { id: true, status: true },
             });
             if (existing) {
+                const pending =
+                    existing.status === PENDING_VERIFICATION_STATUS;
                 return NextResponse.json(
                     {
-                        error:
-                            "An account with this email already exists. Please log in first, then submit your request.",
+                        error: pending
+                            ? "A request with this email is waiting for verification. Use Forgot password on the login page to claim the account, then log in and submit again."
+                            : "An account with this email already exists. Please log in first, then submit your request.",
+                        errorAr: pending
+                            ? "يوجد طلب بهذا البريد بانتظار التحقق. استخدم نسيت كلمة المرور في صفحة تسجيل الدخول لتفعيل الحساب، ثم سجل دخولك وقدم الطلب مرة أخرى."
+                            : "يوجد حساب بهذا البريد بالفعل. سجل دخولك أولاً ثم قدم طلبك.",
+                        code: pending
+                            ? "ACCOUNT_PENDING_CLAIM"
+                            : "ACCOUNT_EXISTS",
                     },
                     { status: 409 }
                 );
             }
 
-            // ManagedITRequest.userId is required and no schema change is in
-            // scope, so a company account is created with a strong random
-            // password that nobody knows. It cannot be logged into; the
-            // team contacts the guest using the submitted details.
+            // R0 (B2-03): ManagedITRequest.userId is required and no
+            // schema change is in scope, so a company account is
+            // created in a non-loginable PENDING_VERIFICATION state
+            // with a random unknown password. It does not block the
+            // email owner: they claim it through the emailed link
+            // (or Forgot password), which sets a real password and
+            // activates it. User and request commit in one
+            // transaction, so a failed request leaves no orphan
+            // account behind. A username collision retries with a
+            // fresh suffix instead of surfacing as a 500.
             const unknownPassword = randomBytes(32).toString("hex");
             const hashedPassword = await bcrypt.hash(unknownPassword, 10);
-            let username = data.companyName;
-            const usernameTaken = username
-                ? await prisma.user.findUnique({
-                      where: { username },
-                      select: { id: true },
-                  })
-                : null;
-            if (usernameTaken) {
-                username = `${data.companyName}-${randomBytes(3).toString("hex")}`;
+            let created: { userId: string; request: Awaited<ReturnType<typeof prisma.managedITRequest.create>> } | null = null;
+            for (let attempt = 0; attempt < 5 && !created; attempt++) {
+                const username =
+                    attempt === 0
+                        ? data.companyName
+                        : `${data.companyName}-${randomBytes(3).toString("hex")}`;
+                try {
+                    created = await prisma.$transaction(async (tx) => {
+                        const user = await tx.user.create({
+                            data: {
+                                email: data.email,
+                                password: hashedPassword,
+                                name: data.contactName,
+                                username,
+                                phone: data.phone,
+                                role: "COMPANY",
+                                status: PENDING_VERIFICATION_STATUS,
+                            },
+                            select: { id: true, password: true },
+                        });
+                        const reqRow = await tx.managedITRequest.create({
+                            data: { userId: user.id, ...requestData },
+                        });
+                        return { userId: user.id, request: reqRow, user };
+                    }).then((result) => {
+                        pendingClaimUser = result.user;
+                        return { userId: result.userId, request: result.request };
+                    });
+                } catch (error) {
+                    if (prismaErrorCode(error) !== "P2002") throw error;
+                    // Email raced us: another account now owns it.
+                    const raced = await prisma.user.findUnique({
+                        where: { email: data.email },
+                        select: { id: true },
+                    });
+                    if (raced) {
+                        return NextResponse.json(
+                            {
+                                error: "An account with this email already exists. Please log in first, then submit your request.",
+                                code: "ACCOUNT_EXISTS",
+                            },
+                            { status: 409 }
+                        );
+                    }
+                    // Otherwise it was the username; loop retries
+                    // with a fresh suffix.
+                }
             }
-            const user = await prisma.user.create({
-                data: {
-                    email: data.email,
-                    password: hashedPassword,
-                    name: data.contactName,
-                    username,
-                    phone: data.phone,
-                    role: "COMPANY",
-                },
-                select: { id: true },
-            });
-            userId = user.id;
+            if (!created) {
+                return NextResponse.json(
+                    { error: "Could not submit your request. Please try again." },
+                    { status: 500 }
+                );
+            }
+            userId = created.userId;
+            request = created.request;
+
+            // Claim mail, best effort: the lead is saved either
+            // way, and Forgot password is always a second path to
+            // the same claim. Reserved .invalid addresses skip SMTP.
+            if (pendingClaimUser && !data.email.endsWith(".invalid")) {
+                const token = createPasswordResetToken(
+                    pendingClaimUser,
+                    ACCOUNT_CLAIM_TTL_MS
+                );
+                if (token) {
+                    const link = passwordResetLink(token);
+                    const result = await sendMail(
+                        data.email,
+                        "Verify your NexIT account - NexIT Solutions",
+                        `<div style="font-family: sans-serif; padding: 20px; color: #333;"><h2 style="color: #0066FF;">NexIT Solutions</h2><p>We received your Managed IT request for ${data.companyName}. To activate your account and follow your request, set a password:</p><p><a href="${link}" style="color: #0066FF; font-weight: bold;">Activate my account</a></p><p>This link expires in 7 days and works once only. If you did not submit this request, ignore this email.</p></div>`
+                    );
+                    if (!result.success) {
+                        console.error("Managed IT claim email failed to send.");
+                    }
+                }
+            }
         }
-        
-        const request = await prisma.managedITRequest.create({
-            data: {
-                userId: userId,
-                companyName: data.companyName,
-                industry: data.industry,
-                services: JSON.stringify(data.services),
-                model: data.model,
-                days: data.days,
-                hours: data.hours,
-                contactName: data.contactName,
-                email: data.email,
-                phone: data.phone,
-            }
-        });
 
         await notifyAdmins(
             "طلب Managed IT", "Managed IT Request",
@@ -135,30 +223,34 @@ export async function POST(req: Request) {
             }
         );
 
-        return NextResponse.json(request);
+        return NextResponse.json({
+            ...request,
+            accountPendingVerification: Boolean(pendingClaimUser),
+        });
     } catch (error) {
         console.error(error);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session) {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
 
-        const requests = await prisma.managedITRequest.findMany({
-            where: {
-                userId: (session.user as any).id,
-            },
-            orderBy: {
-                createdAt: "desc"
-            }
-        });
-
-        return NextResponse.json(requests || []);
+        const pagination = parsePagination(new URL(req.url).searchParams);
+        if (!pagination.ok) return pagination.response;
+        const where = { userId: auth.user.id };
+        const [requests, total] = await Promise.all([
+            prisma.managedITRequest.findMany({
+                where,
+                orderBy: { createdAt: "desc" },
+                skip: pagination.params.skip,
+                take: pagination.params.take,
+            }),
+            prisma.managedITRequest.count({ where }),
+        ]);
+        return listResponse(requests || [], total, pagination.params);
     } catch (error) {
         return new NextResponse("Internal Server Error", { status: 500 });
     }

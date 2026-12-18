@@ -29,14 +29,13 @@ export async function GET(req: Request) {
         const auth = await requireAdmin();
         if (!auth.ok) return auth.response;
         const session = auth.session;
-        // Admin-only seed-on-read (C-18): defaults are inserted only
-        // when the table is empty, and the created count is reported
-        // in the X-Seed-Created header and the activity log, never
-        // silently. The public route does not seed.
-        const before = await prisma.subscriptionService.count()
-        await ensureSubscriptionServicesSeeded()
-        const created =
-            (await prisma.subscriptionService.count()) - before
+        // Admin-only seed-once (C-18, C2-09): defaults are
+        // inserted only on the first run ever, guarded by a
+        // seeded-once marker, so an admin who deletes every
+        // default keeps them deleted. The created count is
+        // reported in the X-Seed-Created header and the activity
+        // log, never silently. The public route does not seed.
+        const created = await ensureSubscriptionServicesSeeded()
         const { searchParams } = new URL(req.url)
         const pagination = parsePagination(searchParams)
         if (!pagination.ok) return pagination.response

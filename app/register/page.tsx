@@ -7,11 +7,17 @@ import { motion } from "framer-motion"
 import { User, Mail, Lock, Loader2, UserPlus, Phone, MapPin, AtSign } from "lucide-react"
 import { Button } from "@/components/ui/actions/button"
 import { useLanguage } from "@/lib/i18n/i18n-context"
+import { LanguageToggle } from "@/components/layout/language-toggle"
 import { toast } from "sonner"
 import { readPublicError } from "@/lib/shared/public-form-error"
+import { Input } from "@/components/ui/forms/input"
+import { NativeSelect } from "@/components/ui/forms/native-select"
+import { Checkbox } from "@/components/ui/forms/checkbox"
+import { GOVERNORATES, governorateLabel } from "@/lib/shared/governorates"
 
 export default function RegisterPage() {
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
+    const [agreed, setAgreed] = useState(false)
     const router = useRouter()
     const [isLoading, setIsLoading] = useState(false)
     const [formData, setFormData] = useState({
@@ -25,6 +31,10 @@ export default function RegisterPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (!agreed) {
+            toast.error(t("common.consent_required"))
+            return
+        }
         setIsLoading(true)
 
         try {
@@ -53,15 +63,6 @@ export default function RegisterPage() {
         }
     }
 
-    const governorates = [
-        "القاهرة (Cairo)", "الإسكندرية (Alexandria)", "الجيزة (Giza)", "بورسعيد (Port Said)", "السويس (Suez)", "دمياط (Damietta)", 
-        "الدقهلية (Dakahlia)", "الشرقية (Sharkia)", "القليوبية (Kaliobia)", "كفر الشيخ (Kafr El Sheikh)", "الغربية (Gharbia)", 
-        "المنوفية (Menofia)", "البحيرة (Beheira)", "الإسماعيلية (Ismailia)", "بني سويف (Beni Suef)", "الفيوم (Faiyum)", 
-        "المنيا (Minya)", "أسيوط (Asyut)", "سوهاج (Sohag)", "قنا (Qena)", "الأقصر (Luxor)", "أسوان (Aswan)", 
-        "الغردقة (Hurghada)", "رأس غارب (Ras Gharib)", "سفاجا (Safaga)", "القصير (El Qusiar)", "مرسى علم (Marsa Alam)", "الشلاتين (Shalateen)", "حلايب (Halaib)", 
-        "الوادي الجديد (Wadi El Gedid)", "مطروح (Matrouh)", "شمال سيناء (North Sinai)", 
-        "شرم الشيخ (Sharm El Sheikh)", "دهب (Dahab)", "نويبع (Nuweiba)", "طابا (Taba)", "سانت كاترين (Saint Catherine)", "الطور (El Tor)", "رأس سدر (Ras Sedr)"
-    ]
 
     return (
         <div className="min-h-screen bg-background flex items-center justify-center p-6 lg:p-12 relative overflow-hidden" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
@@ -77,6 +78,9 @@ export default function RegisterPage() {
                 className="w-full max-w-2xl relative z-10"
             >
                 <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 shadow-2xl backdrop-blur-xl">
+                    <div className="flex justify-end mb-4">
+                        <LanguageToggle />
+                    </div>
                     <div className="text-center mb-10">
                         <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#0066FF]/10 text-[#0066FF] mb-6">
                             <UserPlus className="w-8 h-8" />
@@ -92,12 +96,14 @@ export default function RegisterPage() {
                     <form onSubmit={handleSubmit} className="grid md:grid-cols-2 gap-4">
                         {/* Name */}
                         <div className="relative md:col-span-2">
-                            <User className={`absolute top-4 ${lang === 'ar' ? 'right-4' : 'left-4'} w-5 h-5 text-muted-foreground`} />
-                            <input
+                            <User className={`absolute top-4 inset-s-4 w-5 h-5 text-muted-foreground`} />
+                            <Input variant="bare"
+                                autoComplete="name"
                                 type="text"
                                 required
                                 placeholder={lang === 'ar' ? 'الاسم الكامل' : 'Full Name'}
-                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-6' : 'pl-12 pr-6'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                aria-label={lang === 'ar' ? 'الاسم الكامل' : 'Full Name'}
+                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] transition-all placeholder:text-muted-foreground`}
                                 value={formData.name}
                                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             />
@@ -105,12 +111,14 @@ export default function RegisterPage() {
 
                         {/* Username */}
                         <div className="relative">
-                            <AtSign className={`absolute top-4 ${lang === 'ar' ? 'right-4' : 'left-4'} w-5 h-5 text-muted-foreground`} />
-                            <input
+                            <AtSign className={`absolute top-4 inset-s-4 w-5 h-5 text-muted-foreground`} />
+                            <Input variant="bare"
+                                autoComplete="username"
                                 type="text"
                                 required
                                 placeholder={lang === 'ar' ? 'اسم المستخدم' : 'Username'}
-                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-6' : 'pl-12 pr-6'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                aria-label={lang === 'ar' ? 'اسم المستخدم' : 'Username'}
+                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] transition-all placeholder:text-muted-foreground`}
                                 value={formData.username}
                                 onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                             />
@@ -118,12 +126,14 @@ export default function RegisterPage() {
 
                         {/* Phone */}
                         <div className="relative">
-                            <Phone className={`absolute top-4 ${lang === 'ar' ? 'right-4' : 'left-4'} w-5 h-5 text-muted-foreground`} />
-                            <input
+                            <Phone className={`absolute top-4 inset-s-4 w-5 h-5 text-muted-foreground`} />
+                            <Input variant="bare"
+                                autoComplete="tel"
                                 type="tel"
                                 required
                                 placeholder={lang === 'ar' ? 'رقم الموبايل' : 'Phone Number'}
-                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-6' : 'pl-12 pr-6'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                aria-label={lang === 'ar' ? 'رقم الموبايل' : 'Phone Number'}
+                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] transition-all placeholder:text-muted-foreground`}
                                 value={formData.phone}
                                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                             />
@@ -131,12 +141,14 @@ export default function RegisterPage() {
 
                         {/* Email */}
                         <div className="relative">
-                            <Mail className={`absolute top-4 ${lang === 'ar' ? 'right-4' : 'left-4'} w-5 h-5 text-muted-foreground`} />
-                            <input
+                            <Mail className={`absolute top-4 inset-s-4 w-5 h-5 text-muted-foreground`} />
+                            <Input variant="bare"
+                                autoComplete="email"
                                 type="email"
                                 required
                                 placeholder={lang === 'ar' ? 'البريد الإلكتروني' : 'Email Address'}
-                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-6' : 'pl-12 pr-6'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                aria-label={lang === 'ar' ? 'البريد الإلكتروني' : 'Email Address'}
+                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] transition-all placeholder:text-muted-foreground`}
                                 value={formData.email}
                                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                             />
@@ -144,32 +156,55 @@ export default function RegisterPage() {
 
                         {/* Governorate */}
                         <div className="relative">
-                            <MapPin className={`absolute top-4 ${lang === 'ar' ? 'right-4' : 'left-4'} w-5 h-5 text-muted-foreground`} />
-                            <select
+                            <MapPin className={`absolute top-4 inset-s-4 w-5 h-5 text-muted-foreground`} />
+                            <NativeSelect
                                 required
-                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-6' : 'pl-12 pr-6'} text-foreground focus:border-[#0066FF] outline-none transition-all appearance-none cursor-pointer`}
+                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] transition-all appearance-none cursor-pointer`}
                                 value={formData.governorate}
                                 onChange={(e) => setFormData({ ...formData, governorate: e.target.value })}
                             >
                                 <option value="" disabled className="text-muted-foreground/80">{lang === 'ar' ? 'اختر المحافظة' : 'Select Governorate'}</option>
-                                {governorates.map((gov) => (
-                                    <option key={gov} value={gov} className="bg-card">{gov}</option>
+                                {GOVERNORATES.map((gov) => (
+                                    <option key={gov.value} value={gov.value} className="bg-card">{governorateLabel(gov.value, lang)}</option>
                                 ))}
-                            </select>
+                            </NativeSelect>
                         </div>
 
                         {/* Password */}
                         <div className="relative md:col-span-2">
-                            <Lock className={`absolute top-4 ${lang === 'ar' ? 'right-4' : 'left-4'} w-5 h-5 text-muted-foreground`} />
-                            <input
+                            <Lock className={`absolute top-4 inset-s-4 w-5 h-5 text-muted-foreground`} />
+                            <Input variant="bare"
+                                autoComplete="new-password"
                                 type="password"
                                 required
                                 minLength={8}
                                 placeholder={lang === 'ar' ? 'كلمة المرور (8 أحرف على الأقل)' : 'Password (at least 8 characters)'}
-                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ${lang === 'ar' ? 'pr-12 pl-6' : 'pl-12 pr-6'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                aria-label={lang === 'ar' ? 'كلمة المرور (8 أحرف على الأقل)' : 'Password (at least 8 characters)'}
+                                className={`w-full bg-secondary border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] transition-all placeholder:text-muted-foreground`}
                                 value={formData.password}
                                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                             />
+                        </div>
+
+                        <div className="md:col-span-2 flex items-start gap-3 text-sm text-muted-foreground">
+                            <Checkbox
+                                id="register-consent"
+                                checked={agreed}
+                                onCheckedChange={(value) => setAgreed(value === true)}
+                                aria-label={t("common.consent_prefix")}
+                                className="mt-0.5"
+                            />
+                            <label htmlFor="register-consent" className="cursor-pointer leading-relaxed">
+                                {t("common.consent_prefix")}{" "}
+                                <Link href="/terms" className="text-[#0066FF] font-bold hover:underline">
+                                    {t("common.terms")}
+                                </Link>{" "}
+                                {t("common.consent_and")}{" "}
+                                <Link href="/privacy" className="text-[#0066FF] font-bold hover:underline">
+                                    {t("common.privacy_policy")}
+                                </Link>
+                                .
+                            </label>
                         </div>
 
                         <Button

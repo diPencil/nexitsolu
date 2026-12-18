@@ -7,6 +7,7 @@ import { motion } from "framer-motion"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { CheckCircle2, Zap, Globe, ArrowUpRight } from "lucide-react"
 import { Card } from "@/components/ui/data-display/card"
+import Image from "next/image"
 
 export default function Partners() {
     const { lang, t } = useLanguage()
@@ -57,9 +58,11 @@ export default function Partners() {
                 <div className="flex gap-40 animate-marquee whitespace-nowrap items-center">
                     {[...partnerLogos, ...partnerLogos, ...partnerLogos].map((logo, i) => (
                         <div key={i} className="flex justify-center shrink-0">
-                            <img
+                            <Image
                                 src={logo.src}
                                 alt={logo.name}
+                                width={360}
+                                height={144}
                                 className="h-28 md:h-36 w-auto object-contain opacity-50 grayscale hover:grayscale-0 hover:opacity-100 transition-all duration-1000 cursor-default brightness-110 dark:brightness-150 scale-95 hover:scale-105"
                             />
                         </div>

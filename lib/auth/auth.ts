@@ -3,12 +3,19 @@ import bcrypt from "bcryptjs";
 import { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
+import { PENDING_VERIFICATION_STATUS } from "@/lib/auth/password-reset";
 import {
     RATE_LIMITS,
     clearRateLimit,
     rateLimitExceeded,
     recordRateLimitHit,
 } from "@/lib/shared/rate-limit";
+
+// Bcrypt hash of a throwaway random string, used only to spend
+// the same comparison time for unknown accounts (B2-26). It is
+// not a credential for any account.
+const DUMMY_PASSWORD_HASH =
+    "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
 export const authOptions: NextAuthOptions = {
     adapter: PrismaAdapter(prisma),
@@ -46,17 +53,28 @@ export const authOptions: NextAuthOptions = {
                     throw new Error("RATE_LIMITED");
                 }
 
-                // Try to find user by email or username
+                // R3 (B2-26): normalize the identifier the same
+                // way registration stores it. Emails are stored
+                // lowercased, so an email identifier is lowercased
+                // here; usernames are also tried lowercased so a
+                // case difference alone never locks a customer
+                // out on a case-sensitive collation.
+                const normalized = identifier.toLowerCase();
                 const user = await prisma.user.findFirst({
                     where: {
                         OR: [
-                            { email: identifier },
-                            { username: identifier }
-                        ]
+                            { email: normalized },
+                            { username: identifier },
+                            { username: normalized },
+                        ],
                     },
                 });
 
                 if (!user || !user?.password) {
+                    // Dummy comparison so unknown accounts take
+                    // the same bcrypt time as known ones; account
+                    // existence is not inferable from timing.
+                    await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
                     recordRateLimitHit(loginKey, RATE_LIMITS.loginFailures.windowMs);
                     throw new Error("Invalid credentials");
                 }
@@ -74,6 +92,12 @@ export const authOptions: NextAuthOptions = {
 
                 if ((user as any).status === "BLOCKED") {
                     throw new Error("ACCOUNT_BLOCKED");
+                }
+                // R0 (B2-03): a guest Managed IT account stays
+                // non-loginable until the email owner claims it
+                // through the password reset flow.
+                if ((user as any).status === PENDING_VERIFICATION_STATUS) {
+                    throw new Error("ACCOUNT_PENDING_VERIFICATION");
                 }
 
                 // Never hand the password hash to NextAuth session plumbing.
@@ -116,7 +140,11 @@ export const authOptions: NextAuthOptions = {
                             governorate: true,
                         },
                     });
-                    if (!fresh || fresh.status === "BLOCKED") {
+                    if (
+                        !fresh ||
+                        fresh.status === "BLOCKED" ||
+                        fresh.status === PENDING_VERIFICATION_STATUS
+                    ) {
                         token.role = undefined;
                         token.status = fresh?.status ?? "BLOCKED";
                     } else {

@@ -207,7 +207,7 @@ export default function APIIntegrations() {
                                 ))}
                             </div>
                         ))}
-                        <div className="relative z-10 p-10 rounded-[40px] bg-accent text-white shadow-3xl transform hover:scale-110 transition-transform duration-700 active:scale-95 cursor-pointer">
+                        <div className="relative z-10 p-10 rounded-[40px] bg-accent text-white shadow-3xl transform hover:scale-110 transition-transform duration-700 active:scale-95">
                             <Link2 className="w-16 h-16 md:w-20 md:h-20" />
                         </div>
                     </div>

@@ -18,6 +18,7 @@ import {
 } from "@/lib/shared/admin-api";
 import { requireAdmin } from "@/lib/shared/require-admin";
 import { nullableString, optionalBoolean, optionalNumber, parseBody, requiredString, z } from "@/lib/shared/validation";
+import { productConsistencyError, shippingZoneNamesOf } from "@/lib/shared/product-validation";
 
 export async function GET(
     req: Request,
@@ -37,14 +38,22 @@ export async function GET(
                 favoritedBy: { select: { id: true } },
                 wishlistedBy: { select: { id: true } },
                 reviews: { select: { id: true } },
-                orderItems: {
-                    where: { order: { status: "DELIVERED" } },
-                    select: {
-                        quantity: true,
-                        price: true,
-                        order: { select: { total: true, paidAmount: true } },
-                    },
-                }
+                // R2 (B2-11): admin-only sales aggregates, as in
+                // the list endpoint.
+                ...(isAdmin
+                    ? {
+                          orderItems: {
+                              where: { order: { status: "DELIVERED" } },
+                              select: {
+                                  quantity: true,
+                                  price: true,
+                                  order: {
+                                      select: { total: true, paidAmount: true },
+                                  },
+                              },
+                          },
+                      }
+                    : {}),
             }
         });
 
@@ -52,24 +61,48 @@ export async function GET(
             return jsonError("Product not found", 404);
         }
 
+        const orderItems = ((product as any).orderItems ?? []) as Array<{
+            quantity: number;
+            price: number;
+            order: { total: number; paidAmount: number | null };
+        }>;
         const productWithCounts = {
             ...product,
             favoriteCount: product.favoritedBy.length,
             wishlistCount: product.wishlistedBy.length,
             reviewCount: product.reviews.length,
-            salesCount: product.orderItems.length,
-            totalUnitsSold: product.orderItems.reduce((acc, item) => acc + item.quantity, 0),
-            // Collected revenue, proportional to paidAmount per order.
-            revenue: Math.round(product.orderItems.reduce((acc, item) => {
-                const ratio = item.order.total > 0
-                    ? Math.min(1, Math.max(0, (item.order.paidAmount ?? 0) / item.order.total))
-                    : 0;
-                return acc + item.price * item.quantity * ratio;
-            }, 0) * 100) / 100,
+            ...(isAdmin
+                ? {
+                      salesCount: orderItems.length,
+                      totalUnitsSold: orderItems.reduce(
+                          (acc, item) => acc + item.quantity,
+                          0
+                      ),
+                      // Collected revenue, proportional to
+                      // paidAmount per order.
+                      revenue:
+                          Math.round(
+                              orderItems.reduce((acc, item) => {
+                                  const ratio =
+                                      item.order.total > 0
+                                          ? Math.min(
+                                                1,
+                                                Math.max(
+                                                    0,
+                                                    (item.order.paidAmount ?? 0) /
+                                                        item.order.total
+                                                )
+                                            )
+                                          : 0;
+                                  return acc + item.price * item.quantity * ratio;
+                              }, 0) * 100
+                          ) / 100,
+                  }
+                : {}),
             favoritedBy: undefined,
             wishlistedBy: undefined,
             reviews: undefined,
-            orderItems: undefined
+            orderItems: undefined,
         };
 
         return NextResponse.json(productWithCounts);
@@ -199,9 +232,36 @@ export async function PUT(
         }
         const existing = await prisma.product.findUnique({
             where: { id },
-            select: { id: true },
+            select: { id: true, price: true, discountPrice: true, category: true, shippingZones: true },
         });
         if (!existing) return jsonError("Product not found", 404);
+
+        // R3 (B2-27): validate the effective product (stored row
+        // merged with this partial update), so lowering the price
+        // below an existing discount, or renaming into a category
+        // or zone that does not exist, is refused like on create.
+        // A legacy row that is already inconsistent only blocks
+        // updates that touch price, discount, category, or zones,
+        // so unrelated edits (stock, text) stay possible.
+        const touchesConsistency =
+            priceValue !== undefined ||
+            discountValue !== undefined ||
+            category !== undefined ||
+            shippingZonesValue !== undefined;
+        if (touchesConsistency) {
+            const consistencyError = await productConsistencyError({
+                price: priceValue ?? existing.price,
+                discountPrice:
+                    discountValue !== undefined ? discountValue : existing.discountPrice,
+                category: category ?? existing.category,
+                shippingZoneNames: shippingZoneNamesOf(
+                    shippingZonesValue !== undefined
+                        ? shippingZonesValue
+                        : existing.shippingZones
+                ),
+            });
+            if (consistencyError) return jsonError(consistencyError, 400);
+        }
 
         const product = await prisma.product.update({
             where: { id },

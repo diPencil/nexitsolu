@@ -57,8 +57,8 @@ export default function CloudTransformationPage() {
                 <div className="relative aspect-video rounded-3xl overflow-hidden bg-secondary/50 border border-border group shadow-2xl">
                     <Image
                         src="/services/it-accelerators/Cloud-Transformation.jpg"
-                        alt="Cloud Transformation"
-                        fill
+                        alt={t("services_pages.accelerators.cloud_details.hero_title")}
+                        fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                         className="object-cover opacity-60 group-hover:scale-105 transition-transform duration-1000 group-hover:opacity-100"
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-background via-transparent to-transparent z-10" />

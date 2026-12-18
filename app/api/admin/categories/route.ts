@@ -31,6 +31,10 @@ function parseCategoryInput(value: unknown): CategoryInput | null {
 
 export async function GET(req: Request) {
     try {
+        // R2 (B2-19): inline admin gate like every other admin
+        // handler; middleware alone is not the contract.
+        const auth = await requireAdmin();
+        if (!auth.ok) return auth.response;
         const { searchParams } = new URL(req.url);
         const pagination = parsePagination(searchParams);
         if (!pagination.ok) return pagination.response;

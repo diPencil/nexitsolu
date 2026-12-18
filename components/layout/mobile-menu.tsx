@@ -1,18 +1,34 @@
-import { Menu, X, Linkedin, Facebook, Instagram, ShoppingBag } from "lucide-react"
-import { useState } from "react"
+import { Menu, X, Linkedin, Facebook, Instagram, ShoppingBag, ShoppingCart, User, LogIn, UserPlus, LayoutDashboard } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { useLanguage } from "@/lib/i18n/i18n-context"
+import { useSession } from "next-auth/react"
+import { useCart } from "@/lib/cart/cart-context"
+import { WhatsAppIcon } from "./whatsapp-icon"
 
-const WhatsAppIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.414 0 0 5.414 0 12.05c0 2.123.552 4.197 1.6 6.037L0 24l6.105-1.605a11.774 11.774 0 005.94 1.605c6.634 0 12.048-5.414 12.048-12.05 0-3.212-1.25-6.232-3.522-8.505" />
-  </svg>
-);
 
 export function MobileMenu() {
   const [isOpen, setIsOpen] = useState(false)
+  const openButtonRef = useRef<HTMLButtonElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+    closeButtonRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false)
+        openButtonRef.current?.focus()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [isOpen])
   const { t, lang } = useLanguage()
+  const { data: session, status } = useSession()
+  const { totalItems } = useCart()
+  const isAdmin = (session?.user as any)?.role === "ADMIN"
 
   const [openSections, setOpenSections] = useState<string[]>([])
 
@@ -67,15 +83,23 @@ export function MobileMenu() {
   return (
     <>
       <button
+        ref={openButtonRef}
+        type="button"
         onClick={() => setIsOpen(true)}
-        className="p-2 text-foreground hover:text-[#0066FF] transition-colors"
-        aria-label="Open Menu"
+        className="min-h-11 min-w-11 flex items-center justify-center text-foreground hover:text-[#0066FF] transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        aria-label={t("common.open_menu")}
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
       >
         <Menu className="w-6 h-6" />
       </button>
 
       {/* Ultra-Compact White Floating Menu */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("common.open_menu")}
+        aria-hidden={!isOpen}
         className={`fixed inset-0 z-50 transition-all duration-500 ease-in-out ${isOpen ? "visible opacity-100" : "invisible opacity-0"
           }`}
       >
@@ -94,8 +118,14 @@ export function MobileMenu() {
             <Image src="/nexit-logo.png" alt="Nexit Logo" width={60} height={14} className="h-3.5 w-auto object-contain dark:hidden" />
             <Image src="/nexitlogo.png" alt="Nexit Logo" width={60} height={14} className="h-3.5 w-auto object-contain brightness-110 hidden dark:block" />
             <button
-              onClick={() => setIsOpen(false)}
-              className="p-1 text-muted-foreground hover:text-foreground transition-colors"
+              ref={closeButtonRef}
+              type="button"
+              aria-label={t("common.close")}
+              onClick={() => {
+                setIsOpen(false)
+                openButtonRef.current?.focus()
+              }}
+              className="min-h-10 min-w-10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -111,20 +141,22 @@ export function MobileMenu() {
               {menuItems.map((item) => (
                 <div key={item.name} className="flex flex-col gap-2">
                   <button
+                    type="button"
+                    aria-expanded={openSections.includes(item.name)}
                     onClick={() => toggleSection(item.name)}
-                    className="flex items-center justify-between text-[10px] font-bold text-foreground uppercase tracking-widest text-start transition-colors"
+                    className="flex min-h-10 items-center justify-between text-xs font-bold text-foreground uppercase tracking-widest text-start transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     {item.name}
                     <span className="text-muted-foreground font-normal">{openSections.includes(item.name) ? "-" : "+"}</span>
                   </button>
                   {openSections.includes(item.name) && (
-                    <div className="flex flex-col gap-2 pl-2 pr-2 border-l border-border mt-1 mb-2">
+                    <div className="flex flex-col gap-1 px-2 border-s border-border mt-1 mb-2">
                       {item.subLinks.map((subLink, idx) => (
                         <Link
                           key={idx}
                           href={subLink.href}
                           onClick={() => setIsOpen(false)}
-                          className="text-[9px] font-medium text-muted-foreground hover:text-primary uppercase tracking-wider transition-colors"
+                          className="flex min-h-10 items-center text-xs font-medium text-muted-foreground hover:text-primary uppercase tracking-wider transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                         >
                           {subLink.label}
                         </Link>
@@ -137,18 +169,63 @@ export function MobileMenu() {
                 <Link
                   href="/store"
                   onClick={() => setIsOpen(false)}
-                  className="text-[10px] font-bold text-[#0066FF] hover:text-foreground uppercase tracking-widest transition-colors flex items-center gap-2"
+                  className="flex min-h-10 items-center gap-2 text-xs font-bold text-[#0066FF] hover:text-foreground uppercase tracking-widest transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <ShoppingBag className="w-3 h-3" />
                   {lang === "ar" ? "متجر نكسيت" : "NexIT Store"}
                 </Link>
+                <Link
+                  href="/store/cart"
+                  onClick={() => setIsOpen(false)}
+                  className="flex min-h-10 items-center gap-2 text-xs font-bold text-foreground hover:text-[#0066FF] uppercase tracking-widest transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <ShoppingCart className="w-3.5 h-3.5" />
+                  {t("common.cart")}
+                  {totalItems > 0 && (
+                    <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0066FF] px-1 text-[10px] font-bold text-white">
+                      {totalItems}
+                    </span>
+                  )}
+                </Link>
+                {/* R3 (A2-32): account entry reflecting session
+                    state. Before this, mobile navigation had no
+                    login, register, profile, or admin path. */}
+                {status === "authenticated" ? (
+                  <Link
+                    href={isAdmin ? "/admin" : "/profile"}
+                    onClick={() => setIsOpen(false)}
+                    className="flex min-h-10 items-center gap-2 text-xs font-bold text-foreground hover:text-[#0066FF] uppercase tracking-widest transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    {isAdmin ? <LayoutDashboard className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
+                    {isAdmin ? t("store.admin_dashboard") : t("store.my_account")}
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      href="/login"
+                      onClick={() => setIsOpen(false)}
+                      className="flex min-h-10 items-center gap-2 text-xs font-bold text-foreground hover:text-[#0066FF] uppercase tracking-widest transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      {t("common.sign_in")}
+                    </Link>
+                    <Link
+                      href="/register"
+                      onClick={() => setIsOpen(false)}
+                      className="flex min-h-10 items-center gap-2 text-xs font-bold text-foreground hover:text-[#0066FF] uppercase tracking-widest transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      {t("store.register")}
+                    </Link>
+                  </>
+                )}
               </div>
             </nav>
 
             <Link
               href="/services/managed-it"
               onClick={() => setIsOpen(false)}
-              className="flex items-center justify-center gap-2 w-full py-2.5 bg-foreground text-background rounded-full font-bold text-[8px] uppercase tracking-widest hover:bg-foreground/90 transition-colors shadow-sm mb-2"
+              className="flex min-h-11 items-center justify-center gap-2 w-full py-2.5 bg-foreground text-background rounded-full font-bold text-[10px] uppercase tracking-widest hover:bg-foreground/90 transition-colors shadow-sm mb-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               <div className="w-3 h-3 rounded-full border border-white/20 flex items-center justify-center">
                 <div className="w-1 h-1 bg-[#0066FF] rounded-full" />
@@ -158,16 +235,16 @@ export function MobileMenu() {
 
             {/* Social Links */}
             <div className="flex justify-center gap-4 pt-4 border-t border-border">
-              <a href="https://www.linkedin.com/company/nexitsolucom" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
+              <a href="https://www.linkedin.com/company/nexitsolucom" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className="flex min-h-10 min-w-10 items-center justify-center text-muted-foreground hover:text-primary transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                 <Linkedin className="w-4 h-4" />
               </a>
-              <a href="https://www.facebook.com/nexitsolucom/" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
+              <a href="https://www.facebook.com/nexitsolucom/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="flex min-h-10 min-w-10 items-center justify-center text-muted-foreground hover:text-primary transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                 <Facebook className="w-4 h-4" />
               </a>
-              <a href="https://www.instagram.com/nexitsolucom/" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
+              <a href="https://www.instagram.com/nexitsolucom/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="flex min-h-10 min-w-10 items-center justify-center text-muted-foreground hover:text-primary transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                 <Instagram className="w-4 h-4" />
               </a>
-              <a href="https://api.whatsapp.com/send/?phone=201031620990" target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors">
+              <a href="https://api.whatsapp.com/send/?phone=201031620990" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" className="flex min-h-10 min-w-10 items-center justify-center text-muted-foreground hover:text-primary transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                 <WhatsAppIcon className="w-4 h-4" />
               </a>
             </div>

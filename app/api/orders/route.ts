@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
 import { notifyAdmins } from "@/lib/messaging/notifications";
 import {
@@ -11,6 +9,14 @@ import { checkoutKeyMarker } from "@/lib/shared/conversion-links";
 import { nullableString, optionalNumber, optionalString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { issueNumber } from "@/lib/shared/numbering";
 import { prismaErrorCode } from "@/lib/shared/admin-api";
+import { requireUser } from "@/lib/shared/require-user";
+import {
+    countOpenUnpaidOrders,
+    expireUnpaidOrders,
+    maxOpenUnpaidOrders,
+} from "@/lib/shared/order-stock";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+import { listResponse, parsePagination } from "@/lib/shared/pagination";
 
 const DEPOSIT_PERCENT = 30;
 
@@ -46,18 +52,26 @@ const checkoutSchema = z.object({
     checkoutKey: optionalString(100, "Checkout key"),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
+        // R0 (B2-09): fail closed when the session has no id claim,
+        // so the owner filter can never silently widen to all rows.
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
 
-        if (!session) {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        // R0 (B2-05): lazy expiry, no cron exists in this project.
+        // Reading your orders first releases stock held by your own
+        // stale unpaid PENDING orders.
+        await expireUnpaidOrders({ userId: auth.user.id });
 
-        const orders = await prisma.order.findMany({
-            where: {
-                userId: (session.user as any).id,
-            },
+        // R3 (B2-14): bounded list. Legacy callers keep the bare
+        // array (capped); ?page returns the shared envelope.
+        const pagination = parsePagination(new URL(req.url).searchParams);
+        if (!pagination.ok) return pagination.response;
+        const where = { userId: auth.user.id };
+        const [orders, total] = await Promise.all([
+            prisma.order.findMany({
+            where,
             include: {
                 items: {
                     include: {
@@ -68,9 +82,13 @@ export async function GET() {
             orderBy: {
                 createdAt: "desc",
             },
-        });
+            skip: pagination.params.skip,
+            take: pagination.params.take,
+            }),
+            prisma.order.count({ where }),
+        ]);
 
-        return NextResponse.json(orders);
+        return listResponse(orders, total, pagination.params);
     } catch (error) {
         return new NextResponse("Internal Server Error", { status: 500 });
     }
@@ -78,11 +96,20 @@ export async function GET() {
 
 export async function POST(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-        if (!session) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
+        // R0 (B2-05): checkout attempts are budgeted per account
+        // and address, so stock cannot be drained by script.
+        const limited = rateLimitGuard(
+            req,
+            "checkout",
+            RATE_LIMITS.checkout.limit,
+            RATE_LIMITS.checkout.windowMs,
+            auth.user.id
+        );
+        if (limited) return limited;
 
         // Phase 3: zod schema strips unknown fields (a sent
         // userId, status, or paid flag can never reach Prisma).
@@ -135,6 +162,13 @@ export async function POST(req: Request) {
         const validatedLines: Line[] = [];
         const lineByProduct = new Map<string, Line>();
 
+        // R3 (B2-14): one batched product lookup for the whole
+        // cart instead of one query per line in sequence.
+        const cartProducts = await prisma.product.findMany({
+            where: { id: { in: [...new Set(items.map((item) => item.productId))] } },
+        });
+        const productById = new Map(cartProducts.map((p) => [p.id, p]));
+
         for (const item of items) {
             const qty = Number(item.quantity);
             if (!item.productId || !Number.isInteger(qty) || qty < 1 || qty > 1000) {
@@ -144,9 +178,7 @@ export async function POST(req: Request) {
                 );
             }
 
-            const product = await prisma.product.findUnique({
-                where: { id: item.productId },
-            });
+            const product = productById.get(item.productId);
             if (!product || !product.active) {
                 return NextResponse.json(
                     { error: "Product unavailable" },
@@ -233,7 +265,13 @@ export async function POST(req: Request) {
         let trimmedTx: string | null = null;
         if (method === "EWALLET" || method === "INSTAPAY") {
             trimmedSender = String(senderPhone || "").trim();
-            trimmedTx = String(transactionId || "").trim();
+            // R0 (B2-06): normalize the payment reference before it
+            // is compared or stored, so spacing, hyphen, and case
+            // variants of one reference cannot pay for two orders.
+            trimmedTx = String(transactionId || "")
+                .trim()
+                .toUpperCase()
+                .replace(/[\s-]+/g, "");
             if (!trimmedSender || !trimmedTx) {
                 return NextResponse.json(
                     { error: "Sender phone and transaction ID are required" },
@@ -242,7 +280,11 @@ export async function POST(req: Request) {
             }
         }
 
-        const userId = (session.user as any).id;
+        const userId = auth.user.id;
+
+        // R0 (B2-05): release this account's stale unpaid orders
+        // before the open-order cap and stock checks below.
+        await expireUnpaidOrders({ userId });
 
         // Phase 2 (C-12): one checkout, one order. The checkout page
         // sends a per-attempt idempotency key; a double click or a
@@ -285,14 +327,52 @@ export async function POST(req: Request) {
             }
         }
 
-        // Numbering (C-04): sequential server-issued number
-        // inside the transaction, recorded in the activity log so
-        // a deleted order number is never reused. A unique
-        // collision retries the whole transaction, stock included.
+        // R0 (B2-05, B2-06): the idempotency key, the payment
+        // reference, and the open-unpaid cap are re-checked INSIDE
+        // a serializable transaction, not only before it. Two
+        // concurrent submissions with the same key or reference
+        // can no longer both pass a check-then-create race: one
+        // commits, the other retries, sees the committed row, and
+        // returns it (same key) or is refused (same reference).
+        // The database unique constraints that would make this
+        // structural belong to the owner-gated Phase 4 migration.
+        // Numbering (C-04) stays inside the same transaction.
         let order = null;
         for (let attempt = 0; attempt < 10 && !order; attempt++) {
             try {
                 order = await prisma.$transaction(async (tx) => {
+                    if (key) {
+                        const replay = await tx.order.findFirst({
+                            where: {
+                                userId,
+                                notes: { contains: checkoutKeyMarker(key) },
+                            },
+                            select: { id: true },
+                        });
+                        if (replay) {
+                            throw new Error(`CHECKOUT_REPLAY:${replay.id}`);
+                        }
+                    }
+                    if (trimmedTx) {
+                        const txUsed = await tx.order.findFirst({
+                            where: { transactionId: trimmedTx },
+                            select: { orderNumber: true },
+                        });
+                        if (txUsed) {
+                            throw new Error(
+                                `TX_REF_USED:${txUsed.orderNumber || ""}`
+                            );
+                        }
+                    }
+                    if (expectedPaid <= 0) {
+                        const openUnpaid = await countOpenUnpaidOrders(
+                            userId,
+                            tx
+                        );
+                        if (openUnpaid >= maxOpenUnpaidOrders()) {
+                            throw new Error("OPEN_UNPAID_CAP");
+                        }
+                    }
                     for (const line of validatedLines) {
                         const upd = await tx.product.updateMany({
                             where: {
@@ -338,9 +418,52 @@ export async function POST(req: Request) {
                             user: { select: { name: true, email: true } },
                         },
                     });
-                });
+                }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 20000 });
             } catch (error) {
-                if (prismaErrorCode(error) === "P2002" && attempt < 9) continue;
+                const message =
+                    error instanceof Error ? error.message : "";
+                if (message.startsWith("CHECKOUT_REPLAY:")) {
+                    const replayId = message.slice("CHECKOUT_REPLAY:".length);
+                    const existingOrder = await prisma.order.findUnique({
+                        where: { id: replayId },
+                        include: {
+                            items: { include: { product: true } },
+                            user: { select: { name: true, email: true } },
+                        },
+                    });
+                    if (existingOrder) return NextResponse.json(existingOrder);
+                    throw error;
+                }
+                if (message.startsWith("TX_REF_USED:")) {
+                    const usedFor = message.slice("TX_REF_USED:".length);
+                    return NextResponse.json(
+                        {
+                            error: `This transaction ID was already used for order ${usedFor}. Check the reference and try again.`,
+                        },
+                        { status: 409 }
+                    );
+                }
+                if (message === "OPEN_UNPAID_CAP") {
+                    return NextResponse.json(
+                        {
+                            error: `You already have ${maxOpenUnpaidOrders()} unpaid orders waiting. Pay or cancel one before placing another order.`,
+                            errorAr: "لديك طلبات غير مدفوعة بانتظار الدفع. ادفع أو ألغِ أحدها قبل إنشاء طلب جديد.",
+                            code: "OPEN_UNPAID_CAP",
+                        },
+                        { status: 409 }
+                    );
+                }
+                // Unique collision (order number), serialization
+                // failure, or deadlock: retry the whole transaction,
+                // stock included. The in-transaction checks above
+                // then resolve a same-key or same-reference race
+                // against the committed winner.
+                const code = prismaErrorCode(error);
+                const retryable =
+                    code === "P2002" ||
+                    code === "P2034" ||
+                    /deadlock|serialization|lock wait timeout/i.test(message);
+                if (retryable && attempt < 9) continue;
                 throw error;
             }
         }

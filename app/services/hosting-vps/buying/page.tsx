@@ -58,16 +58,16 @@ export default function HostingBuyingPage() {
                         <div className="w-full h-12 rounded-xl bg-secondary border border-border flex items-center px-4 gap-3">
                             <Globe className="w-4 h-4 text-muted-foreground" />
                             <div className="text-muted-foreground text-sm">www.yourbrand.com</div>
-                            <div className="ml-auto text-[#0066FF] text-[10px] font-bold uppercase tracking-tighter">Available</div>
+                            <div className="ms-auto text-[#0066FF] text-[10px] font-bold uppercase tracking-tighter">{lang === "ar" ? "متاح" : "Available"}</div>
                         </div>
                         <div className="grid grid-cols-2 gap-4 w-full">
                             <div className="h-24 rounded-xl bg-[#0066FF]/5 border border-[#0066FF]/20 flex flex-col items-center justify-center gap-2">
                                 <Lock className="w-6 h-6 text-[#0066FF]" />
-                                <span className="text-[10px] text-muted-foreground/70 uppercase">SSL Secure</span>
+                                <span className="text-[10px] text-muted-foreground/70 uppercase">{lang === "ar" ? "اتصال آمن SSL" : "SSL Secure"}</span>
                             </div>
                             <div className="h-24 rounded-xl bg-green-500/5 border border-green-500/20 flex flex-col items-center justify-center gap-2">
                                 <Zap className="w-6 h-6 text-green-500" />
-                                <span className="text-[10px] text-muted-foreground/70 uppercase">99.9% Uptime</span>
+                                <span className="text-[10px] text-muted-foreground/70 uppercase">{lang === "ar" ? "تشغيل 99.9%" : "99.9% Uptime"}</span>
                             </div>
                         </div>
                     </div>

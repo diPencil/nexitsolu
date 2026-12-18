@@ -114,7 +114,7 @@ function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lan
                                 <Image
                                     src={image}
                                     alt={serviceKey}
-                                    fill
+                                    fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                                     className="object-cover group-hover/img:scale-110 transition-transform duration-1000 opacity-90 group-hover:opacity-100 grayscale hover:grayscale-0"
                                 />
                                 <div className="absolute inset-0 bg-linear-to-tr from-bg-primary/60 via-bg-primary/10 to-transparent pointer-events-none" />
@@ -245,8 +245,8 @@ export default function ITInfrastructure() {
                     >
                         <Image
                             src="/resources/it-infrastructure/Infrastructure-Features.jpg"
-                            alt="Infrastructure Features"
-                            fill
+                            alt={t("resources_pages.it_infra.hero_title")}
+                            fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                             className="object-cover transition-transform duration-1000 group-hover:scale-110 grayscale hover:grayscale-0"
                         />
                         <div className="absolute inset-0 bg-linear-to-t from-bg-primary/80 via-bg-primary/20 to-transparent pointer-events-none" />

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
-import { pusherServer } from "@/lib/messaging/pusher";
+import { pusherServer } from "@/lib/messaging/pusher-server";
 import {
     logBusinessActivity,
     sessionUser,

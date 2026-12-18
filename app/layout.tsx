@@ -8,9 +8,11 @@ import "./globals.css"
 import { LanguageProvider } from "@/lib/i18n/i18n-context"
 import { Providers } from "@/components/providers/providers"
 import { Navbar } from "@/components/layout/navbar"
+import { SkipLink } from "@/components/layout/skip-link"
 import { Topbar } from "@/components/layout/topbar"
 import { Footer } from "@/components/layout/footer"
 import { ScrollToTop } from "@/components/feedback/scroll-to-top"
+import { SITE_URL } from "@/lib/shared/site-metadata"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" })
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" })
@@ -41,20 +43,20 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
-  metadataBase: new URL("https://nexit-solutions.com"), // Replace with actual domain
+  metadataBase: new URL(SITE_URL),
   alternates: {
     canonical: "/",
   },
   openGraph: {
     title: "NexIT Solutions | Innovative Software & System Integration",
     description: "NexIT Solutions provides professional software development, system integration, cybersecurity, and managed cloud services.",
-    url: "https://nexit-solutions.com",
+    url: SITE_URL,
     siteName: "NexIT Solutions",
     images: [
       {
-        url: "/og-image.png", // We will create/replace this
-        width: 1200,
-        height: 630,
+        // R2 (A2-08): existing brand asset; /og-image.png never
+        // existed in public/ and 404ed in every social share.
+        url: "/The-Nexit-Story.jpg",
         alt: "NexIT Solutions - Digital Transformation Powerhouse",
       },
     ],
@@ -65,7 +67,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "NexIT Solutions | Innovative Software & System Integration",
     description: "NexIT Solutions provides professional software development, system integration, cybersecurity, and managed cloud services.",
-    images: ["/og-image.png"],
+    images: ["/The-Nexit-Story.jpg"],
     creator: "@nexit_solutions",
   },
   robots: {
@@ -85,7 +87,7 @@ export const metadata: Metadata = {
       { url: "/icon.svg", type: "image/svg+xml" },
     ],
     apple: [
-      { url: "/apple-icon.png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
     ],
     other: [
       {
@@ -105,14 +107,28 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${geist.variable} ${geistMono.variable} ${rubik.variable}`} suppressHydrationWarning>
+      <head>
+        {/* R2 (A2-12): set lang and dir before first paint from
+            the persisted choice, so Arabic users no longer see an
+            English LTR flash and layout flip on every load. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var m=document.cookie.match(/(?:^|; )nexit-lang=(en|ar)/);var l=m?m[1]:localStorage.getItem('nexit-lang');if(l!=='ar'&&l!=='en'){l=(navigator.language||'').split('-')[0]==='ar'?'ar':'en';}document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';}catch(e){}})();",
+          }}
+        />
+      </head>
       <body className="antialiased" suppressHydrationWarning>
         <LanguageProvider>
           <Providers>
             <LenisProvider>
               <div className="flex flex-col min-h-screen">
-                <Topbar />
-                <Navbar />
-                <main className="grow">{children}</main>
+                <SkipLink />
+                <div className="site-header">
+                  <Topbar />
+                  <Navbar />
+                </div>
+                <div id="main-content" tabIndex={-1} className="grow outline-none">{children}</div>
                 <Footer />
                 <ScrollToTop />
               </div>
@@ -127,13 +143,8 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "Organization",
               "name": "NexIT Solutions",
-              "url": "https://nexit-solutions.com",
-              "logo": "https://nexit-solutions.com/nexitlogo.png",
-              "sameAs": [
-                "https://twitter.com/nexit_solutions",
-                "https://linkedin.com/company/nexit-solutions",
-                "https://github.com/nexit-solutions"
-              ],
+              "url": SITE_URL,
+              "logo": `${SITE_URL}/nexitlogo.png`,
               "description": "Innovative software systems and digital transformation solutions provider."
             }),
           }}

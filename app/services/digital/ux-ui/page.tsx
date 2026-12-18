@@ -57,8 +57,8 @@ export default function UXUIPilotPage() {
                 <div className="relative aspect-square rounded-3xl overflow-hidden bg-secondary border border-border group shadow-2xl">
                     <Image
                         src="/services/digital/UXUI-Design-Pilot.jpg"
-                        alt="UX-UI Design"
-                        fill
+                        alt={t("services_pages.digital.ux_ui_details.hero_title")}
+                        fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                         className="object-cover opacity-60 group-hover:scale-105 transition-transform duration-1000 group-hover:opacity-100"
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-background via-transparent to-transparent z-10" />

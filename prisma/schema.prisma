@@ -23,7 +23,7 @@ model User {
   whatsapp          String?
   isSupportClosed   Boolean            @default(false)
   closedReason      String?
-  status            String             @default("ACTIVE") // ACTIVE, BLOCKED
+  status            String             @default("ACTIVE") // ACTIVE, BLOCKED, PENDING_VERIFICATION
   favorites         Favorite[]
   managedITRequests ManagedITRequest[]
   conversations     Conversation[]
@@ -211,7 +211,7 @@ model Subscription {
   serviceKey String?
   amount     Float
   type       String
-  status     String   @default("ACTIVE")
+  status     String   @default("ACTIVE") // ACTIVE, ENDED (EXPIRED is effective on read past endDate)
   startDate  DateTime @default(now())
   endDate    DateTime
   createdAt  DateTime @default(now())
@@ -272,7 +272,7 @@ model Review {
   reply           String?       @db.Text
   customerReply   String?       @db.Text
   customerReplyAt DateTime?
-  status          String   @default("APPROVED")
+  status          String   @default("APPROVED") // PENDING, APPROVED, HIDDEN, TRASHED (code creates new reviews as PENDING)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   messages  ReviewMessage[]
@@ -375,7 +375,7 @@ model QuotationRequest {
   company     String?
   service     String?
   message     String            @db.LongText
-  status      String   @default("PENDING") // PENDING, REVIEWED, QUOTED, CLOSED
+  status      String   @default("PENDING") // PENDING, REVIEWED, QUOTED, CONVERTED, CLOSED
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User?    @relation(fields: [userId], references: [id])
@@ -405,7 +405,7 @@ model Purchase {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  paymentStatus   String  @default("UNPAID") // PAID | UNPAID
+  paymentStatus   String  @default("UNPAID") // PAID, UNPAID (partial payment is amountPaid below total)
   paymentMethod   String? // INSTAPAY, WALLET, CASH, BANK_TRANSFER
   transactionRef  String?
   amountPaid      Float   @default(0)

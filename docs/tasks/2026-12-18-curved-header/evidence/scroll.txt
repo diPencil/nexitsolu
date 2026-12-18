@@ -1,0 +1,16 @@
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForSelector: Timeout 60000ms exceeded.
+Call log:
+  - waiting for locator('.public-nav button[title]') to be visible
+
+    at [stdin]:7:9 {
+  log: [
+    "  - waiting for locator('.public-nav button[title]') to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

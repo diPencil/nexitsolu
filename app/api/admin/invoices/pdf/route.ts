@@ -182,7 +182,7 @@ export async function GET(req: NextRequest) {
         page.drawText(processArabic(titleText), { x: rightX, y: titleY, size: 24, font: fontBold, color: rgb(0, 0, 0) });
 
         // Left: Address Updated
-        drawText("Nexit Solutions Ltd - Engineering Excellence.", leftX, subSize + 1, fontBold);
+        drawText("Nexit Solutions LLC- Engineering Excellence.", leftX, subSize + 1, fontBold);
         y -= 12;
         drawText("Operational Zone - Nationwide Coverage", leftX, subSize);
         y -= 12;
@@ -320,6 +320,12 @@ export async function GET(req: NextRequest) {
             inv.status === "CANCELLED"
                 ? 0
                 : Math.max(invoiceTotal - paidAmount, 0);
+        // R3 (C2-04): show the paid and remaining split, not
+        // only the due amount, so a deposit on a linked order
+        // is visible on the document itself.
+        if (paidAmount > 0) {
+            drawTotalRow(lang === 'ar' ? 'المدفوع' : 'Amount Paid', moneyText(Math.min(paidAmount, invoiceTotal)));
+        }
         drawTotalRow(lang === 'ar' ? 'المبلغ المستحق' : 'Amount Due', moneyText(amountDue), true);
 
         // Footer

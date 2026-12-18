@@ -1,34 +1,59 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
+import { requireUser } from "@/lib/shared/require-user";
+import { parseBody, requiredString, z } from "@/lib/shared/validation";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+import { prismaErrorCode } from "@/lib/shared/admin-api";
+import { listResponse, parsePagination } from "@/lib/shared/pagination";
 
-export async function GET() {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+export async function GET(req: Request) {
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
     try {
-        const favorites = await prisma.favorite.findMany({
-            where: { userId: (session.user as any).id },
-            include: { product: true }
-        });
-        return NextResponse.json(favorites);
+        const pagination = parsePagination(new URL(req.url).searchParams);
+        if (!pagination.ok) return pagination.response;
+        const where = { userId: auth.user.id };
+        const [favorites, total] = await Promise.all([
+            prisma.favorite.findMany({
+                where,
+                include: { product: true },
+                orderBy: { createdAt: "desc" },
+                skip: pagination.params.skip,
+                take: pagination.params.take,
+            }),
+            prisma.favorite.count({ where }),
+        ]);
+        return listResponse(favorites, total, pagination.params);
     } catch (error) {
         return NextResponse.json({ error: "Failed to fetch favorites" }, { status: 500 });
     }
 }
 
 export async function POST(req: Request) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
     try {
-        const { productId } = await req.json();
-        const userId = (session.user as any).id;
+        // R2 (B2-12, B2-13): per-account toggle limit and zod
+        // validation; an unknown or inactive product is a 404,
+        // never a Prisma 500, and a concurrent toggle race maps
+        // to the state the other request just wrote.
+        const limited = rateLimitGuard(
+            req,
+            "toggle-favorites",
+            RATE_LIMITS.toggle.limit,
+            RATE_LIMITS.toggle.windowMs,
+            auth.user.id
+        );
+        if (limited) return limited;
+        const parsed = await parseBody(
+            req,
+            z.object({ productId: requiredString(100, "Product") })
+        );
+        if (!parsed.ok) return parsed.response;
+        const { productId } = parsed.data;
+        const userId = auth.user.id;
 
         const existing = await prisma.favorite.findUnique({
             where: {
@@ -37,14 +62,34 @@ export async function POST(req: Request) {
         });
 
         if (existing) {
-            await prisma.favorite.delete({
-                where: { id: existing.id }
-            });
+            try {
+                await prisma.favorite.delete({
+                    where: { id: existing.id }
+                });
+            } catch (deleteError) {
+                if (prismaErrorCode(deleteError) !== "P2025") throw deleteError;
+            }
             return NextResponse.json({ message: "Removed from favorites", status: 'removed' });
         } else {
-            await prisma.favorite.create({
-                data: { userId, productId }
+            const product = await prisma.product.findUnique({
+                where: { id: productId },
+                select: { id: true, active: true },
             });
+            if (!product || !product.active) {
+                return NextResponse.json(
+                    { error: "Product not found" },
+                    { status: 404 }
+                );
+            }
+            try {
+                await prisma.favorite.create({
+                    data: { userId, productId }
+                });
+            } catch (createError) {
+                // Concurrent toggle created it first: that is the
+                // state this request wanted, not a 500.
+                if (prismaErrorCode(createError) !== "P2002") throw createError;
+            }
             return NextResponse.json({ message: "Added to favorites", status: 'added' });
         }
     } catch (error) {

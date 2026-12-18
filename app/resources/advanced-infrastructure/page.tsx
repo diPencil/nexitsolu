@@ -117,8 +117,8 @@ export default function AdvancedInfrastructure() {
                     >
                         <Image
                             src="/resources/advanced-infrastructure/Intelligent-Management.jpg"
-                            alt="Intelligent Management"
-                            fill
+                            alt={t("resources_pages.advanced_infra.hero_title")}
+                            fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                             className="object-cover transition-transform duration-1000 group-hover:scale-110 opacity-90 group-hover:opacity-100"
                         />
                         <div className="absolute inset-0 bg-linear-to-t from-bg-primary/80 via-bg-primary/10 to-transparent pointer-events-none" />
@@ -127,8 +127,8 @@ export default function AdvancedInfrastructure() {
                         <div className="absolute top-12 right-12 px-10 py-5 rounded-4xl bg-bg-secondary/40 backdrop-blur-3xl border-2 border-white/10 flex items-center gap-6 shadow-4xl group-hover:bg-bg-secondary/60 group-hover:border-accent/40 transition-all duration-700">
                             <div className="w-3.5 h-3.5 rounded-full bg-accent animate-pulse shadow-[0_0_15px_rgba(0,102,255,0.7)]" />
                             <div className="flex flex-col">
-                                <span className="text-[10px] font-black text-text-primary uppercase tracking-[0.4em] opacity-60">Engine Status</span>
-                                <span className="text-sm font-black text-text-primary uppercase tracking-widest">Core Active</span>
+                                <span className="text-[10px] font-black text-text-primary uppercase tracking-[0.4em] opacity-60">{lang === "ar" ? "حالة المحرك" : "Engine Status"}</span>
+                                <span className="text-sm font-black text-text-primary uppercase tracking-widest">{lang === "ar" ? "النواة نشطة" : "Core Active"}</span>
                             </div>
                         </div>
 

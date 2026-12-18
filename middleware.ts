@@ -153,7 +153,24 @@ export async function middleware(request: NextRequest) {
         userAgent: ua || null,
     };
 
-    const logUrl = new URL("/api/internal/activity", request.nextUrl.origin);
+    // R0 (B2-02): the ingest URL is a fixed configured origin, never
+    // derived from request host information. A spoofed Host header
+    // must not be able to make the server POST its internal secret
+    // to an attacker origin. INTERNAL_ACTIVITY_LOG_URL may point at
+    // the real internal origin in production; the default is the
+    // local development server on loopback.
+    const configuredBase =
+        process.env["INTERNAL_ACTIVITY_LOG_URL"] || "http://127.0.0.1:3000";
+    let logUrl: URL;
+    try {
+        const base = new URL(configuredBase);
+        if (base.protocol !== "http:" && base.protocol !== "https:") {
+            return NextResponse.next();
+        }
+        logUrl = new URL("/api/internal/activity", base.origin);
+    } catch {
+        return NextResponse.next();
+    }
     fetch(logUrl, {
         method: "POST",
         headers: {

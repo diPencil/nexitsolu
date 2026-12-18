@@ -1,0 +1,58 @@
+R2 verification evidence, 2026-12-18, Windows D:\Development\Nexit\Nexitweb
+Dev server on port 3001 only. Port 3000 untouched. No commit, no push.
+
+STATIC
+- npx tsc --noEmit: exactly the 3 baseline errors, 0 new
+  profile-dashboard-client.tsx TS2367 overview comparison
+  profile-dashboard-client.tsx TS2345 orders never[] state
+  sections/tools.tsx TS2304 cannot find name Tools
+- python docs/scripts/verify-project.py: RESULT PASS (0 failures)
+  including new check: referenced public assets exist, 77 references
+- python docs/scripts/check-ui-controls.py: TOTAL 1 raw control in 1
+  file (components/chat/nexbot-ai.tsx, concurrent NexBot work), 0 admin
+  (was 43 in 12 files before R2)
+- Locale parity: en 1334, ar 1334 flattened keys, no missing either way
+- npm run lint: runs (ESLint 9 flat config), exit 1 with 674
+  pre-existing problems (374 errors, 300 warnings), 7 auto-fixable.
+  Reported honestly; rules not weakened, errors not mass-fixed.
+- npm: framer-motion 11.18.2 exact direct dependency; eslint ^9.39.5
+  and eslint-config-next ^15.5.31 dev dependencies; typecheck script.
+
+RUNTIME (port 3001, trailing-slash site, redirects followed)
+45 pass, 2 harness issues resolved after the run:
+- internal activity without secret returned 503: fail-closed because
+  no ingest secret is configured in this environment. Accepted as the
+  correct behaviour, not a pass of the 401 expectation.
+- marker cleanup inside the harness failed to load Prisma; rerun
+  standalone deleted activity=1 quotation=1, remaining 0 and 0.
+
+PASS GET / 200; /store, /store/cart, /store/checkout, /login,
+/register, /register/corporate, /contact, /nexbot,
+/about/tech-support, /services/managed-it, /terms, /privacy,
+/resources/case-studies, /resources/tech-insights all 200
+PASS GET /sitemap.xml 200, /robots.txt 200
+PASS GET unknown route 404 with branded not-found
+PASS headers: content-security-policy, x-frame-options SAMEORIGIN,
+x-content-type-options nosniff, referrer-policy, permissions-policy
+PASS og image references /The-Nexit-Story.jpg, no /og-image.png, asset 200
+PASS sitemap contains case-study slugs and advanced-infrastructure
+PASS robots disallows admin, api, profile
+PASS products list 200 (0 products in this database, so the
+revenue-field absence is code-inspected plus empty-list runtime)
+PASS stats invalid type 400; unknown product 404; no stack leak
+PASS admin categories unauthenticated 401
+PASS shipping public 200, 30 zones, 0 inactive
+PASS change-password unauthenticated 401
+PASS favorites and wishlist unauthenticated 401
+PASS oversized body 413 (1.1 MB feedback payload)
+PASS feedback invalid rating 400; valid marker feedback 200
+PASS quotation request 201 with r2-test@example.invalid (no real email)
+PASS link crawl: 31 internal home links, all resolving
+
+CLEANUP
+- r2-test feedback activity row deleted, quotation marker deleted,
+  verified 0 remaining for both.
+- Temporary test scripts and dev logs removed from C:\Users\feliz.
+- No real records modified. No temp admin was created.
+- Git status after R2: 182 entries (R0/R1, concurrent NexBot, R2,
+  package and lockfile changes), HEAD still 56d6c07, no commit/push.

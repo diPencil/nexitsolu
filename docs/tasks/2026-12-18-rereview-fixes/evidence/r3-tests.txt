@@ -1,0 +1,104 @@
+R3 runtime and verification evidence, 2026-12-18.
+Dev server on port 3001. Disposable r3-test marker records only,
+cleaned up afterwards. Temporary admin deleted. Test harness
+route removed after the run and answering 404. No real records
+modified, no real email sent, no commit, no push, no schema
+change, no migration, no db push, no build.
+
+Runtime checks: 78 of 78 passed on the final run.
+First run: 65 of 78. The 13 failures cascaded from one real
+data trap the tests found: a live category name stored with a
+leading space (" cameras"), which the first version of the
+new product validation rejected after request trimming, so
+the marker product could not be created and review, invoice
+warning, and maintenance checks that depended on it failed.
+Product validation now matches category and shipping zone
+names trimmed, so existing catalog data keeps working. The
+rerun passed 78 of 78 with zero marker leftovers verified
+(users, products, orders, invoices, reviews all 0).
+
+Checks covered, by finding:
+- A2-32/33 home 200, skip link present, exactly one main
+  landmark, mobile menu login, register, and cart entries in
+  the rendered page; store, login, and admin pages 200.
+- B2-29 health ok with database SELECT 1, no connection
+  details leaked; pagination page cap 10001 answers 400.
+- B2-14 categories and subscription-services envelopes plus
+  legacy arrays; orders, invoices, subscriptions, favorites,
+  wishlist, managed-it, conversations, and messages envelopes
+  plus legacy arrays for a signed-in customer; reviews
+  envelope; unauthenticated orders 401.
+- B2-23 maintenance unauthenticated 401, wrong secret 401,
+  admin run expired the marker stale unpaid order and
+  restored its stock exactly, second run expired 0.
+  Stale unpaid non-marker orders were 0 before the run, so no
+  real record was touched.
+- B2-28 cart sanitize merges duplicates, caps quantity by
+  stock, drops discount above price and unsafe image schemes;
+  first add capped.
+- B2-25 mail config honors SMTP_PORT 587 with secure false,
+  defaults to 465 SSL, From from the authenticated user, and
+  the plain-text alternative is derived from the HTML. Pure
+  function checks only; no email sent.
+- C2-03 HIDDEN and QUOTED labels resolve in Arabic and
+  English from the shared map.
+- B2-26 register marker customer, login with uppercase email
+  works, login with username case variant works, unknown
+  account login fails generically.
+- B2-27 product discount above price 400, zero price 400,
+  unknown category 400, unknown shipping zone 400, valid
+  create 200, update lowering price below the existing
+  discount 400, unrelated stock update 200.
+- B2-24 review created PENDING, duplicate review 409,
+  delivered marker order created, review approved, verified
+  purchase badge true in the public list.
+- C2-02 paid unlinked invoice matching a paid order returns
+  the double-count warning; admin stats duplicate warning
+  counts it with invoice and order identifiers; revenue
+  fields present and unchanged in definition.
+- C2-10 orphan report admin-only and read-only, retention
+  counts present including numbering issuance rows.
+- B2-14 numbering: invoice number issued in INV format,
+  pending invoice deleted, next issued number is higher and
+  never reuses the deleted number. Invoice PDF answers 200
+  with a PDF body (C2-04 paid and due rows are in the
+  document code; text extraction was not repeated in R3).
+- C2-09 admin subscription services list answers with
+  X-Seed-Created 0, seeded-once marker exists, created 0,
+  service count unchanged at 9. No real services deleted.
+
+Dependency audit:
+- npm audit after R0 framework upgrade: 30 vulnerabilities.
+- After removing LibSQL dependencies: 29 (5 moderate,
+  22 high, 2 critical).
+- After npm audit fix without --force: 7 (1 moderate, 6 high,
+  0 critical), lockfile-only changes, package.json versions
+  unchanged, no major upgrades applied.
+- Remaining 7 need breaking majors and are owner decisions:
+  next 16.5.3, nodemailer 10.6.7, zod 4.6.7, and the prisma
+  chain suggesting prisma 6.12.0 across a major.
+
+Static verification after all R3 changes and the audit fix:
+- TypeScript: exactly 1 baseline error (profile dashboard
+  TS2367), down from 3, zero new. The dead sections/tools
+  error is gone with the file; the activity-log error is gone
+  after audit-fix dependency updates; one profile useState
+  typing error was fixed in R3.
+- verify-project.py: PASS, 0 failures, 0 warnings, 120
+  internal links, 77 public asset references.
+- check-ui-controls.py: TOTAL 1 raw control (concurrent
+  NexBot file), 0 admin, unchanged from R2.
+- Locale parity: exact, 1341 keys each, no missing keys.
+- Lint: 674 pre-existing problems from R2, not mass-fixed,
+  rules not weakened. A full run during R3 showed 675 with
+  one new any in the dashboard warning code; that was typed
+  properly, and all new R3 files lint clean.
+- Em dash scan on R3 files: clean.
+- create-admin.mjs syntax check: node --check passes. It was
+  not run against the database.
+- Home page 200 on port 3001 after the tests. Port 3000
+  answered 200 when checked and was not touched.
+
+Totals across phases: R0 65, R1 78, R2 45, R3 78, total 266
+runtime checks. Final finding status: 57 fixed, 13 partially
+fixed with named remainders, 0 deferred outright.

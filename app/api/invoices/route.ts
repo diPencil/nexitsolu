@@ -1,26 +1,33 @@
 import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth";
+import { requireUser } from "@/lib/shared/require-user";
+import { listResponse, parsePagination } from "@/lib/shared/pagination";
 
-export async function GET() {
+export async function GET(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || !session.user) {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        // R0 (B2-09): fail closed when the session has no id claim.
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
+        const userId = auth.user.id;
 
-        const userId = (session.user as any).id;
-
-        const invoices = await prisma.invoice.findMany({
-            where: { userId },
-            orderBy: { createdAt: 'desc' },
-            include: {
-                order: { select: { id: true, total: true, status: true, orderNumber: true } }
-            }
-        });
-        return NextResponse.json(invoices);
+        const pagination = parsePagination(new URL(req.url).searchParams);
+        if (!pagination.ok) return pagination.response;
+        const where = { userId };
+        const [invoices, total] = await Promise.all([
+            prisma.invoice.findMany({
+                where,
+                orderBy: { createdAt: 'desc' },
+                include: {
+                    order: { select: { id: true, total: true, status: true, orderNumber: true } }
+                },
+                skip: pagination.params.skip,
+                take: pagination.params.take,
+            }),
+            prisma.invoice.count({ where }),
+        ]);
+        return listResponse(invoices, total, pagination.params);
     } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        console.error("Fetch invoices error:", error);
+        return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
 }

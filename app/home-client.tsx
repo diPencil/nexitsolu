@@ -9,21 +9,17 @@ import Image from "next/image"
 import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
+import { useSession } from "next-auth/react"
+import { toast } from "sonner"
 import { HeroSection } from "@/components/sections/hero"
 
 import { useLanguage } from "@/lib/i18n/i18n-context"
+import { STORE_CATEGORY_LABELS } from "@/lib/shared/store-categories"
 import { CASE_STUDIES_DATA } from "./resources/case-studies/case-studies-data"
 import { ARTICLES_CONTENT } from "./resources/tech-insights/articles-data"
 
 
-const CATEGORIES_MAP: Record<string, any> = {
-    "workstations": { ar: "أجهزة العمل", en: "Workstations" },
-    "laptops":      { ar: "لابتوب",       en: "Laptops" },
-    "accessories":  { ar: "ملحقات",      en: "Accessories" },
-    "networking":   { ar: "شبكات",       en: "Networking" },
-    "software":     { ar: "برمجيات",     en: "Software" },
-    "pcs":          { ar: "أجهزة كمبيوتر", en: "PCS" }
-}
+const CATEGORIES_MAP = STORE_CATEGORY_LABELS
 
 export default function Home() {
   const [activeStep, setActiveStep] = useState(0)
@@ -33,6 +29,57 @@ export default function Home() {
   const [isMounted, setIsMounted] = useState(false)
   const { lang, t } = useLanguage()
   const isAr = lang === "ar"
+  const { status: sessionStatus } = useSession()
+  const [homeFavorites, setHomeFavorites] = useState<string[]>([])
+
+  // R2 (A2-10): home card Heart and Share were decorative buttons
+  // nested inside the product link. They now run the same
+  // favorite and share actions as the store, outside the link.
+  useEffect(() => {
+    if (sessionStatus !== "authenticated") return
+    fetch("/api/favorites")
+      .then(async (res) => {
+        if (!res.ok) return
+        const data = await res.json()
+        if (Array.isArray(data)) {
+          setHomeFavorites(data.map((f: any) => f.productId))
+        }
+      })
+      .catch(() => {})
+  }, [sessionStatus])
+
+  const toggleHomeFavorite = async (productId: string) => {
+    if (sessionStatus !== "authenticated") {
+      window.location.href = "/login"
+      return
+    }
+    try {
+      const res = await fetch("/api/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId }),
+      })
+      if (!res.ok) throw new Error("toggle failed")
+      const data = await res.json()
+      setHomeFavorites((prev) =>
+        data.status === "added"
+          ? [...prev, productId]
+          : prev.filter((id) => id !== productId)
+      )
+    } catch {
+      toast.error(t("common.load_failed"))
+    }
+  }
+
+  const shareHomeProduct = async (productId: string) => {
+    const url = `${window.location.origin}/store/${productId}`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success(t("common.copied"))
+    } catch {
+      toast.error(t("common.copy_failed"))
+    }
+  }
   const journeyRef = useRef<HTMLDivElement>(null)
   const servicesRef = useRef<HTMLDivElement>(null)
   const homeCategoriesScrollRef = useRef<HTMLDivElement>(null)
@@ -63,7 +110,7 @@ export default function Home() {
     setIsMounted(true)
     const fetchProducts = async () => {
       try {
-        const res = await fetch("/api/products")
+        const res = await fetch("/api/products?page=1&pageSize=100")
         const text = await res.text()
         if (!res.ok) {
           console.error("Failed to fetch products:", res.status, text.slice(0, 200))
@@ -71,7 +118,8 @@ export default function Home() {
         }
         try {
           const parsed = JSON.parse(text)
-          setProducts(Array.isArray(parsed) ? parsed : [])
+          const list = Array.isArray(parsed) ? parsed : parsed?.items
+          setProducts(Array.isArray(list) ? list : [])
         } catch {
           console.error("Products API returned non-JSON:", text.slice(0, 200))
           setProducts([])
@@ -181,6 +229,12 @@ export default function Home() {
               <p className="text-[10px] text-muted-foreground/70 uppercase tracking-[0.2em]">{t("trust.metrics.clients")}</p>
             </div>
           </div>
+          {/* R2 (A2-31): metrics and testimonials are owner claims;
+              label their basis honestly until the owner confirms
+              each figure and quote against records. */}
+          <p className="mt-6 text-center text-[11px] text-muted-foreground/60">
+            {t("common.metrics_note")}
+          </p>
         </div>
       </section>
 
@@ -199,14 +253,18 @@ export default function Home() {
                 {/* Scroll Controls */}
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
+                    aria-label={lang === "ar" ? "تمرير الخدمات" : "Scroll services"}
                     onClick={() => scrollServices(lang === "ar" ? "right" : "left")}
-                    className="p-3 rounded-full border border-border hover:bg-primary hover:border-primary transition-all group/btn"
+                    className="p-3 rounded-full border border-border hover:bg-primary hover:border-primary transition-all group/btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     <ChevronLeft className="w-5 h-5 text-muted-foreground group-hover/btn:text-primary-foreground" />
                   </button>
                   <button
+                    type="button"
+                    aria-label={lang === "ar" ? "تمرير الخدمات" : "Scroll services"}
                     onClick={() => scrollServices(lang === "ar" ? "left" : "right")}
-                    className="p-3 rounded-full border border-border hover:bg-primary hover:border-primary transition-all group/btn"
+                    className="p-3 rounded-full border border-border hover:bg-primary hover:border-primary transition-all group/btn focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     <ChevronRight className="w-5 h-5 text-muted-foreground group-hover/btn:text-primary-foreground" />
                   </button>
@@ -247,17 +305,19 @@ export default function Home() {
                     <div className="relative aspect-video w-full rounded-xl md:rounded-2xl overflow-hidden border border-border bg-muted shadow-inner">
                       <Image
                         src={item.image}
-                        alt={item.key}
-                        fill
+                        alt={t(`capabilities.cards.${item.key}.title`)}
+                        fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                         className={`object-cover transition-transform duration-1000 ${i === 0 ? "opacity-100 grayscale-0" : "opacity-80 grayscale group-hover/main:grayscale-0 group-hover/main:opacity-100"} group-hover/main:scale-110`}
                       />
                     </div>
 
                     {/* Floating Button */}
-                    <Link href={item.href || "#"}>
-                      <button className={`absolute bottom-4 md:bottom-6 ${lang === "ar" ? "left-4 md:left-6" : "right-4 md:right-6"} p-2.5 md:p-3.5 rounded-full z-20 shadow-2xl transition-all duration-500 ${i === 0 ? "bg-primary md:bg-white dark:bg-primary text-primary-foreground md:text-[#0066FF] dark:text-primary-foreground" : "bg-muted text-foreground backdrop-blur-xl border border-border group-hover/main:bg-primary group-hover/main:text-primary-foreground group-hover/main:border-[#0066FF]"}`}>
-                        <ArrowUpRight className={`w-4 h-4 md:w-5 md:h-5 ${lang === "ar" ? "-scale-x-100" : ""}`} />
-                      </button>
+                    <Link
+                      href={item.href || "#"}
+                      aria-label={t(`capabilities.cards.${item.key}.title`)}
+                      className={`absolute bottom-4 md:bottom-6 inset-e-4 md:inset-e-6 p-2.5 md:p-3.5 rounded-full z-20 shadow-2xl transition-all duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${i === 0 ? "bg-primary md:bg-white dark:bg-primary text-primary-foreground md:text-[#0066FF] dark:text-primary-foreground" : "bg-muted text-foreground backdrop-blur-xl border border-border group-hover/main:bg-primary group-hover/main:text-primary-foreground group-hover/main:border-[#0066FF]"}`}
+                    >
+                      <ArrowUpRight className={`w-4 h-4 md:w-5 md:h-5 ${lang === "ar" ? "-scale-x-100" : ""}`} />
                     </Link>
                   </div>
                 </div>
@@ -373,30 +433,43 @@ export default function Home() {
                         >
                           <Link href={`/store/${product.id}`} className="relative aspect-square w-full overflow-hidden block">
                             {product.image ? (
-                              <img src={product.image} alt={product.name} className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000 opacity-80 group-hover:opacity-100" />
+                              <Image src={product.image} alt={lang === "ar" ? product.nameAr || product.name : product.name} fill sizes="(max-width: 768px) 50vw, 280px" onError={(e) => { e.currentTarget.src = "/placeholder.svg" }} className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-80 group-hover:opacity-100" />
                             ) : (
                               <div className="absolute inset-0 bg-card flex items-center justify-center">
                                 <ShoppingBag className="w-12 h-12 text-zinc-800 dark:text-muted-foreground" />
                               </div>
                             )}
-                            <div className={`absolute top-2 md:top-4 ${lang === 'ar' ? 'right-2 md:right-4' : 'left-2 md:left-4'}`}>
+                            <div className="absolute top-2 md:top-4 inset-s-2 md:inset-s-4">
                               <span className="px-2 py-0.5 md:px-3 md:py-1 bg-primary rounded-full text-[7px] md:text-[9px] uppercase font-bold text-primary-foreground shadow-lg">
                                  {categoryBadgeLabel(product.category)}
                               </span>
                             </div>
                             
-                            {/* Action Overlays similar to store page */}
-                            <div className={`absolute top-2 md:top-4 ${lang === "ar" ? "left-2 md:left-4" : "right-2 md:right-4"} flex flex-col gap-2 opacity-0 group-hover:opacity-100 translate-x-2 group-hover:translate-x-0 transition-all duration-300`}>
-                                <button className="p-1.5 md:p-2 backdrop-blur-md border bg-card/80 border-border text-foreground hover:bg-primary hover:border-primary hover:text-primary-foreground rounded-full transition-all">
-                                    <Heart className="w-3 h-3 md:w-3.5 md:h-3.5" />
-                                </button>
-                                <button className="p-1.5 md:p-2 bg-card/80 backdrop-blur-md border border-border rounded-full text-foreground hover:bg-[#0066FF] hover:border-[#0066FF] hover:text-primary-foreground transition-all">
-                                    <Share2 className="w-3 h-3 md:w-3.5 md:h-3.5" />
-                                </button>
-                            </div>
                           </Link>
+                          {/* R2 (A2-10, A2-17): actions live outside
+                              the product link, are labelled, show on
+                              focus and touch, and meet a 40px target. */}
+                          <div className="absolute top-2 md:top-4 inset-e-2 md:inset-e-4 flex flex-col gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-all duration-300 z-10">
+                              <button
+                                  type="button"
+                                  onClick={() => toggleHomeFavorite(product.id)}
+                                  aria-label={homeFavorites.includes(product.id) ? t("common.remove_from_favorites") : t("common.add_to_favorites")}
+                                  aria-pressed={homeFavorites.includes(product.id)}
+                                  className={`min-h-10 min-w-10 flex items-center justify-center backdrop-blur-md border rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${homeFavorites.includes(product.id) ? "bg-primary border-primary text-primary-foreground" : "bg-card/80 border-border text-foreground hover:bg-primary hover:border-primary hover:text-primary-foreground"}`}
+                              >
+                                  <Heart className={`w-4 h-4 ${homeFavorites.includes(product.id) ? "fill-current" : ""}`} />
+                              </button>
+                              <button
+                                  type="button"
+                                  onClick={() => shareHomeProduct(product.id)}
+                                  aria-label={t("common.share")}
+                                  className="min-h-10 min-w-10 flex items-center justify-center bg-card/80 backdrop-blur-md border border-border rounded-full text-foreground hover:bg-[#0066FF] hover:border-[#0066FF] hover:text-primary-foreground transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                              >
+                                  <Share2 className="w-4 h-4" />
+                              </button>
+                          </div>
 
-                          <div className={`p-3 md:p-5 flex flex-col grow justify-between ${lang === 'ar' ? 'text-right' : 'text-left'}`}>
+                          <div className="p-3 md:p-5 flex flex-col grow justify-between text-start">
                             <div>
                                 <Link href={`/store/${product.id}`}>
                                     <h3 className="text-sm md:text-base font-medium text-foreground mb-2 line-clamp-1 hover:text-[#0066FF] transition-colors">
@@ -413,16 +486,22 @@ export default function Home() {
                                 )}
                               </div>
                               <div className="flex items-center gap-2 w-full">
-                                <Link href={`/store/${product.id}`} className="flex-1">
-                                  <Button size="sm" variant="outline" className="w-full rounded-full border-border h-8 md:h-9 text-[11px] md:text-xs hover:bg-white hover:border-white hover:text-[#0066FF] dark:hover:bg-white dark:hover:text-[#0066FF] transition-all">
+                                <Button asChild size="sm" variant="outline" className="flex-1 rounded-full border-border h-8 md:h-9 text-[11px] md:text-xs hover:bg-white hover:border-white hover:text-[#0066FF] dark:hover:bg-white dark:hover:text-[#0066FF] transition-all">
+                                  <Link href={`/store/${product.id}`}>
                                     {lang === "ar" ? "عرض" : "View"}
-                                  </Button>
-                                </Link>
-                                <Button asChild size="sm">
-                                  <Link href={`/store/checkout?buyNow=${encodeURIComponent(JSON.stringify(product))}`} className="flex-1">
-                                    {lang === "ar" ? "شراء" : "Buy"}
                                   </Link>
                                 </Button>
+                                {!product.stock || product.stock <= 0 ? (
+                                  <Button size="sm" disabled className="flex-1">
+                                    {lang === "ar" ? "نفذت الكمية" : "Out of Stock"}
+                                  </Button>
+                                ) : (
+                                  <Button asChild size="sm">
+                                    <Link href={`/store/checkout?buyNowId=${encodeURIComponent(product.id)}&qty=1`} className="flex-1">
+                                      {lang === "ar" ? "شراء" : "Buy"}
+                                    </Link>
+                                  </Button>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -510,7 +589,7 @@ export default function Home() {
             </motion.div>
 
             <div className="relative z-10 w-full aspect-square rounded-full overflow-hidden border-4 md:border-8 border-border shadow-2xl group">
-              <Image src="/The-Nexit-Story.jpg" alt="The Nexit Story" fill className="object-cover group-hover:scale-110 transition-transform duration-1000" />
+              <Image src="/The-Nexit-Story.jpg" alt={lang === "ar" ? "قصة نكسيت" : "The Nexit Story"} fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw" className="object-cover group-hover:scale-110 transition-transform duration-1000" />
               <div className="absolute inset-0 bg-linear-to-tr from-[#0066FF]/20 to-transparent mix-blend-overlay"></div>
             </div>
             {/* Decorative Light Blue Circle Background */}
@@ -552,7 +631,7 @@ export default function Home() {
                 {lang === "ar" ? "تعرف أكثر على" : "Learn More About"} <span className="text-[#0066FF]">{lang === "ar" ? "هوية نكسيت" : "Nexit Identity"}</span>
               </h3>
               <Button asChild size="lg">
-                <Link href="/nexit-land/" className="w-full md:w-auto">
+                <Link href="/about/nexit-land" className="w-full md:w-auto">
                   {lang === "ar" ? "عن الشركة" : "About Company"}
                 </Link>
               </Button>
@@ -598,14 +677,18 @@ export default function Home() {
           {/* journey controls - mobile only */}
           <div className="flex md:hidden items-center justify-center gap-4 mt-6">
             <button
+              type="button"
+              aria-label={lang === "ar" ? "تمرير المسيرة" : "Scroll journey"}
               onClick={() => scrollJourney(lang === "ar" ? "right" : "left")}
-              className="p-3 rounded-full border border-border hover:bg-muted transition-colors"
+              className="p-3 rounded-full border border-border hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               <ChevronLeft className="w-5 h-5 text-foreground" />
             </button>
             <button
+              type="button"
+              aria-label={lang === "ar" ? "تمرير المسيرة" : "Scroll journey"}
               onClick={() => scrollJourney(lang === "ar" ? "left" : "right")}
-              className="p-3 rounded-full border border-border hover:bg-muted transition-colors"
+              className="p-3 rounded-full border border-border hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               <ChevronRight className="w-5 h-5 text-foreground" />
             </button>
@@ -672,7 +755,7 @@ export default function Home() {
               <Image
                 src={project.logo}
                 alt={project.partner}
-                fill
+                fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                 className="object-cover group-hover:scale-110 transition-all duration-1000 opacity-90 group-hover:opacity-100"
               />
               <div className="absolute inset-0 bg-linear-to-t from-card/80 via-transparent to-transparent opacity-90 transition-opacity duration-500" />
@@ -740,9 +823,11 @@ export default function Home() {
             { name: "Rivoli Spa", src: "/partners/rivoli-spa.jpg" },
           ].map((logo, i) => (
             <div key={i} className="flex items-center justify-center shrink-0">
-              <img
+              <Image
                 src={logo.src}
                 alt={logo.name}
+                width={320}
+                height={128}
                 className="h-24 md:h-32 w-auto object-contain grayscale hover:grayscale-0 transition-all duration-500 brightness-125"
               />
             </div>
@@ -763,9 +848,11 @@ export default function Home() {
             { name: "Rivoli Spa", src: "/partners/rivoli-spa.jpg" },
           ].map((logo, i) => (
             <div key={i + 12} className="flex items-center justify-center shrink-0">
-              <img
+              <Image
                 src={logo.src}
                 alt={logo.name}
+                width={320}
+                height={128}
                 className="h-24 md:h-32 w-auto object-contain grayscale hover:grayscale-0 transition-all duration-500 brightness-125"
               />
             </div>
@@ -886,7 +973,7 @@ export default function Home() {
             <Link key={i} href={`/resources/tech-insights/${article.slug}`} className="group block">
               <motion.div whileHover={{ y: -10 }}>
                 <div className="relative aspect-square rounded-2xl md:rounded-4xl overflow-hidden mb-3 md:mb-8 border border-border bg-card shadow-xl group-hover:border-[#0066FF]/30 transition-all">
-                  <Image src={article.image} alt={isAr ? article.title_ar : article.title_en} fill className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-90 group-hover:opacity-100" />
+                  <Image src={article.image} alt={isAr ? article.title_ar : article.title_en} fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw" className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-90 group-hover:opacity-100" />
                   <div className="absolute inset-0 bg-linear-to-t from-card/80 via-transparent to-transparent opacity-90 transition-opacity duration-500" />
                   <div className="absolute top-3 md:top-6 left-3 md:left-6 flex flex-col gap-2 z-10">
                     <span className="bg-primary text-primary-foreground px-2 md:px-3 py-0.5 md:py-1 rounded-full text-[7px] md:text-[9px] uppercase font-bold w-fit shadow-lg">{article.cat}</span>

@@ -1,42 +1,49 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth/auth";
 import { notifyAdmins } from "@/lib/messaging/notifications";
 import {
     logBusinessActivity,
     sessionUser,
 } from "@/lib/activity/log-business-activity";
 import { issueNumber } from "@/lib/shared/numbering";
+import { requireUser } from "@/lib/shared/require-user";
+import { readBodyText } from "@/lib/shared/validation";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+import { listResponse, parsePagination } from "@/lib/shared/pagination";
 
 export async function GET(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user) {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
         const { searchParams } = new URL(req.url);
         const conversationId = searchParams.get("conversationId");
-        const userId = (session.user as any).id;
+        const userId = auth.user.id;
 
-        const messages = await prisma.message.findMany({
-            where: {
-                OR: [
-                    { senderId: userId },
-                    { receiverId: userId }
-                ],
-                ...(conversationId ? { conversationId } : {})
-            },
-            orderBy: { createdAt: "desc" },
-            include: {
-                sender: { select: { id: true, name: true, role: true } },
-                receiver: { select: { id: true, name: true, role: true } },
-                conversation: true
-            }
-        });
-
-        return NextResponse.json(messages);
+        // R3 (B2-14): bounded, newest first. Legacy callers keep
+        // the bare array capped at the shared legacy limit.
+        const pagination = parsePagination(searchParams);
+        if (!pagination.ok) return pagination.response;
+        const where = {
+            OR: [{ senderId: userId }, { receiverId: userId }],
+            ...(conversationId ? { conversationId } : {}),
+        };
+        const [messages, total] = await Promise.all([
+            prisma.message.findMany({
+                where,
+                orderBy: { createdAt: "desc" },
+                include: {
+                    sender: { select: { id: true, name: true, role: true } },
+                    receiver: { select: { id: true, name: true, role: true } },
+                    conversation: true,
+                },
+                skip: pagination.params.skip,
+                take: pagination.params.take,
+            }),
+            prisma.message.count({ where }),
+        ]);
+        return listResponse(messages, total, pagination.params);
     } catch (error: any) {
         console.error("Fetch messages error:", error);
         return new NextResponse("Internal Server Error", { status: 500 });
@@ -45,12 +52,26 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user) {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
+        const session = auth.session;
 
-        const body = await req.json().catch(() => null);
+        const limited = rateLimitGuard(
+            req,
+            "message-send",
+            RATE_LIMITS.message.limit,
+            RATE_LIMITS.message.windowMs,
+            auth.user.id
+        );
+        if (limited) return limited;
+        const raw = await readBodyText(req);
+        if (!raw.ok) return raw.response;
+        let body: any = null;
+        try {
+            body = JSON.parse(raw.text);
+        } catch {
+            body = null;
+        }
         const content =
             typeof body?.content === "string" ? body.content.trim() : "";
         if (!content || content.length > 10000) {
@@ -59,29 +80,36 @@ export async function POST(req: Request) {
                 { status: 400 }
             );
         }
-        // Replying into a named closed ticket is blocked, consistent
-        // with the admin side (B-20). Without a conversation id a
-        // new ticket opens, which is the honest reopen path.
+        // R1 (A2-02): a named conversation is the thread the
+        // reply lands in. Before this fix the id was only
+        // validated, then the newest OPEN ticket was used, so a
+        // reply inside an older ticket silently moved threads.
+        // Replying into a named closed ticket is blocked,
+        // consistent with the admin side (B-20). Without a
+        // conversation id the newest open ticket is reused, or
+        // a new one opens, which is the honest reopen path.
+        let namedConversation = null;
         if (typeof body?.conversationId === "string" && body.conversationId) {
-            const named = await prisma.conversation.findUnique({
+            namedConversation = await prisma.conversation.findUnique({
                 where: { id: body.conversationId },
-                select: { userId: true, status: true },
             });
-            if (!named || named.userId !== (session.user as any).id) {
+            if (!namedConversation || namedConversation.userId !== auth.user.id) {
                 return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
             }
-            if (named.status === "CLOSED") {
+            if (namedConversation.status === "CLOSED") {
                 return NextResponse.json(
                     { error: "This conversation is CLOSED and cannot be answered. Start a new message to open a new ticket." },
                     { status: 409 }
                 );
             }
+        } else if (body?.conversationId !== undefined && body?.conversationId !== null && body?.conversationId !== "") {
+            return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
         }
 
-        const userId = (session.user as any).id;
+        const userId = auth.user.id;
 
-        // Find or create an active conversation (OPEN ticket)
-        let conversation = await prisma.conversation.findFirst({
+        // Use the named ticket, else find or create an active one
+        let conversation = namedConversation ?? await prisma.conversation.findFirst({
             where: {
                 userId,
                 status: "OPEN"
@@ -148,7 +176,7 @@ export async function POST(req: Request) {
 
         // Trigger real-time via Pusher (optional/soft-fail)
         try {
-            const { pusherServer } = require("@/lib/messaging/pusher");
+            const { pusherServer } = require("@/lib/messaging/pusher-server");
             
             // Broadcast to the specific conversation channel
             await pusherServer?.trigger(`private-conversation-${conversation.id}`, "new-message", message);

@@ -21,6 +21,18 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const [lang, setLangState] = useState<Language>("en")
 
     useEffect(() => {
+        // R2 (A2-12): the pre-paint script in the root layout has
+        // already set html lang and dir from the cookie or
+        // localStorage before first paint; adopt that value so
+        // React state matches what the user already sees instead
+        // of flipping from English after mount. Server-rendered
+        // copy is still English until locale URLs exist; that
+        // routing decision is the documented remainder.
+        const painted = document.documentElement.lang
+        if (painted === "ar" || painted === "en") {
+            setLangState(painted)
+            return
+        }
         const savedLang = localStorage.getItem("nexit-lang") as Language
         if (savedLang && (savedLang === "en" || savedLang === "ar")) {
             setLangState(savedLang)
@@ -33,6 +45,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const setLang = (newLang: Language) => {
         setLangState(newLang)
         localStorage.setItem("nexit-lang", newLang)
+        // Cookie mirror so the pre-paint script (and any future
+        // server rendering) can read the choice before paint.
+        document.cookie = `nexit-lang=${newLang}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`
         document.documentElement.lang = newLang
         document.documentElement.dir = newLang === "ar" ? "rtl" : "ltr"
     }

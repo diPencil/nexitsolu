@@ -90,7 +90,7 @@ export default function TechInsights() {
                                         <Image
                                             src={article.image}
                                             alt={article.title}
-                                            fill
+                                            fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                                             className="object-cover group-hover:scale-110 transition-all duration-1000 opacity-80 group-hover:opacity-100 grayscale group-hover:grayscale-0"
                                         />
                                         <div className="absolute inset-0 bg-linear-to-t from-bg-primary/90 via-bg-primary/20 to-transparent opacity-80 group-hover:opacity-40 transition-opacity duration-700" />

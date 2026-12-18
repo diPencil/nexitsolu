@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
-import { pusherServer } from "@/lib/messaging/pusher";
+import { pusherServer } from "@/lib/messaging/pusher-server";
+import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
 
 /**
  * Pusher private-channel authorization (risk R-07).
@@ -18,6 +19,14 @@ export async function POST(req: Request) {
     if (!session || !userId) {
         return new NextResponse("Unauthorized", { status: 401 });
     }
+    const limited = rateLimitGuard(
+        req,
+        "pusher-auth",
+        RATE_LIMITS.pusherAuth.limit,
+        RATE_LIMITS.pusherAuth.windowMs,
+        userId
+    );
+    if (limited) return limited;
     if (!pusherServer) {
         return new NextResponse("Realtime not configured", { status: 503 });
     }

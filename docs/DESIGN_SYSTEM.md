@@ -45,7 +45,11 @@ must not be used.
 ## Shape, spacing, motion
 
 - Base radius token `--radius: 1rem`; derived sm/md/lg/xl radii. Product UI
-  favors large radii (`rounded-3xl` cards, pill navbar and buttons).
+  favors large radii (`rounded-3xl` cards and pill buttons).
+- The public header shares the sidebar surface across the contact strip
+  and navigation. Mirrored S curves join the rows. Only the decorative
+  edges are masked so dropdowns and focus rings remain visible. The
+  compact menu is used below 80rem.
 - Spacing follows the Tailwind scale; page sections use the shared
   `components/sections` templates instead of ad-hoc margins.
 - Motion: framer-motion/motion for entrance and layout animation, Lenis

@@ -9,8 +9,9 @@ import type { Prisma } from "@prisma/client";
  *   the existing human-facing format (orders and tickets were
  *   NEX-1001 and up; invoices INV-, quotations QTN-).
  * - The next number is one above the highest sequence ever seen
- *   for that kind, looking at both the live table and the
- *   issuance records in the existing activity log. Issuance is
+ *   for that kind, from the latest issuance record and the
+ *   greatest live number, without scanning whole tables (R3,
+ *   B2-14). Issuance is
  *   recorded inside the same transaction that creates the
  *   document, so deleting the document later cannot make its
  *   number available again: the issuance record survives.
@@ -49,55 +50,60 @@ function sequenceOf(prefix: string, value: string | null | undefined): number {
     return Number.isSafeInteger(parsed) ? parsed : 0;
 }
 
-async function existingNumbers(
+/**
+ * R3 (B2-14): numbering no longer scans whole tables. The
+ * candidate starts one above the highest of (a) the latest
+ * issuance record for the kind and (b) the lexicographically
+ * greatest live number, then walks upward with exact existence
+ * checks until it finds a free number. Issuance rows have been
+ * written for every number since Phase 3, including manual ones,
+ * so the latest issuance is the high-water mark; the live check
+ * covers pre-Phase-3 rows, and the existence walk covers
+ * same-millisecond issuance ordering and manual numbers. The
+ * unique constraint plus caller retry remains the concurrency
+ * backstop. A sequence table is still the Phase 4 replacement.
+ */
+async function liveNumberExists(
     tx: Prisma.TransactionClient,
-    kind: NumberKind
-): Promise<string[]> {
+    kind: NumberKind,
+    number: string
+): Promise<boolean> {
     switch (kind) {
-        case "order": {
-            const rows = await tx.order.findMany({
-                where: { orderNumber: { startsWith: "NEX-" } },
-                select: { orderNumber: true },
-            });
-            return rows
-                .map((row) => row.orderNumber)
-                .filter((value): value is string => Boolean(value));
-        }
-        case "ticket": {
-            const rows = await tx.conversation.findMany({
-                where: { ticketId: { startsWith: "NEX-" } },
-                select: { ticketId: true },
-            });
-            return rows.map((row) => row.ticketId);
-        }
-        case "invoice": {
-            const rows = await tx.invoice.findMany({
-                where: { invoiceNo: { startsWith: "INV-" } },
-                select: { invoiceNo: true },
-            });
-            return rows.map((row) => row.invoiceNo);
-        }
-        case "quotation": {
-            const rows = await tx.quotation.findMany({
-                where: { quotationNo: { startsWith: "QTN-" } },
-                select: { quotationNo: true },
-            });
-            return rows.map((row) => row.quotationNo);
-        }
+        case "order":
+            return Boolean(await tx.order.findFirst({ where: { orderNumber: number }, select: { id: true } }));
+        case "ticket":
+            return Boolean(await tx.conversation.findFirst({ where: { ticketId: number }, select: { id: true } }));
+        case "invoice":
+            return Boolean(await tx.invoice.findFirst({ where: { invoiceNo: number }, select: { id: true } }));
+        case "quotation":
+            return Boolean(await tx.quotation.findFirst({ where: { quotationNo: number }, select: { id: true } }));
     }
 }
 
-async function issuedNumbers(
+async function greatestLiveNumber(
     tx: Prisma.TransactionClient,
-    kind: NumberKind
-): Promise<string[]> {
-    const rows = await tx.activityLog.findMany({
-        where: { action: NUMBER_ISSUED_ACTION, resourceType: kind },
-        select: { resourceId: true },
-    });
-    return rows
-        .map((row) => row.resourceId)
-        .filter((value): value is string => Boolean(value));
+    kind: NumberKind,
+    prefix: string
+): Promise<string | null> {
+    const where = { startsWith: `${prefix}-` };
+    switch (kind) {
+        case "order": {
+            const row = await tx.order.findFirst({ where: { orderNumber: where }, orderBy: { orderNumber: "desc" }, select: { orderNumber: true } });
+            return row?.orderNumber ?? null;
+        }
+        case "ticket": {
+            const row = await tx.conversation.findFirst({ where: { ticketId: where }, orderBy: { ticketId: "desc" }, select: { ticketId: true } });
+            return row?.ticketId ?? null;
+        }
+        case "invoice": {
+            const row = await tx.invoice.findFirst({ where: { invoiceNo: where }, orderBy: { invoiceNo: "desc" }, select: { invoiceNo: true } });
+            return row?.invoiceNo ?? null;
+        }
+        case "quotation": {
+            const row = await tx.quotation.findFirst({ where: { quotationNo: where }, orderBy: { quotationNo: "desc" }, select: { quotationNo: true } });
+            return row?.quotationNo ?? null;
+        }
+    }
 }
 
 async function recordIssuance(
@@ -133,17 +139,34 @@ export async function issueNumber(
     actor?: { id?: string; email?: string | null; role?: string } | null
 ): Promise<string> {
     const config = NUMBER_CONFIG[kind];
-    const [live, issued] = await Promise.all([
-        existingNumbers(tx, kind),
-        issuedNumbers(tx, kind),
+    const [greatestLive, latestIssued] = await Promise.all([
+        greatestLiveNumber(tx, kind, config.prefix),
+        tx.activityLog.findFirst({
+            where: { action: NUMBER_ISSUED_ACTION, resourceType: kind },
+            orderBy: [{ createdAt: "desc" }],
+            select: { resourceId: true },
+        }),
     ]);
-    let highest = config.start - 1;
-    for (const value of [...live, ...issued]) {
-        highest = Math.max(highest, sequenceOf(config.prefix, value));
+    let candidate = Math.max(
+        config.start,
+        sequenceOf(config.prefix, greatestLive) + 1,
+        sequenceOf(config.prefix, latestIssued?.resourceId) + 1
+    );
+    // Walk past any number already live or previously issued.
+    // Bounded so a corrupt state fails loudly instead of looping.
+    for (let step = 0; step < 10000; step++) {
+        const number = `${config.prefix}-${String(candidate).padStart(4, "0")}`;
+        const [live, issued] = await Promise.all([
+            liveNumberExists(tx, kind, number),
+            numberWasIssued(tx, kind, number),
+        ]);
+        if (!live && !issued) {
+            await recordIssuance(tx, kind, number, actor);
+            return number;
+        }
+        candidate += 1;
     }
-    const number = `${config.prefix}-${String(highest + 1).padStart(4, "0")}`;
-    await recordIssuance(tx, kind, number, actor);
-    return number;
+    throw new Error(`Could not issue a ${kind} number`);
 }
 
 /**

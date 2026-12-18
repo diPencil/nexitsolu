@@ -44,6 +44,16 @@ export async function POST(req: Request) {
             })
         )
         if (!parsed.ok) return parsed.response
+        // R2 (B2-17): also cap submissions per recipient address,
+        // so rotating source addresses cannot flood one inbox.
+        const recipientLimited = rateLimitGuard(
+            req,
+            "quotation-request-recipient",
+            RATE_LIMITS.publicForm.limit,
+            RATE_LIMITS.publicForm.windowMs,
+            parsed.data.email
+        )
+        if (recipientLimited) return recipientLimited
         const name = parsed.data.name
         const email = parsed.data.email
         const phone = parsed.data.phone ?? null
@@ -154,26 +164,30 @@ export async function POST(req: Request) {
                 <p style="margin-top: 20px; font-size: 0.8em; color: #666;">This request was submitted from the NexIT Website and is waiting in the admin quotation requests.</p>
             </div>
         `
+        // R2 (B2-17): the confirmation to the submitted address
+        // carries no submitter-controlled text at all, so the form
+        // cannot be used as a branded spam or phishing relay to an
+        // arbitrary inbox. The full submission goes only to the
+        // admin mailbox above. Subject inputs have CR and LF
+        // stripped before they reach the mailer.
         const userHtml = `
             <div style="font-family: sans-serif; padding: 20px; color: #333;">
                 <div style="text-align: center; border-bottom: 2px solid #0066FF; padding-bottom: 20px;">
                     <h1 style="color: #0066FF; margin: 0;">NexIT Solutions</h1>
                 </div>
-                <p>Hello ${escapeHtml(name)},</p>
-                <p>Thank you for reaching out to us. We have received your request for a quotation regarding <strong>${escapeHtml(service || "our services")}</strong>.</p>
+                <p>Hello,</p>
+                <p>Thank you for reaching out to us. We have received your quotation request.</p>
                 <p>One of our team members will review your details and get back to you shortly with more information or a formal quotation.</p>
-                <div style="background: #f0f7ff; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                    <p style="margin: 0; font-weight: bold;">Request Details:</p>
-                    <p style="margin: 5px 0 0; font-size: 0.9em; color: #555;">${escapeHtml(message.substring(0, 100))}${message.length > 100 ? "..." : ""}</p>
-                </div>
+                <p>If you did not submit this request, you can ignore this message.</p>
                 <p>Best regards,<br/><strong>NexIT Solutions Team</strong></p>
             </div>
         `
+        const subjectName = (company || name).replace(/[\r\n]+/g, " ").slice(0, 120)
         // Reserved .invalid addresses can never receive mail; skip
         // SMTP entirely for them instead of hammering the provider.
         const mailTargets = email.endsWith(".invalid") ? [] : [
 
-            [process.env.SMTP_USER || "sales@nexitsolu.com", `New Quotation Request: ${company || name}`, adminHtml],
+            [process.env.SMTP_USER || "sales@nexitsolu.com", `New Quotation Request: ${subjectName}`, adminHtml],
             [email, "We've received your quotation request - NexIT Solutions", userHtml],
         ] as const
         for (const [to, subject, html] of mailTargets) {

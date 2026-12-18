@@ -23,6 +23,8 @@ import { NextResponse } from "next/server";
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 export const LEGACY_LIST_CAP = 500;
+/** R3 (B2-29): page numbers are capped so skip stays bounded. */
+export const MAX_PAGE = 10000;
 
 export type PaginationParams = {
     /** True when the caller asked for the paginated envelope. */
@@ -72,10 +74,13 @@ export function parsePagination(
     let page = 1;
     if (pageRaw !== null && pageRaw.trim() !== "") {
         const parsed = Number(pageRaw);
-        if (!Number.isInteger(parsed) || parsed < 1) {
+        if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_PAGE) {
             return {
                 ok: false,
-                response: badParam("page", "Page must be a whole number of 1 or more"),
+                response: badParam(
+                    "page",
+                    `Page must be a whole number between 1 and ${MAX_PAGE}`
+                ),
             };
         }
         page = parsed;

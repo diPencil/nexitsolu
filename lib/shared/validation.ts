@@ -36,14 +36,51 @@ export function validationErrorResponse(error: z.ZodError): NextResponse {
     return NextResponse.json({ error: message, fields }, { status: 400 });
 }
 
+/**
+ * R2 (B2-12): request bodies are size-capped before parsing, so an
+ * oversized JSON payload is a 413 instead of memory and CPU spent
+ * inside req.json(). 1 MB is far above every legitimate form and
+ * admin document payload in this app (the largest schema field is
+ * a 20k character description).
+ */
+export const MAX_BODY_BYTES = 1024 * 1024;
+
+export async function readBodyText(
+    req: Request
+): Promise<{ ok: true; text: string } | { ok: false; response: NextResponse }> {
+    const declared = Number(req.headers.get("content-length") || "0");
+    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+        return {
+            ok: false,
+            response: NextResponse.json(
+                { error: "Request body is too large" },
+                { status: 413 }
+            ),
+        };
+    }
+    const text = await req.text();
+    if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
+        return {
+            ok: false,
+            response: NextResponse.json(
+                { error: "Request body is too large" },
+                { status: 413 }
+            ),
+        };
+    }
+    return { ok: true, text };
+}
+
 /** Parse a JSON object body and validate it against a zod schema. */
 export async function parseBody<S extends z.ZodTypeAny>(
     req: Request,
     schema: S
 ): Promise<ParsedSchema<z.infer<S>>> {
+    const raw = await readBodyText(req);
+    if (!raw.ok) return raw;
     let value: unknown;
     try {
-        value = await req.json();
+        value = JSON.parse(raw.text);
     } catch {
         return {
             ok: false,

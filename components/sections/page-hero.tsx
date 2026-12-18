@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion"
 import { useLanguage } from "@/lib/i18n/i18n-context"
+import Link from "next/link"
 
 interface PageHeroProps {
     title: string
@@ -53,12 +54,12 @@ export function PageHero({ title, subtitle, badge, cta }: PageHeroProps) {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.4 }}
                     >
-                        <a
+                        <Link
                             href={cta.href}
                             className="nexit-primary nexit-primary-lg"
                         >
                             {cta.label}
-                        </a>
+                        </Link>
                     </motion.div>
                 )}
             </div>

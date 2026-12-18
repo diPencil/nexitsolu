@@ -14,12 +14,8 @@ import { Input } from "@/components/ui/forms/input"
 import { Textarea } from "@/components/ui/forms/textarea"
 import Link from "next/link"
 import { readPublicError } from "@/lib/shared/public-form-error"
+import { WhatsAppIcon } from "@/components/layout/whatsapp-icon"
 
-const WhatsAppIcon = ({ className }: { className?: string }) => (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor">
-        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.414 0 0 5.414 0 12.05c0 2.123.552 4.197 1.6 6.037L0 24l6.105-1.605a11.774 11.774 0 005.94 1.605c6.634 0 12.048-5.414 12.048-12.05 0-3.212-1.25-6.232-3.522-8.505" />
-    </svg>
-);
 
 export default function ContactPage() {
     const { lang, t } = useLanguage()
@@ -41,6 +37,7 @@ export default function ContactPage() {
 
             if (res.ok) {
                 setSent(true)
+                setForm({ name: "", email: "", phone: "", subject: "", message: "" })
                 toast.success(lang === "ar" ? "تم إرسال رسالتك بنجاح!" : "Message sent successfully!")
             } else {
                 toast.error(
@@ -220,7 +217,7 @@ export default function ContactPage() {
                             <div className="absolute top-0 right-0 w-80 h-80 bg-accent/5 rounded-full blur-[120px] pointer-events-none" />
                             
                             {sent ? (
-                                <div className="text-center py-24 space-y-10 flex flex-col items-center">
+                                <div role="status" className="text-center py-24 space-y-10 flex flex-col items-center">
                                     <motion.div 
                                         initial={{ scale: 0.5, opacity: 0 }}
                                         animate={{ scale: 1, opacity: 1 }}
@@ -252,29 +249,36 @@ export default function ContactPage() {
                                     <form id="contact-form" onSubmit={handleSubmit} className="space-y-8 relative z-10 scroll-mt-32">
                                         <div className="grid md:grid-cols-2 gap-8">
                                             <div className="space-y-3">
-                                                <label className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الاسم" : "Full Name"} <span className="text-accent">*</span></label>
-                                                <Input required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Agent Name..." className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all" />
+                                                <label htmlFor="contact-name" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الاسم" : "Full Name"} <span className="text-accent">*</span></label>
+                                                <Input id="contact-name" autoComplete="name" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={isAr ? "اسمك الكامل" : "Your full name"} className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all" />
                                             </div>
                                             <div className="space-y-3">
-                                                <label className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "البريد الإلكتروني" : "Comm Link"} <span className="text-accent">*</span></label>
-                                                <Input required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="email@nexus.com" className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all" />
+                                                <label htmlFor="contact-email" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "البريد الإلكتروني" : "Email"} <span className="text-accent">*</span></label>
+                                                <Input id="contact-email" autoComplete="email" required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder={isAr ? "بريدك الإلكتروني" : "you@example.com"} className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all" />
                                             </div>
                                         </div>
                                         
-                                        <div className="space-y-3">
-                                            <label className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الموضوع" : "Mission Objective"}</label>
-                                            <Input value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder="Technical inquiry..." className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all" />
+                                        <div className="grid md:grid-cols-2 gap-8">
+                                            <div className="space-y-3">
+                                                <label htmlFor="contact-phone" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{t("common.phone")}</label>
+                                                <Input id="contact-phone" autoComplete="tel" type="tel" dir="ltr" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+20 1xx xxx xxxx" className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all text-start" />
+                                            </div>
+                                            <div className="space-y-3">
+                                                <label htmlFor="contact-subject" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الموضوع" : "Subject"}</label>
+                                                <Input id="contact-subject" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder={isAr ? "موضوع رسالتك" : "What is this about?"} className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all" />
+                                            </div>
                                         </div>
 
                                         <div className="space-y-3">
-                                            <label className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الرسالة" : "Diagnostic Text"} <span className="text-accent">*</span></label>
+                                            <label htmlFor="contact-message" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الرسالة" : "Message"} <span className="text-accent">*</span></label>
                                             <Textarea
+                                                id="contact-message"
                                                 required
                                                 rows={5}
                                                 value={form.message}
                                                 onChange={e => setForm({ ...form, message: e.target.value })}
                                                 placeholder={isAr ? "كيف يمكننا مساعدتك؟" : "Describe your project scale and goals..."}
-                                                className="bg-bg-primary border-2 border-border-color rounded-3xl min-h-[180px] p-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all resize-none"
+                                                className="bg-bg-primary border-2 border-border-color rounded-3xl min-h-[180px] p-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all resize-none"
                                             />
                                         </div>
 

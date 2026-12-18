@@ -19,31 +19,92 @@ import { toast } from "sonner"
 import { motion, AnimatePresence } from "framer-motion"
 import { Copy, Info } from "lucide-react"
 import { readPublicError } from "@/lib/shared/public-form-error"
+import { Input } from "@/components/ui/forms/input"
+import { Textarea } from "@/components/ui/forms/textarea"
+import { NativeSelect } from "@/components/ui/forms/native-select"
 
 const DEPOSIT_PERCENT = 30 // 30% deposit option
 
 function CheckoutContent() {
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
     const { data: session, status } = useSession()
     const router = useRouter()
     const searchParams = useSearchParams()
-    const { items, clearCart, totalPrice } = useCart()
+    const { items, clearCart, revalidateCart, totalPrice } = useCart()
 
-    // If buyNow query param is present it holds a JSON product for direct checkout
-    const buyNowParam = searchParams.get("buyNow")
-    let buyNowProduct: any = null
-    if (buyNowParam) {
+    // R1 (A2-01): Buy Now carries only the product id, the
+    // selected quantity, and an optional shipping city. The
+    // product itself is refetched, so the summary price, name,
+    // and stock are the live server values, never URL data a
+    // hand-edited link could change. The legacy buyNow JSON
+    // param is still accepted for its id and quantity only;
+    // every other field in it is ignored.
+    const buyNowIdParam = searchParams.get("buyNowId")
+    const legacyBuyNowParam = searchParams.get("buyNow")
+    let legacyBuyNow: any = null
+    if (!buyNowIdParam && legacyBuyNowParam) {
         try {
-            buyNowProduct = JSON.parse(decodeURIComponent(buyNowParam))
+            legacyBuyNow = JSON.parse(decodeURIComponent(legacyBuyNowParam))
         } catch {
-            buyNowProduct = null
+            legacyBuyNow = null
         }
     }
+    const buyNowId = buyNowIdParam || (legacyBuyNow?.id ? String(legacyBuyNow.id) : null)
+    const requestedQty = (() => {
+        const raw = searchParams.get("qty") ?? legacyBuyNow?.quantity
+        const parsed = Number(raw)
+        return Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, 100) : 1
+    })()
+    const buyNowCity = searchParams.get("city") || legacyBuyNow?.city || ""
+
+    const [buyNowProduct, setBuyNowProduct] = useState<any>(null)
+    const [buyNowState, setBuyNowState] = useState<"idle" | "loading" | "error" | "out">(
+        buyNowId ? "loading" : "idle"
+    )
+    const [buyNowQty, setBuyNowQty] = useState(requestedQty)
+    const [qtyCapped, setQtyCapped] = useState(false)
+
+    useEffect(() => {
+        if (!buyNowId) return
+        let cancelled = false
+        setBuyNowState("loading")
+        fetch(`/api/products/${encodeURIComponent(buyNowId)}`)
+            .then(async (res) => {
+                if (!res.ok) throw new Error("product load failed")
+                return res.json()
+            })
+            .then((product) => {
+                if (cancelled) return
+                const stock = typeof product?.stock === "number" ? product.stock : 0
+                if (!product?.id || stock <= 0) {
+                    setBuyNowProduct(product?.id ? product : null)
+                    setBuyNowState("out")
+                    return
+                }
+                setBuyNowProduct(product)
+                setBuyNowState("idle")
+                if (requestedQty > stock) {
+                    setBuyNowQty(stock)
+                    setQtyCapped(true)
+                } else {
+                    setBuyNowQty(requestedQty)
+                    setQtyCapped(false)
+                }
+            })
+            .catch(() => {
+                if (!cancelled) setBuyNowState("error")
+            })
+        return () => { cancelled = true }
+    }, [buyNowId, requestedQty])
 
     // Determine which items we are checking out
-    const checkoutItems = buyNowProduct ? [{ ...buyNowProduct, quantity: 1 }] : items
-    const orderTotal = buyNowProduct
-        ? (buyNowProduct.discountPrice || buyNowProduct.price)
+    const checkoutItems = buyNowId
+        ? (buyNowProduct && buyNowState === "idle" ? [{ ...buyNowProduct, quantity: buyNowQty }] : [])
+        : items
+    const orderTotal = buyNowId
+        ? (buyNowProduct && buyNowState === "idle"
+            ? (buyNowProduct.discountPrice || buyNowProduct.price) * buyNowQty
+            : 0)
         : totalPrice
 
     const [step, setStep] = useState<1 | 2 | 3>(1) // 1=Shipping, 2=Payment, 3=Confirm
@@ -75,23 +136,56 @@ function CheckoutContent() {
 
     const [zones, setZones] = useState<any[]>([])
     const [shippingFee, setShippingFee] = useState(0)
+    // R1 (A2-22 basics): a zones load failure is shown with a
+    // retry instead of an empty governorate list dead end.
+    const [zonesError, setZonesError] = useState(false)
+    const [zonesNonce, setZonesNonce] = useState(0)
+
+    // R2 (A2-22): Egyptian mobile validation. Arabic-Indic digits
+    // and +20 / 0020 prefixes are normalized before checking, so
+    // real numbers pass and placeholder text does not.
+    const normalizePhone = (value: string) =>
+        value
+            .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+            .replace(/[\s()-]/g, "")
+            .replace(/^\+20/, "0")
+            .replace(/^0020/, "0")
+    const isValidPhone = (value: string) =>
+        /^01[0125]\d{8}$/.test(normalizePhone(value))
+    const isValidTransactionId = (value: string) =>
+        /^[A-Za-z0-9-]{4,64}$/.test(value.trim())
+
+    // R2 (A2-23): cart lines are refreshed from the live
+    // catalogue before checkout totals are trusted.
+    const cartRevalidatedRef = useRef(false)
+    useEffect(() => {
+        if (buyNowId || cartRevalidatedRef.current || items.length === 0) return
+        cartRevalidatedRef.current = true
+        revalidateCart().then((result) => {
+            if (result.removed > 0) toast.error(t("common.item_unavailable"))
+            else if (result.changed) toast.info(t("common.price_changed"))
+        })
+    }, [buyNowId, items.length, revalidateCart, t])
 
     useEffect(() => {
         // Fetch shipping zones
+        setZonesError(false)
         fetch("/api/admin/shipping")
-            .then(res => res.json())
+            .then(async (res) => {
+                if (!res.ok) throw new Error("zones load failed")
+                return res.json()
+            })
             .then(data => {
+                if (!Array.isArray(data)) throw new Error("zones load failed")
                 const activeZones = data.filter((z: any) => z.isActive)
                 setZones(activeZones)
-                
-                // If city is already set (from session), calc its fee
-                if (shipping.city) {
-                    const zone = activeZones.find((z: any) => z.name === shipping.city)
-                    if (zone) setShippingFee(zone.price)
-                }
+                if (activeZones.length === 0) setZonesError(true)
             })
-            .catch(() => {})
-    }, [])
+            .catch(() => {
+                setZones([])
+                setZonesError(true)
+            })
+    }, [zonesNonce])
 
     useEffect(() => {
         const zone = zones.find(z => z.name === shipping.city)
@@ -108,10 +202,10 @@ function CheckoutContent() {
     useEffect(() => {
         let cityToSet = ""
 
-        // 1. Check buyNow product
-        if (buyNowProduct?.city) {
-            cityToSet = buyNowProduct.city
-        } 
+        // 1. Check the Buy Now shipping city, if one was chosen
+        if (buyNowCity) {
+            cityToSet = buyNowCity
+        }
         
         // 2. If not, check localStorage
         if (!cityToSet) {
@@ -124,37 +218,65 @@ function CheckoutContent() {
             cityToSet = user.governorate || ""
         }
 
-        if (session?.user) {
-            const user = session.user as any
-            setShipping(prev => {
-                const newName = user.name || ""
-                const newPhone = user.phone || ""
-                const newCity = cityToSet || prev.city
-                
-                // Only update if something actually changed to prevent loops
-                if (prev.name === newName && prev.phone === newPhone && prev.city === newCity) {
-                    return prev
-                }
-                
-                return {
-                    ...prev,
-                    name: newName,
-                    phone: newPhone,
-                    city: newCity,
-                }
-            })
-        } else if (cityToSet) {
-            setShipping(prev => {
-                if (prev.city === cityToSet) return prev
-                return { ...prev, city: cityToSet }
-            })
-        }
-    }, [status, session, buyNowParam]) // Use buyNowParam string instead of buyNowProduct object
+        // R2 (A2-22, A2-28): prefill fills empty fields only, so
+        // a session refresh never overwrites what the customer
+        // typed. A stored governorate (which may be a bilingual
+        // label from older registration) is resolved to the
+        // shipping zone name it belongs to.
+        const resolvedCity = (() => {
+            if (!cityToSet) return ""
+            const exact = zones.find(z => z.name === cityToSet)
+            if (exact) return exact.name
+            const lower = cityToSet.toLowerCase()
+            const match = zones.find(z =>
+                lower.includes(String(z.nameEn || "").toLowerCase()) ||
+                (z.nameAr && cityToSet.includes(z.nameAr)) ||
+                lower.includes(String(z.name || "").toLowerCase())
+            )
+            return match ? match.name : cityToSet
+        })()
+        const user = session?.user as any
+        setShipping(prev => {
+            const next = {
+                ...prev,
+                name: prev.name || user?.name || "",
+                phone: prev.phone || user?.phone || "",
+                city: prev.city || resolvedCity,
+            }
+            return next.name === prev.name &&
+                next.phone === prev.phone &&
+                next.city === prev.city
+                ? prev
+                : next
+        })
+    }, [status, session, buyNowCity, zones])
 
     if (status === "loading") {
         return (
             <div className="min-h-screen bg-background flex items-center justify-center">
                 <Loader2 className="w-10 h-10 animate-spin text-[#0066FF]" />
+            </div>
+        )
+    }
+
+    if (buyNowId && buyNowState === "loading" && !orderDone) {
+        return (
+            <div className="min-h-screen bg-background flex items-center justify-center" role="status">
+                <Loader2 className="w-10 h-10 animate-spin text-[#0066FF]" />
+            </div>
+        )
+    }
+
+    if (buyNowId && (buyNowState === "error" || buyNowState === "out") && !orderDone) {
+        return (
+            <div className="min-h-screen bg-background pt-32 text-center text-foreground px-4" role="alert">
+                <ShoppingCart className="w-16 h-16 text-muted-foreground/80 mx-auto mb-4" />
+                <h1 className="text-2xl font-bold mb-4">
+                    {buyNowState === "out"
+                        ? (lang === 'ar' ? 'نفذت كمية هذا المنتج' : 'This product is out of stock')
+                        : (lang === 'ar' ? 'تعذر تحميل المنتج' : 'Could not load this product')}
+                </h1>
+                <Link href="/store" className="text-[#0066FF] hover:underline">{lang === 'ar' ? 'العودة للمتجر' : 'Back to Store'}</Link>
             </div>
         )
     }
@@ -181,8 +303,18 @@ function CheckoutContent() {
             setStep(1)
             return
         }
-        if (needsTransferDetails && (!senderPhone || !transactionId)) {
-            toast.error(lang === 'ar' ? 'من فضلك أدخل رقم المحول منه ورقم العملية' : 'Please enter sender phone and transaction ID')
+        if (!isValidPhone(shipping.phone)) {
+            toast.error(t("common.invalid_phone"))
+            setStep(1)
+            return
+        }
+        if (needsTransferDetails && !isValidPhone(senderPhone)) {
+            toast.error(t("common.invalid_phone"))
+            setStep(2)
+            return
+        }
+        if (needsTransferDetails && !isValidTransactionId(transactionId)) {
+            toast.error(lang === 'ar' ? 'أدخل رقم عملية صحيح' : 'Enter a valid transaction ID')
             setStep(2)
             return
         }
@@ -215,7 +347,7 @@ function CheckoutContent() {
 
             if (res.ok) {
                 const order = await res.json()
-                if (!buyNowProduct) clearCart()
+                if (!buyNowId) clearCart()
                 setOrderDone(order.orderNumber)
             } else {
                 toast.error(
@@ -279,16 +411,16 @@ function CheckoutContent() {
                     </div>
 
                     <div className="flex flex-col gap-3">
-                        <Link href="/profile">
-                            <Button className="w-full h-12 rounded-2xl bg-[#0066FF] hover:bg-blue-500 font-bold">
+                        <Button asChild className="w-full h-12 rounded-2xl bg-[#0066FF] hover:bg-blue-500 font-bold">
+                            <Link href="/profile">
                                 {lang === 'ar' ? 'تتبع طلبك' : 'Track Your Order'}
-                            </Button>
-                        </Link>
-                        <Link href="/store">
-                            <Button variant="outline" className="w-full h-12 rounded-2xl border-border hover:bg-accent/30 text-foreground">
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline" className="w-full h-12 rounded-2xl border-border hover:bg-accent/30 text-foreground">
+                            <Link href="/store">
                                 {lang === 'ar' ? 'مواصلة التسوق' : 'Continue Shopping'}
-                            </Button>
-                        </Link>
+                            </Link>
+                        </Button>
                     </div>
                 </div>
             </div>
@@ -300,7 +432,7 @@ function CheckoutContent() {
             <div className="max-w-5xl mx-auto">
                 {/* Header */}
                 <div className="flex items-center gap-4 mb-10">
-                    <button onClick={() => router.back()} className="p-2 rounded-xl bg-secondary border border-border hover:bg-muted transition-all">
+                    <button type="button" aria-label={lang === 'ar' ? 'رجوع' : 'Back'} onClick={() => router.back()} className="min-h-10 min-w-10 flex items-center justify-center rounded-xl bg-secondary border border-border hover:bg-muted transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                         {lang === 'ar' ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
                     </button>
                     <div>
@@ -319,13 +451,16 @@ function CheckoutContent() {
                         { n: 3, label: lang === 'ar' ? 'التأكيد' : 'Confirm' },
                     ].map((s, i, arr) => (
                         <div key={s.n} className="flex items-center gap-2 flex-1">
-                            <div
+                            <button
+                                type="button"
+                                disabled={s.n >= step}
+                                aria-current={step === s.n ? "step" : undefined}
                                 onClick={() => { if (s.n < step) setStep(s.n as 1|2|3) }}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer flex-1 justify-center ${step === s.n ? ' shadow-[0_0_20px_rgba(0,102,255,0.3)]' : step > s.n ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-secondary text-muted-foreground border border-border'}`}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all flex-1 justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-default ${step === s.n ? ' shadow-[0_0_20px_rgba(0,102,255,0.3)]' : step > s.n ? 'bg-green-500/10 text-green-400 border border-green-500/20 cursor-pointer' : 'bg-secondary text-muted-foreground border border-border'}`}
                             >
                                 {step > s.n ? <CheckCircle className="w-4 h-4" /> : <span className="w-5 h-5 rounded-full border-2 border-current flex items-center justify-center text-xs">{s.n}</span>}
                                 <span className="hidden sm:block">{s.label}</span>
-                            </div>
+                            </button>
                             {i < arr.length - 1 && <ChevronRight className="w-4 h-4 text-muted-foreground/80 shrink-0" />}
                         </div>
                     ))}
@@ -345,60 +480,88 @@ function CheckoutContent() {
 
                                 <div className="grid sm:grid-cols-2 gap-4">
                                     {[
-                                        { key: 'name', label: lang === 'ar' ? 'الاسم الكامل' : 'Full Name', icon: User, type: 'text' },
-                                        { key: 'phone', label: lang === 'ar' ? 'رقم الهاتف' : 'Phone Number', icon: Phone, type: 'tel' },
+                                        { key: 'name', label: lang === 'ar' ? 'الاسم الكامل' : 'Full Name', icon: User, type: 'text', autoComplete: 'name' },
+                                        { key: 'phone', label: lang === 'ar' ? 'رقم الهاتف' : 'Phone Number', icon: Phone, type: 'tel', autoComplete: 'tel' },
                                     ].map(f => (
                                         <div key={f.key}>
-                                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">{f.label}</label>
+                                            <label htmlFor={`checkout-${f.key}`} className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">{f.label}</label>
                                             <div className="relative">
-                                                <f.icon className={`absolute top-1/2 -translate-y-1/2 ${lang === 'ar' ? 'right-4' : 'left-4'} w-4 h-4 text-muted-foreground`} />
-                                                <input
+                                                <f.icon aria-hidden="true" className="absolute top-1/2 -translate-y-1/2 inset-s-4 w-4 h-4 text-muted-foreground" />
+                                                <Input variant="bare"
+                                                    id={`checkout-${f.key}`}
                                                     type={f.type}
+                                                    autoComplete={f.autoComplete}
+                                                    dir={f.key === 'phone' ? 'ltr' : undefined}
+                                                    aria-invalid={f.key === 'phone' && shipping.phone.length > 0 && !isValidPhone(shipping.phone)}
+                                                    aria-describedby={f.key === 'phone' ? 'checkout-phone-error' : undefined}
                                                     value={(shipping as any)[f.key]}
                                                     onChange={e => setShipping(p => ({ ...p, [f.key]: e.target.value }))}
-                                                    className={`w-full bg-secondary border border-border rounded-xl h-12 ${lang === 'ar' ? 'pr-11 pl-4' : 'pl-11 pr-4'} text-sm text-foreground focus:outline-none focus:border-[#0066FF] transition-colors`}
+                                                    className="w-full bg-secondary border border-border rounded-xl h-12 ps-11 pe-4 text-sm text-foreground focus:border-[#0066FF] transition-colors"
                                                 />
                                             </div>
+                                            {f.key === 'phone' && shipping.phone.length > 0 && !isValidPhone(shipping.phone) && (
+                                                <p id="checkout-phone-error" role="alert" className="mt-1.5 text-xs text-red-400">
+                                                    {t("common.invalid_phone")}
+                                                </p>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
 
                                 <div>
-                                    <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
+                                    <label htmlFor="checkout-city" className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
                                         {lang === 'ar' ? 'المدينة / المحافظة' : 'City / Governorate'}
                                     </label>
                                     <div className="relative">
-                                        <Building2 className={`absolute top-1/2 -translate-y-1/2 ${lang === 'ar' ? 'right-4' : 'left-4'} w-4 h-4 text-muted-foreground`} />
-                                        <select
+                                        <Building2 aria-hidden="true" className="absolute top-1/2 -translate-y-1/2 inset-s-4 w-4 h-4 text-muted-foreground" />
+                                        <NativeSelect
+                                            id="checkout-city"
+                                            autoComplete="address-level1"
                                             value={shipping.city}
                                             onChange={e => setShipping(p => ({ ...p, city: e.target.value }))}
-                                            className={`w-full bg-secondary border border-border rounded-xl h-12 ${lang === 'ar' ? 'pr-11 pl-4' : 'pl-11 pr-4'} text-sm text-foreground focus:outline-none focus:border-[#0066FF] transition-colors appearance-none cursor-pointer`}
+                                            className="w-full bg-secondary border border-border rounded-xl h-12 ps-11 pe-4 text-sm text-foreground focus:border-[#0066FF] transition-colors appearance-none cursor-pointer"
                                         >
                                             <option value="" className="bg-card text-muted-foreground">{lang === 'ar' ? 'اختر المحافظة...' : 'Select Governorate...'}</option>
                                             {zones.map(z => (
                                                 <option key={z.name} value={z.name} className="bg-card text-foreground">
-                                                    {lang === 'ar' ? z.nameAr : z.nameEn} ({z.price} EGP)
+                                                    {lang === 'ar' ? z.nameAr : z.nameEn} ({z.price} {t("common.currency")})
                                                 </option>
                                             ))}
-                                            {!zones.length && (
+                                            {!zones.length && shipping.city && (
                                                 <option value={shipping.city} className="bg-card text-foreground">{shipping.city}</option>
                                             )}
-                                        </select>
+                                        </NativeSelect>
                                     </div>
+                                    {zonesError && (
+                                        <div className="mt-2 flex items-center gap-3" role="alert">
+                                            <p className="text-xs text-red-400">
+                                                {lang === 'ar' ? 'تعذر تحميل مناطق الشحن.' : 'Could not load shipping zones.'}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setZonesNonce(n => n + 1)}
+                                                className="text-xs font-bold text-[#0066FF] hover:underline"
+                                            >
+                                                {lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div>
-                                    <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
+                                    <label htmlFor="checkout-address" className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
                                         {lang === 'ar' ? 'عنوان التسليم التفصيلي' : 'Detailed Delivery Address'}
                                     </label>
                                     <div className="relative">
-                                        <MapPin className={`absolute top-3.5 ${lang === 'ar' ? 'right-4' : 'left-4'} w-4 h-4 text-muted-foreground`} />
-                                        <textarea
+                                        <MapPin aria-hidden="true" className="absolute top-3.5 inset-s-4 w-4 h-4 text-muted-foreground" />
+                                        <Textarea variant="bare"
+                                            id="checkout-address"
+                                            autoComplete="street-address"
                                             rows={3}
                                             value={shipping.address}
                                             onChange={e => setShipping(p => ({ ...p, address: e.target.value }))}
                                             placeholder={lang === 'ar' ? 'الشارع، رقم المبنى، الشقة، أي علامات مميزة...' : 'Street, building no., apartment, landmarks...'}
-                                            className={`w-full bg-secondary border border-border rounded-xl py-3 ${lang === 'ar' ? 'pr-11 pl-4' : 'pl-11 pr-4'} text-sm text-foreground focus:outline-none focus:border-[#0066FF] transition-colors resize-none`}
+                                            className="w-full bg-secondary border border-border rounded-xl py-3 ps-11 pe-4 text-sm text-foreground focus:border-[#0066FF] transition-colors resize-none"
                                         />
                                     </div>
                                 </div>
@@ -407,6 +570,10 @@ function CheckoutContent() {
                                     onClick={() => {
                                         if (!shipping.name || !shipping.phone || !shipping.address || !shipping.city) {
                                             toast.error(lang === 'ar' ? 'أكمل جميع الحقول المطلوبة' : 'Please fill all required fields')
+                                            return
+                                        }
+                                        if (!isValidPhone(shipping.phone)) {
+                                            toast.error(t("common.invalid_phone"))
                                             return
                                         }
                                         setStep(2)
@@ -427,7 +594,7 @@ function CheckoutContent() {
                                 </h2>
 
                                 {/* Payment Methods */}
-                                <div className="grid gap-3">
+                                <div className="grid gap-3" role="radiogroup" aria-label={lang === 'ar' ? 'طريقة الدفع' : 'Payment Method'}>
                                     {[
                                         {
                                             id: 'CASH_ON_DELIVERY',
@@ -453,6 +620,9 @@ function CheckoutContent() {
                                     ].map(m => (
                                         <button
                                             key={m.id}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={paymentMethod === m.id}
                                             onClick={() => {
                                                 setPaymentMethod(m.id as any);
                                                 if (m.id === 'CASH_ON_DELIVERY') setPaymentType("FULL");
@@ -483,36 +653,44 @@ function CheckoutContent() {
 
                                         {/* Sender phone */}
                                         <div>
-                                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
+                                            <label htmlFor="checkout-sender-phone" className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
                                                 {lang === 'ar' ? 'رقم الهاتف المحوَّل منه *' : 'Sender Phone Number *'}
                                             </label>
                                             <div className="relative">
-                                                <Phone className={`absolute top-1/2 -translate-y-1/2 ${lang === 'ar' ? 'right-4' : 'left-4'} w-4 h-4 text-muted-foreground`} />
-                                                <input
+                                                <Phone aria-hidden="true" className="absolute top-1/2 -translate-y-1/2 inset-s-4 w-4 h-4 text-muted-foreground" />
+                                                <Input variant="bare"
+                                                    id="checkout-sender-phone"
                                                     type="tel"
+                                                    autoComplete="tel"
+                                                    dir="ltr"
+                                                    aria-invalid={senderPhone.length > 0 && !isValidPhone(senderPhone)}
                                                     required
                                                     value={senderPhone}
                                                     onChange={e => setSenderPhone(e.target.value)}
                                                     placeholder={lang === 'ar' ? 'مثال: 01001234567' : 'e.g. 01001234567'}
-                                                    className={`w-full bg-secondary border ${senderPhone ? 'border-green-500/50' : 'border-border'} rounded-xl h-12 ${lang === 'ar' ? 'pr-11 pl-4' : 'pl-11 pr-4'} text-sm text-foreground focus:outline-none focus:border-[#0066FF] transition-colors`}
+                                                    className={`w-full bg-secondary border ${senderPhone && isValidPhone(senderPhone) ? 'border-green-500/50' : 'border-border'} rounded-xl h-12 ps-11 pe-4 text-sm text-foreground focus:border-[#0066FF] transition-colors`}
                                                 />
                                             </div>
                                         </div>
 
                                         {/* Transaction ID */}
                                         <div>
-                                            <label className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
+                                            <label htmlFor="checkout-transaction-id" className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2 block">
                                                 {lang === 'ar' ? 'رقم العملية / كود التحويل *' : 'Transaction ID / Reference Code *'}
                                             </label>
                                             <div className="relative">
-                                                <Hash className={`absolute top-1/2 -translate-y-1/2 ${lang === 'ar' ? 'right-4' : 'left-4'} w-4 h-4 text-muted-foreground`} />
-                                                <input
+                                                <Hash aria-hidden="true" className="absolute top-1/2 -translate-y-1/2 inset-s-4 w-4 h-4 text-muted-foreground" />
+                                                <Input variant="bare"
+                                                    id="checkout-transaction-id"
                                                     type="text"
+                                                    autoComplete="off"
+                                                    dir="ltr"
+                                                    aria-invalid={transactionId.length > 0 && !isValidTransactionId(transactionId)}
                                                     required
                                                     value={transactionId}
                                                     onChange={e => setTransactionId(e.target.value)}
                                                     placeholder={lang === 'ar' ? 'أدخل رقم العملية أو كود التأكيد' : 'Enter transaction ID or confirmation code'}
-                                                    className={`w-full bg-secondary border ${transactionId ? 'border-green-500/50' : 'border-border'} rounded-xl h-12 ${lang === 'ar' ? 'pr-11 pl-4' : 'pl-11 pr-4'} text-sm text-foreground focus:outline-none focus:border-[#0066FF] transition-colors`}
+                                                    className={`w-full bg-secondary border ${transactionId && isValidTransactionId(transactionId) ? 'border-green-500/50' : 'border-border'} rounded-xl h-12 ps-11 pe-4 text-sm text-foreground focus:border-[#0066FF] transition-colors`}
                                                 />
                                             </div>
                                         </div>
@@ -524,8 +702,11 @@ function CheckoutContent() {
                                         <h3 className="text-sm font-bold text-muted-foreground mb-3 uppercase tracking-widest">
                                             {lang === 'ar' ? 'نوع الدفع' : 'Payment Amount'}
                                         </h3>
-                                        <div className="grid grid-cols-2 gap-3">
+                                        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={lang === 'ar' ? 'نوع الدفع' : 'Payment Amount'}>
                                             <button
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={paymentType === "FULL"}
                                                 onClick={() => setPaymentType("FULL")}
                                                 className={`p-4 rounded-2xl border text-start transition-all ${paymentType === "FULL" ? 'bg-[#0066FF]/10 border-[#0066FF]' : 'bg-secondary border-border hover:border-border/80'}`}
                                             >
@@ -539,6 +720,9 @@ function CheckoutContent() {
                                             </button>
 
                                             <button
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={paymentType === "DEPOSIT"}
                                                 onClick={() => setPaymentType("DEPOSIT")}
                                                 className={`p-4 rounded-2xl border text-start transition-all ${paymentType === "DEPOSIT" ? 'bg-[#0066FF]/10 border-[#0066FF]' : 'bg-secondary border-border hover:border-border/80'}`}
                                             >
@@ -547,7 +731,7 @@ function CheckoutContent() {
                                                     {lang === 'ar' ? `عربون ${DEPOSIT_PERCENT}%` : `${DEPOSIT_PERCENT}% Deposit`}
                                                 </p>
                                                 <p className="text-[10px] text-muted-foreground/80 mt-0.5">
-                                                    {lang === 'ar' ? `والباقي ${remainingAmount} ج.م عند الاستلام` : `${remainingAmount} EGP on delivery`}
+                                                    {lang === 'ar' ? `والباقي ${remainingAmount} ج.م عند الاستلام` : `${remainingAmount} ${t("common.currency")} on delivery`}
                                                 </p>
                                             </button>
                                         </div>
@@ -560,8 +744,12 @@ function CheckoutContent() {
                                     </Button>
                                     <Button
                                         onClick={() => {
-                                            if (needsTransferDetails && (!senderPhone || !transactionId)) {
-                                                toast.error(lang === 'ar' ? 'أدخل رقم المحول منه ورقم العملية أولاً' : 'Enter sender phone and transaction ID first')
+                                            if (needsTransferDetails && !isValidPhone(senderPhone)) {
+                                                toast.error(t("common.invalid_phone"))
+                                                return
+                                            }
+                                            if (needsTransferDetails && !isValidTransactionId(transactionId)) {
+                                                toast.error(lang === 'ar' ? 'أدخل رقم عملية صحيح' : 'Enter a valid transaction ID')
                                                 return
                                             }
                                             setStep(3)
@@ -602,7 +790,7 @@ function CheckoutContent() {
                                     <div className="grid sm:grid-cols-2 gap-2 text-sm">
                                         <div><span className="text-muted-foreground">{lang === 'ar' ? 'الطريقة: ' : 'Method: '}</span><span className="text-foreground font-bold">{paymentMethod.replace(/_/g, " ")}</span></div>
                                         <div><span className="text-muted-foreground">{lang === 'ar' ? 'النوع: ' : 'Type: '}</span><span className="text-foreground font-bold">{paymentType === "FULL" ? (lang === 'ar' ? 'دفع كامل' : 'Full Payment') : (lang === 'ar' ? 'عربون' : 'Deposit')}</span></div>
-                                        <div><span className="text-muted-foreground">{lang === 'ar' ? 'المدفوع الآن: ' : 'Paying Now: '}</span><span className="text-[#0066FF] font-black">{paidAmount.toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}</span></div>
+                                        <div><span className="text-muted-foreground">{paymentMethod === 'CASH_ON_DELIVERY' && paymentType === 'FULL' ? (lang === 'ar' ? 'المستحق عند الاستلام: ' : 'Due on Delivery: ') : (lang === 'ar' ? 'المدفوع الآن: ' : 'Paying Now: ')}</span><span className="text-[#0066FF] font-black">{paidAmount.toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}</span></div>
                                         {paymentType === "DEPOSIT" && (
                                             <div><span className="text-muted-foreground">{lang === 'ar' ? 'على الاستلام: ' : 'On Delivery: '}</span><span className="text-yellow-400 font-black">{remainingAmount.toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}</span></div>
                                         )}
@@ -633,14 +821,21 @@ function CheckoutContent() {
                                     {lang === 'ar' ? 'ملخص الطلب' : 'Order Summary'}
                                 </h2>
 
-                                <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                                {qtyCapped && (
+                                    <p className="text-xs text-yellow-500" role="status">
+                                        {lang === 'ar'
+                                            ? `الكمية المتاحة ${buyNowQty} فقط، تم تعديل الكمية المطلوبة.`
+                                            : `Only ${buyNowQty} in stock, so the quantity was adjusted.`}
+                                    </p>
+                                )}
+                                <div className="space-y-3 max-h-72 overflow-y-auto pe-1">
                                     {checkoutItems.map((item: any) => {
                                         const itemPrice = item.discountPrice || item.price
                                         const name = lang === 'ar' ? (item.nameAr || item.name) : item.name
                                         return (
                                             <div key={item.id} className="flex gap-3 items-center">
                                                 <div className="relative w-14 h-14 rounded-xl bg-secondary overflow-hidden shrink-0">
-                                                    <Image src={item.image || "/placeholder.svg"} alt={name} fill className="object-cover" />
+                                                    <Image src={item.image || "/placeholder.svg"} alt={name} fill sizes="56px" onError={(e) => { e.currentTarget.src = "/placeholder.svg" }} className="object-cover" />
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <p className="text-sm font-medium text-foreground truncate">{name}</p>
@@ -662,18 +857,20 @@ function CheckoutContent() {
                                     <div className="flex justify-between text-muted-foreground">
                                         <span>{lang === 'ar' ? 'الشحن' : 'Shipping'}</span>
                                          <span className={shippingFee > 0 ? "text-[#0066FF] font-bold" : "text-green-400 font-bold"}>
-                                             {shippingFee > 0 ? `${shippingFee.toFixed(2)} ${lang === 'ar' ? 'ج.م' : 'EGP'}` : (lang === 'ar' ? 'مجاني' : 'Free')}
+                                             {!shipping.city
+                                                 ? (lang === 'ar' ? 'يُحسب بعد اختيار المحافظة' : 'Calculated after city selection')
+                                                 : shippingFee > 0 ? `${shippingFee.toFixed(2)} ${lang === 'ar' ? 'ج.م' : 'EGP'}` : (lang === 'ar' ? 'مجاني' : 'Free')}
                                          </span>
                                     </div>
                                     <div className="h-px bg-muted my-1" />
                                      <div className="flex justify-between font-black text-base">
-                                         <span className="text-foreground/80">{lang === 'ar' ? 'المدفوع الآن' : 'Pay Now'}</span>
+                                         <span className="text-foreground/80">{paymentMethod === 'CASH_ON_DELIVERY' && paymentType === 'FULL' ? (lang === 'ar' ? 'المستحق عند الاستلام' : 'Due on Delivery') : (lang === 'ar' ? 'المدفوع الآن' : 'Pay Now')}</span>
                                          <span className="text-[#0066FF]">{paidAmount.toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                                      </div>
                                     {paymentType === "DEPOSIT" && (
                                         <div className="flex justify-between text-sm">
                                             <span className="text-muted-foreground">{lang === 'ar' ? 'على الاستلام' : 'On Delivery'}</span>
-                                            <span className="text-yellow-400 font-bold">{remainingAmount.toFixed(2)} EGP</span>
+                                            <span className="text-yellow-400 font-bold">{remainingAmount.toFixed(2)} {t("common.currency")}</span>
                                         </div>
                                     )}
                                 </div>
@@ -713,7 +910,9 @@ function CheckoutContent() {
                                                 <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] mb-2">{lang === 'ar' ? 'رقم التحويل' : 'Transfer Number'}</p>
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-xl font-black text-foreground tracking-tighter">+20 10 61441530</span>
-                                                    <button 
+                                                    <button
+                                                        type="button"
+                                                        aria-label={lang === 'ar' ? 'نسخ رقم التحويل' : 'Copy transfer number'}
                                                         onClick={() => {
                                                             navigator.clipboard.writeText("01061441530");
                                                             toast.success(lang === 'ar' ? 'تم نسخ الرقم!' : 'Number copied!');

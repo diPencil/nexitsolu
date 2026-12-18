@@ -1,0 +1,214 @@
+en 200
+en dark 1440 [
+  32.5,
+  62,
+  [
+    216,
+    '116px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  1440,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en dark 1280 [
+  32.5,
+  62,
+  [
+    172,
+    '113.906px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  1280,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en dark 1024 [
+  32.5,
+  68,
+  [
+    118,
+    '96px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  1024,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en dark 768 [
+  32.5,
+  68,
+  [
+    88,
+    '76.7969px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  768,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en dark 390 [
+  32.5,
+  68,
+  [
+    45,
+    '39px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  390,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en dark 360 [
+  32.5,
+  68,
+  [
+    34,
+    '28.7969px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  360,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en dark 320 [
+  49,
+  68,
+  [
+    30,
+    '25.5938px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark'
+  ],
+  0,
+  0,
+  320,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en light 1440 [
+  32.5,
+  62,
+  [
+    216,
+    '116px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  1440,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en light 1280 [
+  32.5,
+  62,
+  [
+    172,
+    '113.906px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  1280,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en light 1024 [
+  32.5,
+  68,
+  [
+    118,
+    '96px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  1024,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en light 768 [
+  32.5,
+  68,
+  [
+    88,
+    '76.7969px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  768,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en light 390 [
+  32.5,
+  68,
+  [
+    45,
+    '39px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  390,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en light 360 [
+  32.5,
+  68,
+  [
+    34,
+    '28.7969px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  360,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+en light 320 [
+  49,
+  68,
+  [
+    30,
+    '25.5938px',
+    'en',
+    '__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis light'
+  ],
+  0,
+  0,
+  320,
+  'url("http://127.0.0.1:3000/nav-curve.svg")'
+]
+ar 200
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForSelector: Timeout 75000ms exceeded.
+Call log:
+  - waiting for locator('.public-nav button[title]') to be visible
+
+    at [stdin]:10:9 {
+  log: [
+    "  - waiting for locator('.public-nav button[title]') to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

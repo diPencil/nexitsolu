@@ -1,0 +1,5 @@
+check-ui-controls: raw <input>/<select>/<textarea> outside components/ui
+[WARN] components\chat\nexbot-ai.tsx: input=1
+TOTAL: 1 raw controls in 1 files (input=1)
+These are legacy-debt warnings unless introduced by the current task; see docs/DESIGN_SYSTEM.md form controls contract.
+RESULT: PASS (warnings reported above)

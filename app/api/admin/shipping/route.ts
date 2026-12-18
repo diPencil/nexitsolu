@@ -82,13 +82,21 @@ export async function GET(req: Request) {
         const pagination = parsePagination(searchParams)
         if (!pagination.ok) return pagination.response
         const { search } = pagination.params
-        const where = search
-            ? { OR: [
-                  { name: { contains: search } },
-                  { nameAr: { contains: search } },
-                  { nameEn: { contains: search } },
-              ] }
-            : {}
+        // R2 (B2-19): this read is public for checkout, so anyone
+        // who is not an admin sees active zones only. Admins keep
+        // the full list, including inactive zones they manage.
+        const auth = await requireAdmin()
+        const isAdmin = auth.ok
+        const where = {
+            ...(isAdmin ? {} : { isActive: true }),
+            ...(search
+                ? { OR: [
+                      { name: { contains: search } },
+                      { nameAr: { contains: search } },
+                      { nameEn: { contains: search } },
+                  ] }
+                : {}),
+        }
         const [zones, total] = await Promise.all([
             prisma.shippingZone.findMany({
                 where,

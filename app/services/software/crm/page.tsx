@@ -57,8 +57,8 @@ export default function CRMPage() {
                 <div className="relative aspect-video rounded-3xl overflow-hidden bg-secondary border border-border group">
                     <Image
                         src="/services/software/Customer-Relationship-Management-(CRM).jpg"
-                        alt="CRM Systems"
-                        fill
+                        alt={t("services_pages.software.crm_details.hero_title")}
+                        fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                         className="object-cover opacity-60 group-hover:scale-105 transition-transform duration-1000 group-hover:opacity-100"
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-background via-transparent to-transparent z-10" />

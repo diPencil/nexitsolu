@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
 import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
 import { requireAdmin } from "@/lib/shared/require-admin";
+import { collectedSubscriptionRevenue } from "@/lib/subscriptions/subscription-payments";
+import { suspectedDuplicatePaidInvoices } from "@/lib/shared/revenue-dedupe";
 
 export async function GET() {
     try {
@@ -79,8 +81,10 @@ export async function GET() {
             // review): COLLECTED only. Paid amount on non-cancelled
             // orders, plus PAID invoices that are not linked to an order
             // (a linked invoice would double count the order payment),
-            // plus subscription amounts (manual activation is the paid
-            // record; there is no separate payment flag). Booked gross
+            // plus recorded subscription payments (R1, C2-01:
+            // initial, renewal, and reactivation payments from the
+            // payment ledger, with a legacy baseline for older
+            // subscriptions). Booked gross
             // is reported separately and never mixed into revenue.
             prisma.order.aggregate({
                 _sum: { paidAmount: true },
@@ -107,16 +111,18 @@ export async function GET() {
             prisma.subscription.count({
                 where: { status: "ACTIVE", endDate: { lte: new Date() } },
             }),
-            prisma.subscription.aggregate({
-                _sum: { amount: true },
-                where: { status: { in: ["ACTIVE", "ENDED"] } },
-            }),
+            collectedSubscriptionRevenue(),
         ]);
 
         const round2 = (n: number) => Math.round(n * 100) / 100;
+        // R3 (C2-02): suspected double-count warning only. The
+        // collected definition above is unchanged until the
+        // owner decides; the dashboard shows this warning so an
+        // unlinked invoice for an order sale gets linked.
+        const duplicateWarning = await suspectedDuplicatePaidInvoices();
         const revenueOrdersCollected = round2(collectedOrders._sum.paidAmount ?? 0);
         const revenueInvoicesPaid = round2(paidInvoices._sum.amount ?? 0);
-        const revenueSubscriptions = round2(subscriptions._sum.amount ?? 0);
+        const revenueSubscriptions = round2(subscriptions);
         const stats = {
             totalRevenue: round2(
                 revenueOrdersCollected + revenueInvoicesPaid + revenueSubscriptions
@@ -150,6 +156,7 @@ export async function GET() {
             totalSuppliers: supplierCount,
             totalPurchases: purchaseCount,
             totalInternalExpenses: internalExpenseCount,
+            revenueDuplicateWarning: duplicateWarning,
         };
 
         const topUsers = await prisma.user.findMany({

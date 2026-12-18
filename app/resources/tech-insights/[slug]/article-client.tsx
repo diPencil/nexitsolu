@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import { ArticleContent } from "../articles-data"
 import { NexBotAI } from "@/components/chat/nexbot-ai"
+import { toast } from "sonner"
 
 interface ArticleClientProps {
     article: ArticleContent;
@@ -25,8 +26,26 @@ interface ArticleClientProps {
 }
 
 export default function ArticleClient({ article, relatedArticles }: ArticleClientProps) {
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
     const isAr = lang === "ar"
+
+    const sharePage = async () => {
+        const url = window.location.href
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: document.title, url })
+            } catch {
+                // Share sheet dismissed by the visitor.
+            }
+            return
+        }
+        try {
+            await navigator.clipboard.writeText(url)
+            toast.success(t("common.copied"))
+        } catch {
+            toast.error(t("common.copy_failed"))
+        }
+    }
 
     return (
         <main dir={isAr ? "rtl" : "ltr"} className="bg-background min-h-screen text-foreground">
@@ -44,7 +63,7 @@ export default function ArticleClient({ article, relatedArticles }: ArticleClien
                             <Image
                                 src={article.image}
                                 alt={isAr ? article.title_ar : article.title_en}
-                                fill
+                                fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                                 className="object-cover"
                                 priority
                             />
@@ -195,11 +214,21 @@ export default function ArticleClient({ article, relatedArticles }: ArticleClien
                                 <div className="flex items-center gap-6">
                                     <span className="text-muted-foreground font-black uppercase tracking-tighter text-xs">{isAr ? "شارك المعرفة:" : "SHARE KNOWLEDGE:"}</span>
                                     <div className="flex gap-3">
-                                        {[Share2, BookOpen].map((Icon, i) => (
-                                            <button key={i} className="w-12 h-12 rounded-xl bg-white/5 border border-border flex items-center justify-center hover:bg-[#0066FF] hover:border-[#0066FF] hover:-translate-y-1 transition-all group">
-                                                <Icon className="w-5 h-5 text-muted-foreground/70 group-hover:text-primary-foreground" />
-                                            </button>
-                                        ))}
+                                        <button
+                                            type="button"
+                                            aria-label={t("common.share_message")}
+                                            onClick={sharePage}
+                                            className="w-12 h-12 rounded-xl bg-white/5 border border-border flex items-center justify-center hover:bg-[#0066FF] hover:border-[#0066FF] hover:-translate-y-1 transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                        >
+                                            <Share2 className="w-5 h-5 text-muted-foreground/70 group-hover:text-primary-foreground" />
+                                        </button>
+                                        <Link
+                                            href="/resources/tech-insights"
+                                            aria-label={isAr ? "كل المقالات" : "All articles"}
+                                            className="w-12 h-12 rounded-xl bg-white/5 border border-border flex items-center justify-center hover:bg-[#0066FF] hover:border-[#0066FF] hover:-translate-y-1 transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                        >
+                                            <BookOpen className="w-5 h-5 text-muted-foreground/70 group-hover:text-primary-foreground" />
+                                        </Link>
                                     </div>
                                 </div>
                                 <Link
@@ -241,7 +270,7 @@ export default function ArticleClient({ article, relatedArticles }: ArticleClien
                                     <Image
                                         src={rel.image}
                                         alt={isAr ? rel.title_ar : rel.title_en}
-                                        fill
+                                        fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
                                         className="object-cover group-hover:scale-110 transition-transform duration-700 opacity-60 group-hover:opacity-100"
                                     />
                                 </div>

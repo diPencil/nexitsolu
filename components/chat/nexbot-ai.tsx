@@ -18,13 +18,21 @@ export function NexBotAI() {
             { id: 'services', label: 'خدماتنا', message: 'ماهي الخدمات التي تقدمها نكست؟' },
             { id: 'it_accelerators', label: 'تحسين تقني', message: 'أريد معرفة المزيد عن IT Accelerators' },
             { id: 'managed_it', label: 'الدعم المدار', message: 'أخبرني عن خدمات الدعم المدار (Managed IT)' },
-            { id: 'contact', label: 'التواصل', message: 'كيف يمكنني التواصل معكم؟' }
+            { id: 'contact', label: 'التواصل', message: 'كيف يمكنني التواصل معكم؟' },
+            { id: 'order', label: 'اطلب خدمة', message: 'ازاي اطلب خدمة؟' },
+            { id: 'hosting', label: 'الاستضافة', message: 'ما هي خطط الاستضافة والأسعار؟' },
+            { id: 'store', label: 'المتجر', message: 'ماذا يبيع متجر نكست؟' },
+            { id: 'subscription', label: 'الاشتراكات', message: 'ما هي اشتراكات نكست وكيف أجدد؟' }
         ]
         : [
             { id: 'services', label: 'Our Services', message: 'What services does Nexit offer?' },
             { id: 'it_accelerators', label: 'IT Accelerators', message: 'Tell me about IT Accelerators' },
             { id: 'managed_it', label: 'Managed IT', message: 'Tell me about Managed IT services' },
-            { id: 'support', label: 'Support', message: 'How can I contact support?' }
+            { id: 'support', label: 'Support', message: 'How can I contact support?' },
+            { id: 'order', label: 'Order a service', message: 'How do I order a service?' },
+            { id: 'hosting', label: 'Hosting', message: 'What are the hosting plans and prices?' },
+            { id: 'store', label: 'Store', message: 'What does the NexIT store sell?' },
+            { id: 'subscription', label: 'Subscriptions', message: 'What are NexIT subscriptions and how do I renew?' }
         ]
 
     const phrases = lang === "ar"

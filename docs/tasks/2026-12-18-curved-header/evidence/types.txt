@@ -1,0 +1,6 @@
+components/profile/profile-dashboard-client.tsx(104,28): error TS2367: This comparison appears to be unintentional because the types 'ProfileDashboardSection' and '"overview"' have no overlap.
+components/profile/profile-dashboard-client.tsx(278,23): error TS2345: Argument of type 'any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type 'any[]' is not assignable to type 'never[]'.
+    Type 'any' is not assignable to type 'never'.
+components/sections/tools.tsx(72,10): error TS2304: Cannot find name 'Tools'.
+tsc exit 2
