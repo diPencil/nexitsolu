@@ -1,0 +1,180 @@
+en services/managed-it
+[
+  1440,
+  1440,
+  1280,
+  387,
+  96,
+  undefined,
+  undefined,
+  'Managed IT Experts\nFor Global Scale',
+  'ltr'
+]
+[
+  360,
+  360,
+  328,
+  613,
+  95,
+  undefined,
+  undefined,
+  'Managed IT Experts\nFor Global Scale',
+  'ltr'
+]
+[
+  768,
+  768,
+  720,
+  354,
+  94,
+  undefined,
+  undefined,
+  'Managed IT Experts\nFor Global Scale',
+  'ltr'
+]
+[
+  1024,
+  1024,
+  976,
+  363,
+  93,
+  undefined,
+  undefined,
+  'Managed IT Experts\nFor Global Scale',
+  'ltr'
+]
+[
+  320,
+  320,
+  288,
+  601,
+  139,
+  undefined,
+  undefined,
+  'Managed IT Experts\nFor Global Scale',
+  'ltr'
+]
+en contact
+[
+  1440,
+  1440,
+  662,
+  476,
+  0,
+  44,
+  96,
+  "Let's build\nyour digital future",
+  'ltr'
+]
+[
+  360,
+  360,
+  328,
+  612,
+  0,
+  44,
+  96,
+  "Let's build\nyour digital future",
+  'ltr'
+]
+[
+  768,
+  768,
+  720,
+  468,
+  0,
+  44,
+  96,
+  "Let's build\nyour digital future",
+  'ltr'
+]
+[
+  1024,
+  1024,
+  557,
+  476,
+  0,
+  44,
+  96,
+  "Let's build\nyour digital future",
+  'ltr'
+]
+[
+  320,
+  320,
+  288,
+  612,
+  0,
+  44,
+  96,
+  "Let's build\nyour digital future",
+  'ltr'
+]
+ar services/managed-it
+[
+  1440,
+  1440,
+  1280,
+  423,
+  111,
+  undefined,
+  undefined,
+  'إدارة خبراء الـ IT\nللتوسـع العالمي',
+  'rtl'
+]
+[
+  360,
+  360,
+  328,
+  462,
+  145,
+  undefined,
+  undefined,
+  'إدارة خبراء الـ IT\nللتوسـع العالمي',
+  'rtl'
+]
+[
+  768,
+  768,
+  720,
+  378,
+  187,
+  undefined,
+  undefined,
+  'إدارة خبراء الـ IT\nللتوسـع العالمي',
+  'rtl'
+]
+[
+  1024,
+  1024,
+  976,
+  393,
+  231,
+  undefined,
+  undefined,
+  'إدارة خبراء الـ IT\nللتوسـع العالمي',
+  'rtl'
+]
+[
+  320,
+  320,
+  288,
+  447,
+  269,
+  undefined,
+  undefined,
+  'إدارة خبراء الـ IT\nللتوسـع العالمي',
+  'rtl'
+]
+ar contact
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForFunction: Timeout 40000ms exceeded.
+    at [stdin]:18:9 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

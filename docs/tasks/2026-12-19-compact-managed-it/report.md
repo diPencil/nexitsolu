@@ -1,0 +1,8 @@
+# Compact Managed IT request delivery
+
+Updated app/services/managed-it/managed-it-client.tsx. Reduced spacing, heading and icon sizes in the request flow and advantages, removed minimum content height and adjusted the preceding card to fit small screens. On phones the form comes first and the back control retains its accessible name as an icon. No role, submission or validation changes.
+
+Edge Playwright used a guest session fixture, local compiled layout JS from disk and disabled hot reload in the browser. See browser.txt and final.txt for viewport and document widths, panel dimensions, step title, horizontal overflow and direction. Tested English dark and Arabic light. Initial checks included 320, 360, 768, 1024 and 1440px. Verified disabled Next before selection, selected a service and hybrid model, navigated to scheduling and company data, checked disabled submission with missing fields and returned to scheduling. No request sent. Authenticated variants and success state were inspected only. Long input examples can truncate at 320px, while field labels remain visible.
+
+python docs/scripts/verify-project.py passed. python docs/scripts/check-ui-controls.py passed with the existing NexBot input warning. node node_modules/typescript/bin/tsc --noEmit --pretty false retained only the existing TS2367 in profile-dashboard-client.tsx line 115. No deployment.
+After the mobile back button change, the English run passed and the Arabic run timed out before the form appeared. The Arabic repeat using the local compiled page chunk and an empty session object passed all steps. See rtl.txt.

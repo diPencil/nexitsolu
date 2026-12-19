@@ -569,3 +569,12 @@ credentials when closing them.
 
 ### 2026-12-19, Account theme and notifications
 - Improved profile light mode, moved the bell into the account header and reduced the content gap. [Report and evidence](tasks/2026-12-19-profile-theme-header/report.md).
+
+### 2026-12-19, Compact service order form
+- Reduced form and introductory spacing on the quotation request page. [Report and evidence](tasks/2026-12-19-compact-quotation/report.md).
+
+### 2026-12-19, Compact Managed IT request
+- Reduced the footprint of all four steps and the adjacent service benefits. [Report and evidence](tasks/2026-12-19-compact-managed-it/report.md).
+
+### 2026-12-19, Managed IT introduction and compact contact
+- Matched the store hero treatment and reduced contact form spacing. [Report and evidence](tasks/2026-12-19-managed-hero-contact/report.md).

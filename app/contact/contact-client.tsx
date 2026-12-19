@@ -17,6 +17,9 @@ import { readPublicError } from "@/lib/shared/public-form-error"
 import { WhatsAppIcon } from "@/components/layout/whatsapp-icon"
 
 
+const CONTACT_FIELD =
+    "w-full min-w-0 bg-bg-primary border border-border-color rounded-xl px-3 py-2 text-base sm:text-sm font-medium placeholder:text-text-secondary focus:border-accent focus:ring-2 focus:ring-accent/20 transition-colors"
+
 export default function ContactPage() {
     const { lang, t } = useLanguage()
     const isAr = lang === "ar"
@@ -115,7 +118,7 @@ export default function ContactPage() {
             />
 
             {/* Tactical Contact Hub */}
-            <PageSection className="pb-32!">
+            <PageSection className="pb-12!">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 md:gap-10 pt-16">
                     {contactInfo.map((item, i) => (
                         <motion.div
@@ -162,130 +165,132 @@ export default function ContactPage() {
             </PageSection>
 
             {/* Strategic Information Split */}
-            <PageSection className="bg-bg-secondary/30 border-y border-border-color py-40!" columns={2}>
-                 {/* Communication Side */}
-                 <div className="flex flex-col justify-center order-2 lg:order-1 lg:pe-24 space-y-12">
-                    <motion.div
-                        initial={{ opacity: 0, x: -20 }}
-                        whileInView={{ opacity: 1, x: 0 }}
-                        viewport={{ once: true }}
-                    >
-                        <h2 className="text-4xl md:text-6xl font-black text-text-primary mb-12 tracking-tighter leading-[0.95] uppercase">
-                            {lang === "ar" ? "دعنا نبني " : "Let's build "}<br/>
-                            <span className="text-accent">{lang === "ar" ? "مستقبلك الرقمي" : "your digital future"}</span>
-                        </h2>
-                        <p className="text-xl md:text-2xl text-text-secondary leading-relaxed mb-16 max-w-2xl font-medium opacity-80">
-                            {lang === "ar"
-                                ? "فريق نكسيت يضم خبراء متخصصين مستعدون للإجابة على كل أسئلتك وتقديم أفضل الحلول التقنية المناسبة لمشروعك."
-                                : "The Nexit engine is manned by domain specialists ready to decode your technical requirements and deploy the optimal enterprise-grade solutions."}
-                        </p>
+            <PageSection className="bg-bg-secondary/30 border-y border-border-color py-10! sm:py-14! px-4! sm:px-6!">
+                <div className="mx-auto grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
+                     {/* Communication Side */}
+                     <div className="min-w-0 order-2 lg:order-1">
+                        <motion.div
+                            initial={{ opacity: 0, x: -20 }}
+                            whileInView={{ opacity: 1, x: 0 }}
+                            viewport={{ once: true }}
+                        >
+                            <h2 className="text-3xl sm:text-4xl xl:text-5xl font-bold text-text-primary mb-3 ltr:tracking-tight leading-tight">
+                                {lang === "ar" ? "دعنا نبني " : "Let's build "}<br/>
+                                <span className="text-accent">{lang === "ar" ? "مستقبلك الرقمي" : "your digital future"}</span>
+                            </h2>
+                            <p className="text-sm sm:text-base text-text-secondary leading-relaxed mb-6 max-w-xl">
+                                {lang === "ar"
+                                    ? "فريق نكسيت يضم خبراء متخصصين مستعدون للإجابة على كل أسئلتك وتقديم أفضل الحلول التقنية المناسبة لمشروعك."
+                                    : "The Nexit engine is manned by domain specialists ready to decode your technical requirements and deploy the optimal enterprise-grade solutions."}
+                            </p>
 
-                        <div className="space-y-6">
-                            {[
-                                { icon: Mail, label: lang === 'ar' ? "أرسل بريداً إلكترونياً" : "Direct Transmission", val: "info@nexitsolu.com", href: "mailto:info@nexitsolu.com" },
-                                { icon: MessageSquare, label: lang === 'ar' ? "تواصل عبر واتساب" : "WhatsApp Priority", val: "+201031620990", href: "https://wa.me/201031620990" }
-                            ].map((action, idx) => (
-                                <Link key={idx} href={action.href} className="group/action block">
-                                    <div className="flex items-center gap-6 p-8 rounded-4xl bg-bg-primary border-2 border-border-color group-hover/action:border-accent transition-all duration-700">
-                                        <div className="w-14 h-14 rounded-2xl bg-accent/5 flex items-center justify-center text-accent group-hover/action:bg-accent group-hover/action:text-white transition-all duration-700">
-                                            <action.icon className="w-6 h-6" />
-                                        </div>
-                                        <div className="flex flex-col">
-                                            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-text-secondary opacity-60">{action.label}</span>
-                                            <span className="text-xl font-black text-text-primary tracking-tighter" dir="ltr">{action.val}</span>
-                                        </div>
-                                        <ArrowUpRight className="ms-auto w-6 h-6 text-text-secondary opacity-20 group-hover/action:text-accent group-hover/action:opacity-100 group-hover/action:translate-x-1 group-hover/action:-translate-y-1 transition-all" />
-                                    </div>
-                                </Link>
-                            ))}
-                        </div>
-                    </motion.div>
-                </div>
-
-                {/* Secure Form Side */}
-                <div className="relative order-1 lg:order-2">
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        whileInView={{ opacity: 1, scale: 1 }}
-                        viewport={{ once: true }}
-                    >
-                        <Card className="p-10 md:p-14 lg:p-16 border-2 border-border-color bg-bg-secondary/40 backdrop-blur-3xl shadow-4xl relative overflow-hidden rounded-[4rem] group ring-8 ring-bg-primary/50">
-                            <div className="absolute top-0 right-0 w-80 h-80 bg-accent/5 rounded-full blur-[120px] pointer-events-none" />
-                            
-                            {sent ? (
-                                <div role="status" className="text-center py-24 space-y-10 flex flex-col items-center">
-                                    <motion.div 
-                                        initial={{ scale: 0.5, opacity: 0 }}
-                                        animate={{ scale: 1, opacity: 1 }}
-                                        className="w-32 h-32 bg-emerald-500/10 rounded-[2.5rem] flex items-center justify-center mx-auto border-2 border-emerald-500/20 shadow-4xl relative"
-                                    >
-                                        <Send className="w-16 h-16 text-emerald-500 relative z-10" />
-                                    </motion.div>
-                                    <div className="space-y-4">
-                                        <h3 className="text-4xl font-black text-text-primary tracking-tighter uppercase">
-                                            {isAr ? "تم الإرسال بنجاح!" : "Signal Locked!"}
-                                        </h3>
-                                        <p className="text-text-secondary text-xl font-medium max-w-sm mx-auto leading-relaxed">
-                                            {isAr ? "سيتواصل معك فريقنا في أقرب وقت ممكن." : "Your data has been successfully transmitted. A consultant will reach out shortly."}
-                                        </p>
-                                    </div>
-                                    <Button onClick={() => setSent(false)} className="bg-accent text-white rounded-2xl px-12 py-8 font-black text-sm uppercase tracking-widest">
-                                        {isAr ? "إرسال رسالة أخرى" : "New Transmission"}
-                                    </Button>
-                                </div>
-                            ) : (
-                                <>
-                                    <div className="mb-14 space-y-4">
-                                        <span className="text-accent text-[10px] font-black tracking-[0.4em] uppercase">{isAr ? "تواصل معي" : "Secure Inbound Channel"}</span>
-                                        <h2 className="text-4xl lg:text-5xl font-black text-text-primary tracking-tighter uppercase leading-none">
-                                            {isAr ? "أرسل رسالة" : "Send Intel"}
-                                        </h2>
-                                    </div>
-
-                                    <form id="contact-form" onSubmit={handleSubmit} className="space-y-8 relative z-10 scroll-mt-32">
-                                        <div className="grid md:grid-cols-2 gap-8">
-                                            <div className="space-y-3">
-                                                <label htmlFor="contact-name" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الاسم" : "Full Name"} <span className="text-accent">*</span></label>
-                                                <Input id="contact-name" autoComplete="name" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={isAr ? "اسمك الكامل" : "Your full name"} className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all" />
+                            <div className="space-y-3">
+                                {[
+                                    { icon: Mail, label: lang === 'ar' ? "أرسل بريداً إلكترونياً" : "Direct Transmission", val: "info@nexitsolu.com", href: "mailto:info@nexitsolu.com" },
+                                    { icon: MessageSquare, label: lang === 'ar' ? "تواصل عبر واتساب" : "WhatsApp Priority", val: "+201031620990", href: "https://wa.me/201031620990" }
+                                ].map((action, idx) => (
+                                    <Link key={idx} href={action.href} className="group/action block">
+                                        <div className="flex items-center gap-3 p-3 sm:p-4 rounded-2xl bg-bg-primary border border-border-color group-hover/action:border-accent transition-all duration-700">
+                                            <div className="size-10 shrink-0 rounded-xl bg-accent/5 flex items-center justify-center text-accent group-hover/action:bg-accent group-hover/action:text-white transition-all duration-700">
+                                                <action.icon className="size-5" />
                                             </div>
-                                            <div className="space-y-3">
-                                                <label htmlFor="contact-email" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "البريد الإلكتروني" : "Email"} <span className="text-accent">*</span></label>
-                                                <Input id="contact-email" autoComplete="email" required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder={isAr ? "بريدك الإلكتروني" : "you@example.com"} className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all" />
+                                            <div className="flex flex-col">
+                                                <span className="text-xs font-medium text-text-secondary">{action.label}</span>
+                                                <span className="text-sm sm:text-base font-semibold text-text-primary" dir="ltr">{action.val}</span>
                                             </div>
+                                            <ArrowUpRight className="ms-auto size-4 text-text-secondary rtl:-scale-x-100 group-hover/action:text-accent group-hover/action:opacity-100 group-hover/action:translate-x-1 group-hover/action:-translate-y-1 transition-all" />
                                         </div>
-                                        
-                                        <div className="grid md:grid-cols-2 gap-8">
-                                            <div className="space-y-3">
-                                                <label htmlFor="contact-phone" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{t("common.phone")}</label>
-                                                <Input id="contact-phone" autoComplete="tel" type="tel" dir="ltr" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+20 1xx xxx xxxx" className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all text-start" />
-                                            </div>
-                                            <div className="space-y-3">
-                                                <label htmlFor="contact-subject" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الموضوع" : "Subject"}</label>
-                                                <Input id="contact-subject" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder={isAr ? "موضوع رسالتك" : "What is this about?"} className="bg-bg-primary border-2 border-border-color rounded-2xl h-16 px-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all" />
-                                            </div>
-                                        </div>
+                                    </Link>
+                                ))}
+                            </div>
+                        </motion.div>
+                    </div>
 
-                                        <div className="space-y-3">
-                                            <label htmlFor="contact-message" className="text-[10px] font-black text-text-secondary uppercase tracking-[0.2em] px-2">{isAr ? "الرسالة" : "Message"} <span className="text-accent">*</span></label>
-                                            <Textarea
-                                                id="contact-message"
-                                                required
-                                                rows={5}
-                                                value={form.message}
-                                                onChange={e => setForm({ ...form, message: e.target.value })}
-                                                placeholder={isAr ? "كيف يمكننا مساعدتك؟" : "Describe your project scale and goals..."}
-                                                className="bg-bg-primary border-2 border-border-color rounded-3xl min-h-[180px] p-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 transition-all resize-none"
-                                            />
-                                        </div>
+                    {/* Secure Form Side */}
+                    <div className="relative min-w-0 order-1 lg:order-2">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            whileInView={{ opacity: 1, scale: 1 }}
+                            viewport={{ once: true }}
+                        >
+                            <Card className="gap-5 p-4 sm:p-6 lg:p-7 border-border-color bg-card shadow-lg relative overflow-hidden rounded-2xl sm:rounded-3xl">
+                                <div className="absolute top-0 right-0 w-80 h-80 bg-accent/5 rounded-full blur-[120px] pointer-events-none" />
 
-                                        <Button disabled={submitting} type="submit" className="w-full bg-accent hover:bg-accent/90 text-white rounded-3xl py-10 text-sm font-black uppercase tracking-[0.4em] transition-all shadow-4xl group disabled:opacity-50 active:scale-[0.98]">
-                                            {submitting ? (isAr ? "جاري الإرسال..." : "Transmitting...") : (isAr ? "إرسال الرسالة" : "Blast Transmission")}
+                                {sent ? (
+                                    <div role="status" className="text-center py-6 space-y-5 flex flex-col items-center">
+                                        <motion.div
+                                            initial={{ scale: 0.5, opacity: 0 }}
+                                            animate={{ scale: 1, opacity: 1 }}
+                                            className="size-16 bg-emerald-500/10 rounded-2xl flex items-center justify-center mx-auto border-2 border-emerald-500/20 shadow-4xl relative"
+                                        >
+                                            <Send className="size-8 text-emerald-500 relative z-10" />
+                                        </motion.div>
+                                        <div className="space-y-4">
+                                            <h3 className="text-2xl font-bold text-text-primary">
+                                                {isAr ? "تم الإرسال بنجاح!" : "Signal Locked!"}
+                                            </h3>
+                                            <p className="text-text-secondary text-base max-w-sm mx-auto leading-relaxed">
+                                                {isAr ? "سيتواصل معك فريقنا في أقرب وقت ممكن." : "Your data has been successfully transmitted. A consultant will reach out shortly."}
+                                            </p>
+                                        </div>
+                                        <Button onClick={() => setSent(false)}>
+                                            {isAr ? "إرسال رسالة أخرى" : "New Transmission"}
                                         </Button>
-                                    </form>
-                                </>
-                            )}
-                        </Card>
-                    </motion.div>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div className="space-y-1">
+                                            <span className="text-accent text-xs font-semibold ltr:tracking-wide">{isAr ? "تواصل معي" : "Secure Inbound Channel"}</span>
+                                            <h2 className="text-xl sm:text-2xl font-bold text-text-primary ltr:tracking-tight">
+                                                {isAr ? "أرسل رسالة" : "Send Intel"}
+                                            </h2>
+                                        </div>
+
+                                        <form id="contact-form" onSubmit={handleSubmit} className="space-y-4 relative z-10 scroll-mt-32">
+                                            <div className="grid sm:grid-cols-2 gap-4">
+                                                <div className="min-w-0 space-y-1.5">
+                                                    <label htmlFor="contact-name" className="block text-xs font-semibold text-text-primary">{isAr ? "الاسم" : "Full Name"} <span className="text-accent">*</span></label>
+                                                    <Input id="contact-name" autoComplete="name" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={isAr ? "اسمك الكامل" : "Your full name"} className={`${CONTACT_FIELD} h-11`} />
+                                                </div>
+                                                <div className="min-w-0 space-y-1.5">
+                                                    <label htmlFor="contact-email" className="block text-xs font-semibold text-text-primary">{isAr ? "البريد الإلكتروني" : "Email"} <span className="text-accent">*</span></label>
+                                                    <Input id="contact-email" autoComplete="email" required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder={isAr ? "بريدك الإلكتروني" : "you@example.com"} className={`${CONTACT_FIELD} h-11`} />
+                                                </div>
+                                            </div>
+
+                                            <div className="grid sm:grid-cols-2 gap-4">
+                                                <div className="min-w-0 space-y-1.5">
+                                                    <label htmlFor="contact-phone" className="block text-xs font-semibold text-text-primary">{t("common.phone")}</label>
+                                                    <Input id="contact-phone" autoComplete="tel" type="tel" dir="ltr" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+20 1xx xxx xxxx" className={`${CONTACT_FIELD} h-11 text-start`} />
+                                                </div>
+                                                <div className="min-w-0 space-y-1.5">
+                                                    <label htmlFor="contact-subject" className="block text-xs font-semibold text-text-primary">{isAr ? "الموضوع" : "Subject"}</label>
+                                                    <Input id="contact-subject" value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} placeholder={isAr ? "موضوع رسالتك" : "What is this about?"} className={`${CONTACT_FIELD} h-11`} />
+                                                </div>
+                                            </div>
+
+                                            <div className="min-w-0 space-y-1.5">
+                                                <label htmlFor="contact-message" className="block text-xs font-semibold text-text-primary">{isAr ? "الرسالة" : "Message"} <span className="text-accent">*</span></label>
+                                                <Textarea
+                                                    id="contact-message"
+                                                    required
+                                                    rows={3}
+                                                    value={form.message}
+                                                    onChange={e => setForm({ ...form, message: e.target.value })}
+                                                    placeholder={isAr ? "كيف يمكننا مساعدتك؟" : "Describe your project scale and goals..."}
+                                                    className={`${CONTACT_FIELD} block min-h-24 resize-y`}
+                                                />
+                                            </div>
+
+                                            <Button disabled={submitting} type="submit" className="w-full">
+                                                {submitting ? (isAr ? "جاري الإرسال..." : "Transmitting...") : (isAr ? "إرسال الرسالة" : "Blast Transmission")}
+                                            </Button>
+                                        </form>
+                                    </>
+                                )}
+                            </Card>
+                        </motion.div>
+                    </div>
                 </div>
             </PageSection>
 

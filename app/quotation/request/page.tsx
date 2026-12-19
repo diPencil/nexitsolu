@@ -32,10 +32,11 @@ import { NexBotAI } from "@/components/chat/nexbot-ai"
 import { readPublicError } from "@/lib/shared/public-form-error"
 import { SERVICE_CATEGORIES, findService } from "@/lib/shared/service-catalog"
 
-const FIELD_CLASS =
-    "w-full bg-bg-primary border-2 border-border-color rounded-2xl px-6 py-5 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all placeholder:text-text-secondary/30 h-20"
+const CONTROL_CLASS =
+    "w-full min-w-0 rounded-xl border border-border-color bg-bg-primary px-3 py-2 text-base sm:text-sm font-medium placeholder:text-text-secondary focus:border-accent focus:ring-2 focus:ring-accent/20 outline-none transition-colors"
+const FIELD_CLASS = `${CONTROL_CLASS} h-11`
 const LABEL_CLASS =
-    "text-xs font-black text-text-secondary uppercase tracking-[0.2em] px-2 flex items-center gap-3"
+    "flex items-center gap-2 text-xs font-semibold text-text-primary ltr:tracking-wide"
 
 function QuotationRequestForm() {
     const { lang, t } = useLanguage()
@@ -195,25 +196,25 @@ function QuotationRequestForm() {
     }
 
     return (
-        <main dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-screen bg-bg-primary pt-40 pb-32 px-6 text-text-primary relative overflow-hidden">
+        <main dir={lang === "ar" ? "rtl" : "ltr"} className="min-h-screen bg-bg-primary pt-20 sm:pt-24 pb-20 px-4 sm:px-6 text-text-primary relative overflow-hidden">
             <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/5 rounded-full blur-[160px] pointer-events-none" />
             <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-purple-600/5 rounded-full blur-[140px] pointer-events-none" />
 
-            <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-20 items-stretch relative z-10">
-                <div className="lg:col-span-12 xl:col-span-5 flex flex-col justify-center space-y-12">
+            <div className="max-w-6xl mx-auto grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6 lg:gap-10 items-center relative z-10">
+                <div className="min-w-0 space-y-5 lg:space-y-8">
                     <motion.div
                         initial={{ opacity: 0, x: -30 }}
                         animate={{ opacity: 1, x: 0 }}
                     >
-                        <h1 className="text-5xl md:text-7xl font-black tracking-tighter text-text-primary mt-6 leading-[0.95] mb-10">
+                        <h1 className="text-3xl sm:text-4xl xl:text-5xl font-bold ltr:tracking-tight text-text-primary leading-tight mb-3">
                             {t("service_order.form.title_prefix")}{" "}
                             <span className="text-accent">{t("service_order.form.title_accent")}</span>
                         </h1>
-                        <p className="text-text-secondary text-xl md:text-2xl leading-relaxed max-w-xl font-medium opacity-80">
+                        <p className="text-text-secondary text-sm sm:text-base leading-relaxed max-w-xl">
                             {t("service_order.form.subtitle")}
                         </p>
                         {selectedService && (
-                            <p className="mt-8 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-accent/10 border border-accent/20 text-accent font-black">
+                            <p className="mt-4 inline-flex max-w-full items-center gap-2 px-3 py-1.5 rounded-xl bg-accent/10 border border-accent/20 text-sm font-semibold wrap-anywhere">
                                 <PackageCheck className="w-5 h-5" />
                                 {t("service_order.form.selected_service")}: {t(selectedService.labelKey)}
                                 {formData.plan ? ` (${formData.plan})` : ""}
@@ -221,7 +222,7 @@ function QuotationRequestForm() {
                         )}
                     </motion.div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 lg:gap-3">
                         {SERVICE_CATEGORIES.slice(0, 4).map((category, i) => (
                             <motion.div
                                 key={category.slug}
@@ -230,12 +231,12 @@ function QuotationRequestForm() {
                                 transition={{ delay: i * 0.1 }}
                             >
                                 <Link href={category.href}>
-                                    <Card className="p-6 md:p-8 bg-bg-secondary/30 border-border-color hover:border-accent/40 transition-all duration-500 group backdrop-blur-sm">
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 rounded-xl bg-bg-primary border border-border-color flex items-center justify-center group-hover:bg-accent group-hover:text-white transition-all">
-                                                {i % 2 === 0 ? <Globe className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
+                                    <Card className="h-full justify-center p-2 sm:p-3 bg-bg-secondary/30 border-border-color hover:border-accent/40 transition-all duration-500 group backdrop-blur-sm">
+                                        <div className="flex items-center gap-2">
+                                            <div className="size-7 shrink-0 rounded-lg bg-bg-primary border border-border-color flex items-center justify-center group-hover:bg-accent group-hover:text-white transition-all">
+                                                {i % 2 === 0 ? <Globe className="size-4" /> : <ShieldCheck className="size-4" />}
                                             </div>
-                                            <span className="font-black text-xs md:text-sm text-text-primary uppercase tracking-widest leading-tight">
+                                            <span className="font-semibold text-xs sm:text-sm text-text-primary leading-snug">
                                                 {t(category.labelKey)}
                                             </span>
                                         </div>
@@ -250,19 +251,19 @@ function QuotationRequestForm() {
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.8, ease: "circOut" }}
-                    className="lg:col-span-12 xl:col-span-7"
+                    className="min-w-0"
                 >
-                    <Card className="p-10 md:p-14 lg:p-16 border-border-color bg-bg-secondary/40 backdrop-blur-3xl rounded-[3rem] shadow-4xl relative overflow-hidden">
-                        <div className="mb-14">
-                            <h2 className="text-3xl md:text-4xl font-black tracking-tighter text-text-primary uppercase">
+                    <Card className="gap-5 p-4 sm:p-6 lg:p-7 border-border-color bg-bg-secondary/40 backdrop-blur-3xl rounded-2xl sm:rounded-3xl shadow-lg relative overflow-hidden">
+                        <div>
+                            <h2 className="text-xl sm:text-2xl font-bold ltr:tracking-tight text-text-primary">
                                 {t("service_order.form.heading")}
                             </h2>
-                            <p className="text-text-secondary font-medium mt-3 opacity-70">
+                            <p className="text-text-secondary text-sm mt-1">
                                 {t("service_order.form.heading_hint")}
                             </p>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-10" noValidate>
+                        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
                             {/* Honeypot: hidden from people, filled only by bots. */}
                             <div className="hidden" aria-hidden="true">
                                 <label htmlFor="quotation-website">Website</label>
@@ -277,8 +278,8 @@ function QuotationRequestForm() {
                                 />
                             </div>
 
-                            <div className="grid md:grid-cols-2 gap-8">
-                                <div className="space-y-3">
+                            <div className="grid sm:grid-cols-2 gap-4">
+                                <div className="min-w-0 space-y-1.5">
                                     <label htmlFor="quotation-name" className={LABEL_CLASS}>
                                         <User className="w-3.5 h-3.5 text-accent" /> {t("service_order.form.name")}
                                     </label>
@@ -294,7 +295,7 @@ function QuotationRequestForm() {
                                         placeholder={t("service_order.form.name_placeholder")}
                                     />
                                 </div>
-                                <div className="space-y-3">
+                                <div className="min-w-0 space-y-1.5">
                                     <label htmlFor="quotation-email" className={LABEL_CLASS}>
                                         <Mail className="w-3.5 h-3.5 text-accent" /> {t("service_order.form.email")}
                                     </label>
@@ -313,8 +314,8 @@ function QuotationRequestForm() {
                                 </div>
                             </div>
 
-                            <div className="grid md:grid-cols-2 gap-8">
-                                <div className="space-y-3">
+                            <div className="grid sm:grid-cols-2 gap-4">
+                                <div className="min-w-0 space-y-1.5">
                                     <label htmlFor="quotation-phone" className={LABEL_CLASS}>
                                         <Phone className="w-3.5 h-3.5 text-accent" /> {t("service_order.form.phone")}
                                     </label>
@@ -330,7 +331,7 @@ function QuotationRequestForm() {
                                         placeholder={t("service_order.form.phone_placeholder")}
                                     />
                                 </div>
-                                <div className="space-y-3">
+                                <div className="min-w-0 space-y-1.5">
                                     <label htmlFor="quotation-company" className={LABEL_CLASS}>
                                         <Building2 className="w-3.5 h-3.5 text-accent" /> {t("service_order.form.company")}
                                     </label>
@@ -347,7 +348,7 @@ function QuotationRequestForm() {
                                 </div>
                             </div>
 
-                            <div className="space-y-3">
+                            <div className="min-w-0 space-y-1.5">
                                 <label htmlFor="quotation-service" className={LABEL_CLASS}>
                                     <Search className="w-3.5 h-3.5 text-accent" /> {t("service_order.form.service")}
                                 </label>
@@ -376,7 +377,7 @@ function QuotationRequestForm() {
                             </div>
 
                             {formData.plan && (
-                                <div className="space-y-3">
+                                <div className="min-w-0 space-y-1.5">
                                     <label htmlFor="quotation-plan" className={LABEL_CLASS}>
                                         <PackageCheck className="w-3.5 h-3.5 text-accent" /> {t("service_order.form.plan")}
                                     </label>
@@ -391,8 +392,8 @@ function QuotationRequestForm() {
                                 </div>
                             )}
 
-                            <div className="grid md:grid-cols-2 gap-8">
-                                <div className="space-y-3">
+                            <div className="grid sm:grid-cols-2 gap-4">
+                                <div className="min-w-0 space-y-1.5">
                                     <label htmlFor="quotation-budget" className={LABEL_CLASS}>
                                         <Wallet className="w-3.5 h-3.5 text-accent" /> {t("service_order.form.budget")}
                                     </label>
@@ -406,7 +407,7 @@ function QuotationRequestForm() {
                                         placeholder={t("service_order.form.budget_placeholder")}
                                     />
                                 </div>
-                                <div className="space-y-3">
+                                <div className="min-w-0 space-y-1.5">
                                     <label htmlFor="quotation-timeline" className={LABEL_CLASS}>
                                         <CalendarClock className="w-3.5 h-3.5 text-accent" /> {t("service_order.form.timeline")}
                                     </label>
@@ -422,7 +423,7 @@ function QuotationRequestForm() {
                                 </div>
                             </div>
 
-                            <div className="space-y-3">
+                            <div className="min-w-0 space-y-1.5">
                                 <label htmlFor="quotation-message" className={LABEL_CLASS}>
                                     <MessageSquare className="w-3.5 h-3.5 text-accent" /> {t("service_order.form.message")}
                                 </label>
@@ -432,7 +433,7 @@ function QuotationRequestForm() {
                                     required
                                     value={formData.message}
                                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                                    className="w-full bg-bg-primary border-2 border-border-color rounded-3xl px-8 py-6 text-lg font-bold focus:border-accent focus:ring-4 focus:ring-accent/10 outline-none transition-all placeholder:text-text-secondary/30 min-h-[200px] resize-none"
+                                    className={`${CONTROL_CLASS} block min-h-24 resize-y`}
                                     placeholder={t("service_order.form.message_placeholder")}
                                 />
                             </div>
@@ -446,13 +447,13 @@ function QuotationRequestForm() {
                             <button
                                 type="submit"
                                 disabled={isLoading}
-                                className="nexit-primary nexit-primary-lg w-full flex disabled:opacity-50 group"
+                                className="nexit-primary w-full flex disabled:opacity-50 group"
                             >
-                                {isLoading && <Loader2 className="w-6 h-6 animate-spin" />}
+                                {isLoading && <Loader2 className="size-4 animate-spin" />}
                                 {isLoading ? t("service_order.form.submitting") : t("service_order.form.submit")}
                             </button>
 
-                            <p className="text-[10px] text-text-secondary text-center uppercase font-black tracking-[0.2em] opacity-50">
+                            <p className="text-xs text-text-secondary text-center">
                                 {t("service_order.form.privacy_note")}
                             </p>
                         </form>

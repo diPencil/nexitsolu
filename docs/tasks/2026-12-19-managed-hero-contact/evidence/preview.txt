@@ -1,0 +1,26 @@
+en services/managed-it
+[
+  1440,
+  1440,
+  1280,
+  387,
+  96,
+  undefined,
+  undefined,
+  'Managed IT Experts\nFor Global Scale',
+  'ltr'
+]
+initial scroll 0
+en contact
+[
+  1440,
+  1440,
+  662,
+  476,
+  0,
+  44,
+  96,
+  "Let's build\nyour digital future",
+  'ltr'
+]
+initial scroll 844

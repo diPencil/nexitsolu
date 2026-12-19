@@ -1,0 +1,8 @@
+ar loaded
+NexIT Solutions | Innovative Software & System Integration Skip to main content
+SYSTEM STATUS: ONLI
+[ 1440, 1440, 'rtl', 667, 672, 44, 96, 665, 665, 'digital/motion' ]
+[ 360, 360, 'rtl', 328, 910, 44, 96, 326, 326, 'digital/motion' ]
+[ 768, 768, 'rtl', 720, 664, 44, 96, 718, 718, 'digital/motion' ]
+[ 1024, 1024, 'rtl', 562, 672, 44, 96, 560, 560, 'digital/motion' ]
+[ 320, 320, 'rtl', 288, 910, 44, 96, 286, 286, 'digital/motion' ]

@@ -1,0 +1,7 @@
+# Managed IT hero and compact contact delivery
+
+Updated the intro in app/services/managed-it/managed-it-client.tsx using the store width, corner radius, animated blue lighting, typography and compact account treatment. Allowed for a two-line heading with less vertical padding and a shield motif. Preserved account role destinations and the separate request flow. In app/contact/contact-client.tsx reduced the contact section, direct contact links, form spacing, message field and success panel, keeping the handler and field bindings.
+
+Local Edge Playwright used a simulated English dark admin and Arabic light guest, local compiled JS and disabled hot reload. Widths 320, 360, 768, 1024 and 1440. Measurements in browser.txt, preview.txt and rtl.txt include viewport, document width, card dimensions, internal scroll excess, field heights, heading and direction. Decorative glow layers extend inside clipped cards. Document width matched viewport. At 1440 the English hero measured 1280 by 387px and contact card 662 by 476px. Arabic contact initially timed out waiting for Lenis and passed on repeat waiting for RTL. No real sign-in or message submission. The existing floating chat greeting can obscure content until dismissed or scrolled.
+
+python docs/scripts/verify-project.py passed. python docs/scripts/check-ui-controls.py passed with the existing NexBot input warning. node node_modules/typescript/bin/tsc --noEmit --pretty false retained the existing profile-dashboard-client.tsx TS2367 line 115. No deployment.

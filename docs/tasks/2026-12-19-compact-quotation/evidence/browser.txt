@@ -1,0 +1,18 @@
+en loaded
+[ 1440, 1440, 'ltr', 667, 672, 44, 96, 665, 665, 'digital/motion' ]
+[ 360, 360, 'ltr', 328, 926, 44, 96, 326, 326, 'digital/motion' ]
+[ 768, 768, 'ltr', 720, 664, 44, 96, 718, 718, 'digital/motion' ]
+[ 1024, 1024, 'ltr', 562, 692, 44, 96, 560, 560, 'digital/motion' ]
+[ 320, 320, 'ltr', 288, 946, 44, 96, 286, 286, 'digital/motion' ]
+ar loaded
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForFunction: Timeout 40000ms exceeded.
+    at [stdin]:12:9 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

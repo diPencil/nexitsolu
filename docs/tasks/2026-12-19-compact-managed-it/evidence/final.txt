@@ -1,0 +1,26 @@
+en loaded
+[ 1440, 1440, 727, 472, 'Service Scope', 0, 'ltr' ]
+[ 360, 360, 328, 636, 'Service Scope', 0, 'ltr' ]
+[ 360, 360, 328, 526, 'Support Model', 0, 'ltr' ]
+[ 360, 360, 328, 520, 'Scheduling', 0, 'ltr' ]
+[ 320, 320, 288, 603, 'Company Data', 0, 'ltr' ]
+[ 360, 360, 328, 603, 'Company Data', 0, 'ltr' ]
+[ 1440, 1440, 727, 455, 'Company Data', 0, 'ltr' ]
+back Scheduling
+ar loaded
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+locator.waitFor: Timeout 50000ms exceeded.
+Call log:
+  - waiting for locator('#request-form').locator('button[class*="group/next"]') to be visible
+
+    at [stdin]:14:12 {
+  log: [
+    `  - waiting for locator('#request-form').locator('button[class*="group/next"]') to be visible`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0
