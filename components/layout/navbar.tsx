@@ -56,19 +56,19 @@ export function Navbar() {
   
   if (pathname?.startsWith('/profile')) {
       return (
-          <nav className="fixed top-0 left-0 w-full z-50 bg-background/50 backdrop-blur-3xl border-b border-border h-20 flex items-center px-6">
+          <nav className="profile-nav w-full bg-background/95 backdrop-blur-xl border-b border-border h-16 md:h-20 flex items-center px-3 sm:px-6">
               <div className="max-w-[1600px] mx-auto w-full flex justify-between items-center">
                   <Link href="/">
                       <Image src="/nexit-logo.png" alt="Nexit Logo" width={110} height={26} className="h-6 w-auto object-contain dark:hidden" />
                       <Image src="/nexitlogo.png" alt="Nexit Logo" width={110} height={26} className="h-6 w-auto object-contain hidden dark:block" />
                   </Link>
-                  <div className="flex items-center gap-4">
-                      <SettingsMenu />
-                      
-                      <Link href="/store" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors bg-accent/50 hover:bg-accent px-4 py-2.5 rounded-xl border border-border">
+                  <div className="flex items-center gap-1 sm:gap-3">
+                      <Link href="/store" aria-label={t("nav.back_to_store")} className="flex h-10 min-w-10 items-center justify-center gap-2 text-sm text-foreground transition-colors bg-card hover:bg-muted sm:px-4 rounded-full border border-border">
                           <ShoppingBag className="w-4 h-4" />
                           <span className="hidden sm:inline">{t("nav.back_to_store")}</span>
                       </Link>
+                      <SettingsMenu />
+                      <div id="profile-notification-slot" className="empty:hidden" />
                   </div>
               </div>
           </nav>

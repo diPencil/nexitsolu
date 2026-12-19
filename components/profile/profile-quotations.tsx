@@ -70,11 +70,11 @@ const STATUS_STYLES: Record<string, string> = {
     SENT: "bg-blue-500/10 text-blue-400 border-blue-500/20",
     APPROVED: "bg-green-500/10 text-green-500 border-green-500/20",
     REJECTED: "bg-red-500/10 text-red-500 border-red-500/20",
-    EXPIRED: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
+    EXPIRED: "bg-zinc-500/10 text-muted-foreground border-zinc-500/20",
     REVIEWED: "bg-blue-500/10 text-blue-400 border-blue-500/20",
     QUOTED: "bg-purple-500/10 text-purple-400 border-purple-500/20",
     CONVERTED: "bg-green-500/10 text-green-500 border-green-500/20",
-    CLOSED: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20",
+    CLOSED: "bg-zinc-500/10 text-muted-foreground border-zinc-500/20",
 }
 
 export function ProfileQuotations() {
@@ -176,7 +176,7 @@ export function ProfileQuotations() {
 
     if (loading) {
         return (
-            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-10 flex items-center justify-center min-h-[300px]">
+            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-10 flex items-center justify-center min-h-[300px]">
                 <Loader2 className="w-8 h-8 animate-spin text-[#0066FF]" />
                 <span className="sr-only">{t("profile_quotations.loading")}</span>
             </div>
@@ -184,7 +184,7 @@ export function ProfileQuotations() {
     }
 
     return (
-        <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
+        <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
             <h2 className="text-xl md:text-2xl font-bold mb-2 flex items-center gap-2 md:gap-3">
                 <div className="p-2 rounded-xl bg-[#0066FF]/10 shrink-0">
                     <FileText className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF]" />
@@ -217,9 +217,9 @@ export function ProfileQuotations() {
                 {t("profile_quotations.my_quotations")}
             </h3>
             {quotations.length === 0 ? (
-                <div className="text-center py-10 md:py-14 border border-dashed border-white/5 rounded-2xl md:rounded-3xl bg-white/2 mb-8">
+                <div className="text-center py-10 md:py-14 border border-dashed border-border dark:border-white/5 rounded-2xl md:rounded-3xl bg-foreground/2 mb-8">
                     <FileText className="w-14 h-14 text-foreground/50 mx-auto mb-4 opacity-20" />
-                    <h4 className="text-white font-bold text-lg mb-1">
+                    <h4 className="text-foreground font-bold text-lg mb-1">
                         {t("profile_quotations.empty_quotations")}
                     </h4>
                     <p className="text-muted-foreground text-sm px-4">
@@ -248,7 +248,7 @@ export function ProfileQuotations() {
                                         <span className="text-[10px] font-black text-[#0066FF] uppercase tracking-widest block mb-1">
                                             {t("profile_quotations.quotation")}
                                         </span>
-                                        <h4 className="text-white font-bold text-lg break-all">
+                                        <h4 className="text-foreground font-bold text-lg break-all">
                                             #{q.quotationNo}
                                         </h4>
                                         <p className="text-muted-foreground text-xs">
@@ -266,12 +266,12 @@ export function ProfileQuotations() {
                                     {statusBadge(q.status)}
                                 </div>
 
-                                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 mt-4 border-t border-white/5">
+                                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 mt-4 border-t border-border dark:border-white/5">
                                     <div>
                                         <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">
                                             {t("profile_quotations.amount")}
                                         </p>
-                                        <p className="text-xl font-black text-white">
+                                        <p className="text-xl font-black text-foreground">
                                             {money(q.amount).toLocaleString(
                                                 lang === "ar" ? "ar-EG" : "en-US"
                                             )}{" "}
@@ -285,7 +285,7 @@ export function ProfileQuotations() {
                                                 setExpandedId(expanded ? null : q.id)
                                             }
                                             aria-expanded={expanded}
-                                            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white/5 px-3 py-2 text-xs font-bold text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-foreground/5 px-3 py-2 text-xs font-bold text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                         >
                                             {expanded
                                                 ? t("profile_quotations.hide_details")
@@ -296,7 +296,7 @@ export function ProfileQuotations() {
                                         </button>
                                         <a
                                             href={`/api/admin/quotations/pdf?id=${encodeURIComponent(q.id)}&lang=${lang}`}
-                                            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white/5 px-3 py-2 text-xs font-bold text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-foreground/5 px-3 py-2 text-xs font-bold text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                         >
                                             <Download className="w-3.5 h-3.5" />
                                             {t("profile_quotations.download_pdf")}
@@ -305,7 +305,7 @@ export function ProfileQuotations() {
                                 </div>
 
                                 {expanded && (
-                                    <div className="mt-4 rounded-2xl border border-white/5 bg-black/30 p-4">
+                                    <div className="mt-4 rounded-2xl border border-border dark:border-white/5 bg-muted dark:bg-black/30 p-4">
                                         {items.length === 0 ? (
                                             <p className="text-sm text-muted-foreground">
                                                 {t("profile_quotations.no_items")}
@@ -333,7 +333,7 @@ export function ProfileQuotations() {
                                                         {items.map((item, index) => (
                                                             <tr
                                                                 key={index}
-                                                                className="border-t border-white/5"
+                                                                className="border-t border-border dark:border-white/5"
                                                             >
                                                                 <td className="py-2 pe-3 text-foreground/90">
                                                                     {item.description || "-"}
@@ -344,7 +344,7 @@ export function ProfileQuotations() {
                                                                 <td className="py-2 pe-3 text-muted-foreground">
                                                                     {money(item.price).toFixed(2)} {currency}
                                                                 </td>
-                                                                <td className="py-2 font-bold text-white">
+                                                                <td className="py-2 font-bold text-foreground">
                                                                     {(money(item.quantity) * money(item.price)).toFixed(2)} {currency}
                                                                 </td>
                                                             </tr>
@@ -384,11 +384,11 @@ export function ProfileQuotations() {
                                                     </dd>
                                                 </div>
                                             )}
-                                            <div className="flex justify-between gap-3 border-t border-white/5 pt-2 font-bold">
+                                            <div className="flex justify-between gap-3 border-t border-border dark:border-white/5 pt-2 font-bold">
                                                 <dt className="text-muted-foreground">
                                                     {t("profile_quotations.amount")}
                                                 </dt>
-                                                <dd className="text-white">
+                                                <dd className="text-foreground">
                                                     {money(q.amount).toFixed(2)} {currency}
                                                 </dd>
                                             </div>
@@ -464,7 +464,7 @@ export function ProfileQuotations() {
                                                 type="button"
                                                 disabled={respondingId === q.id}
                                                 onClick={() => setConfirming(null)}
-                                                className="rounded-xl border border-border bg-white/5 px-3 py-2 text-xs font-bold text-foreground/80 transition-colors hover:text-white disabled:opacity-50"
+                                                className="rounded-xl border border-border bg-foreground/5 px-3 py-2 text-xs font-bold text-foreground/80 transition-colors hover:text-foreground disabled:opacity-50"
                                             >
                                                 {t("profile_quotations.cancel")}
                                             </button>
@@ -486,9 +486,9 @@ export function ProfileQuotations() {
                 {t("profile_quotations.my_requests")}
             </h3>
             {requests.length === 0 ? (
-                <div className="text-center py-10 md:py-14 border border-dashed border-white/5 rounded-2xl md:rounded-3xl bg-white/2">
+                <div className="text-center py-10 md:py-14 border border-dashed border-border dark:border-white/5 rounded-2xl md:rounded-3xl bg-foreground/2">
                     <Inbox className="w-14 h-14 text-foreground/50 mx-auto mb-4 opacity-20" />
-                    <h4 className="text-white font-bold text-lg mb-1">
+                    <h4 className="text-foreground font-bold text-lg mb-1">
                         {t("profile_quotations.empty_requests")}
                     </h4>
                     <p className="text-muted-foreground text-sm px-4">
@@ -506,7 +506,7 @@ export function ProfileQuotations() {
                             >
                                 <div className="flex flex-wrap justify-between items-start gap-3">
                                     <div className="min-w-0">
-                                        <h4 className="text-white font-bold break-words">
+                                        <h4 className="text-foreground font-bold break-words">
                                             {request.service ||
                                                 t("profile_quotations.request")}
                                         </h4>
@@ -532,7 +532,7 @@ export function ProfileQuotations() {
                                         )
                                     }
                                     aria-expanded={expanded}
-                                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-border bg-white/5 px-3 py-2 text-xs font-bold text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-border bg-foreground/5 px-3 py-2 text-xs font-bold text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                 >
                                     {expanded
                                         ? t("profile_quotations.hide_details")
@@ -542,7 +542,7 @@ export function ProfileQuotations() {
                                     />
                                 </button>
                                 {expanded && (
-                                    <p className="mt-3 rounded-2xl border border-white/5 bg-black/30 p-4 text-sm text-muted-foreground whitespace-pre-wrap break-words">
+                                    <p className="mt-3 rounded-2xl border border-border dark:border-white/5 bg-muted dark:bg-black/30 p-4 text-sm text-muted-foreground whitespace-pre-wrap break-words">
                                         <span className="font-bold text-foreground/80">
                                             {t("profile_quotations.message")}:{" "}
                                         </span>

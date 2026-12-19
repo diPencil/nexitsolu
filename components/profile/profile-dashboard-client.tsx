@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import { createPortal } from "react-dom"
 import { useSession, signOut } from "next-auth/react"
 import { useRouter, useParams } from "next/navigation"
 import {
@@ -116,6 +117,11 @@ export function ProfileDashboardClient({
         return "dashboard"
     })()
     
+    const [bellSlot, setBellSlot] = useState<HTMLElement | null>(null)
+    useEffect(() => {
+        setBellSlot(document.getElementById("profile-notification-slot"))
+    }, [])
+
     // States
     const [orders, setOrders] = useState<any[]>([])
     const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
@@ -177,7 +183,7 @@ export function ProfileDashboardClient({
         }
         if (ps === "UNPAID") {
             return (
-                <span className="text-[9px] px-2 py-0.5 rounded-md font-black uppercase tracking-widest bg-white/5 text-muted-foreground">
+                <span className="text-[9px] px-2 py-0.5 rounded-md font-black uppercase tracking-widest bg-foreground/5 text-muted-foreground">
                     {t("common.payment_unpaid")}
                 </span>
             )
@@ -746,28 +752,29 @@ export function ProfileDashboardClient({
     )
 
     if (status === "loading" || (status === "authenticated" && window.location.pathname === '/profile')) return (
-        <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="min-h-screen bg-background flex items-center justify-center">
             <Loader2 className="w-10 h-10 animate-spin text-[#0066FF]" />
         </div>
     )
 
     return (
         <div
-            className="min-h-screen bg-background pt-16 sm:pt-20 md:pt-28 pb-[max(5rem,env(safe-area-inset-bottom,0px)+3.25rem)] md:pb-10 px-3 sm:px-4 md:px-10 overflow-x-hidden"
+            className="min-h-screen bg-background pt-4 pb-[max(5rem,env(safe-area-inset-bottom,0px)+3.25rem)] md:pb-10 px-3 sm:px-4 xl:px-10 overflow-x-hidden"
             dir={lang === 'ar' ? 'rtl' : 'ltr'}
         >
             <div className="max-w-[1600px] mx-auto w-full min-w-0">
-                <div className="flex w-full justify-end mb-4">
-                    <ProfileNotificationsBell onOpenSection={() => goToTab("notifications")} />
-                </div>
+                {bellSlot && createPortal(
+                    <ProfileNotificationsBell onOpenSection={() => goToTab("notifications")} />,
+                    bellSlot
+                )}
 
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-8 items-start mb-6 md:mb-20">
+                <div className="grid grid-cols-1 md:grid-cols-[minmax(14.5rem,1fr)_3fr] gap-3 md:gap-4 xl:gap-8 items-start mb-6 md:mb-20">
                     {/* Left: User / Company Info & Navigation */}
-                    <div className="hidden md:block md:col-span-1 md:sticky md:top-28 w-full min-w-0">
-                        <div className="bg-zinc-950 border border-border rounded-2xl md:rounded-[2.5rem] p-4 sm:p-6 md:p-8 text-center relative overflow-hidden group flex flex-col min-h-0 md:min-h-[750px]">
+                    <div className="hidden md:block md:col-span-1 md:sticky md:top-24 w-full min-w-0">
+                        <div className="bg-card dark:bg-zinc-950 border border-border rounded-2xl md:rounded-[2.5rem] p-4 xl:p-8 text-center relative overflow-hidden group flex flex-col min-h-0 md:min-h-[750px]">
                             <div className="flex-1">
                                 <div className="absolute inset-0 bg-[#0066FF]/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-                                <div className="w-24 h-24 rounded-full bg-linear-to-br from-[#0066FF] to-purple-600 mx-auto mb-6 flex items-center justify-center text-3xl font-bold text-foreground shadow-lg shadow-blue-500/20">
+                                <div className="w-24 h-24 rounded-full bg-linear-to-br from-[#0066FF] to-purple-600 mx-auto mb-6 flex items-center justify-center text-3xl font-bold text-white shadow-lg shadow-blue-500/20">
                                     {isCompany ? (
                                         <Building2 className="w-10 h-10" />
                                     ) : (
@@ -781,60 +788,60 @@ export function ProfileDashboardClient({
                                     </span>
                                 )}
                                 
-                                <h2 className="text-xl font-bold text-foreground mb-1">
+                                <h2 className="text-xl font-bold text-foreground mb-1 wrap-anywhere">
                                     {isCompany ? (session?.user as any)?.username : session?.user?.name}
                                 </h2>
-                                <p className="text-muted-foreground text-sm mb-6">{session?.user?.email}</p>
+                                <p className="text-muted-foreground text-sm mb-6 wrap-anywhere">{session?.user?.email}</p>
 
                                 {/* Company Menu */}
                                 {isCompany && (
                                     <div
-                                        className="space-y-1 mb-4 md:mb-6 text-left border-y border-white/10 py-3 md:py-4 max-h-[min(60vh,28rem)] md:max-h-none overflow-y-auto overscroll-contain -mx-1 px-1 md:mx-0 md:px-0 [scrollbar-width:thin]"
+                                        className="space-y-1 mb-4 md:mb-6 text-left border-y border-border dark:border-white/10 py-3 md:py-4 max-h-[min(60vh,28rem)] md:max-h-none overflow-y-auto overscroll-contain -mx-1 px-1 md:mx-0 md:px-0 [scrollbar-width:thin]"
                                         dir={lang === 'ar' ? 'rtl' : 'ltr'}
                                     >
-                                        <button onClick={() => goToTab("dashboard")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'dashboard' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("dashboard")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'dashboard' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <LayoutDashboard className={`w-4 h-4 transition-colors ${activeTab === 'dashboard' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'نظرة عامة' : 'Overview'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'dashboard' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <Link href="/services/managed-it" className="w-full text-muted-foreground hover:text-white hover:bg-[#0066FF]/10 py-2.5 px-4 rounded-xl flex items-center justify-between transition-colors mb-2">
+                                        <Link href="/services/managed-it" className="w-full text-muted-foreground hover:text-foreground hover:bg-[#0066FF]/10 py-2.5 px-4 rounded-xl flex items-center justify-between transition-colors mb-2">
                                             <div className="flex items-center gap-3">
                                                 <Building2 className="w-4 h-4 text-[#0066FF]" />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'بوابة الشركات' : 'Corporate Portal'}</span>
                                             </div>
                                             <ArrowLeft className={`w-4 h-4 ${lang === 'ar' ? '' : 'rotate-180'}`} />
                                         </Link>
-                                        <button onClick={() => goToTab("subscriptions")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'subscriptions' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("subscriptions")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'subscriptions' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Briefcase className={`w-4 h-4 transition-colors ${activeTab === 'subscriptions' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'الاشتراكات' : 'Subscriptions'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'subscriptions' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("contracts")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'contracts' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("contracts")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'contracts' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <ShieldCheck className={`w-4 h-4 transition-colors ${activeTab === 'contracts' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'العقود والطلبات' : 'Contracts & Requests'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'contracts' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("orders")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'orders' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("orders")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'orders' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Package className={`w-4 h-4 transition-colors ${activeTab === 'orders' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'الطلبات' : 'Orders'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'orders' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("track")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'track' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("track")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'track' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Clock className={`w-4 h-4 transition-colors ${activeTab === 'track' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'تتبع الطلبات' : 'Track Order'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'track' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("messages")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'messages' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("messages")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'messages' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <MessageSquare className={`w-4 h-4 transition-colors ${activeTab === 'messages' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'الرسائل' : 'Messages'}</span>
@@ -842,7 +849,7 @@ export function ProfileDashboardClient({
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'messages' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
 
-                                        <button onClick={() => goToTab("invoices")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'invoices' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("invoices")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'invoices' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <FileText className={`w-4 h-4 transition-colors ${activeTab === 'invoices' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'الفواتير' : 'Invoices'}</span>
@@ -850,14 +857,14 @@ export function ProfileDashboardClient({
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'invoices' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
 
-                                        <button onClick={() => goToTab("quotations")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'quotations' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("quotations")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'quotations' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <ClipboardList className={`w-4 h-4 transition-colors ${activeTab === 'quotations' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{t("profile_quotations.nav")}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'quotations' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("notifications")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'notifications' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("notifications")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'notifications' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Bell className={`w-4 h-4 transition-colors ${activeTab === 'notifications' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{t("profile_notifications.nav")}</span>
@@ -865,28 +872,28 @@ export function ProfileDashboardClient({
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'notifications' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
 
-                                        <button onClick={() => goToTab("favorites")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'favorites' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("favorites")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'favorites' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Heart className={`w-4 h-4 transition-colors ${activeTab === 'favorites' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'المفضلة' : 'Favorites'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'favorites' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("wishlist")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'wishlist' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("wishlist")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'wishlist' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Bookmark className={`w-4 h-4 transition-colors ${activeTab === 'wishlist' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'قائمة الأماني' : 'Wishlist'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'wishlist' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("settings")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'settings' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("settings")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'settings' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Key className={`w-4 h-4 transition-colors ${activeTab === 'settings' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'تغيير الباسورد' : 'Change Password'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'settings' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("support")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'support' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("support")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'support' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Headset className={`w-4 h-4 transition-colors ${activeTab === 'support' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'الدعم' : 'Support'}</span>
@@ -899,52 +906,52 @@ export function ProfileDashboardClient({
                                 {/* Regular User Menu */}
                                 {!isCompany && (
                                     <div
-                                        className="space-y-1 mb-4 md:mb-6 text-left border-y border-white/10 py-3 md:py-4 max-h-[min(60vh,28rem)] md:max-h-none overflow-y-auto overscroll-contain -mx-1 px-1 md:mx-0 md:px-0 [scrollbar-width:thin]"
+                                        className="space-y-1 mb-4 md:mb-6 text-left border-y border-border dark:border-white/10 py-3 md:py-4 max-h-[min(60vh,28rem)] md:max-h-none overflow-y-auto overscroll-contain -mx-1 px-1 md:mx-0 md:px-0 [scrollbar-width:thin]"
                                         dir={lang === 'ar' ? 'rtl' : 'ltr'}
                                     >
-                                        <button onClick={() => goToTab("dashboard")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'dashboard' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("dashboard")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'dashboard' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <LayoutDashboard className={`w-4 h-4 transition-colors ${activeTab === 'dashboard' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'نظرة عامة' : 'Overview'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'dashboard' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <Link href="/store" className="w-full text-muted-foreground hover:text-white hover:bg-[#0066FF]/10 py-2.5 px-4 rounded-xl flex items-center justify-between transition-colors mb-2">
+                                        <Link href="/store" className="w-full text-muted-foreground hover:text-foreground hover:bg-[#0066FF]/10 py-2.5 px-4 rounded-xl flex items-center justify-between transition-colors mb-2">
                                             <div className="flex items-center gap-3">
                                                 <ShoppingBag className="w-4 h-4 text-[#0066FF]" />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'العودة للمتجر' : 'Back to Store'}</span>
                                             </div>
                                             <ArrowLeft className={`w-4 h-4 ${lang === 'ar' ? '' : 'rotate-180'}`} />
                                         </Link>
-                                        <button onClick={() => goToTab("orders")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'orders' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("orders")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'orders' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Package className={`w-4 h-4 transition-colors ${activeTab === 'orders' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'طلباتي' : 'My Orders'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'orders' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("track")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'track' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("track")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'track' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Clock className={`w-4 h-4 transition-colors ${activeTab === 'track' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'تتبع الطلبات' : 'Track Order'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'track' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("messages")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'messages' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("messages")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'messages' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <MessageSquare className={`w-4 h-4 transition-colors ${activeTab === 'messages' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'الرسائل' : 'Messages'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'messages' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("quotations")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'quotations' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("quotations")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'quotations' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <ClipboardList className={`w-4 h-4 transition-colors ${activeTab === 'quotations' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{t("profile_quotations.nav")}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'quotations' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("notifications")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'notifications' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("notifications")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'notifications' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Bell className={`w-4 h-4 transition-colors ${activeTab === 'notifications' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{t("profile_notifications.nav")}</span>
@@ -952,28 +959,28 @@ export function ProfileDashboardClient({
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'notifications' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
 
-                                        <button onClick={() => goToTab("favorites")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'favorites' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("favorites")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'favorites' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Heart className={`w-4 h-4 transition-colors ${activeTab === 'favorites' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'المفضلة' : 'Favorites'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'favorites' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("wishlist")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'wishlist' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("wishlist")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'wishlist' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Bookmark className={`w-4 h-4 transition-colors ${activeTab === 'wishlist' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'قائمة الأماني' : 'Wishlist'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'wishlist' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("settings")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'settings' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("settings")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'settings' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Key className={`w-4 h-4 transition-colors ${activeTab === 'settings' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'تغيير الباسورد' : 'Change Password'}</span>
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'settings' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
-                                        <button onClick={() => goToTab("support")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'support' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                        <button onClick={() => goToTab("support")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'support' ? 'bg-[#0066FF]/10 text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Headset className={`w-4 h-4 transition-colors ${activeTab === 'support' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
                                                 <span className="text-sm font-medium">{lang === 'ar' ? 'الدعم' : 'Support'}</span>
@@ -997,7 +1004,7 @@ export function ProfileDashboardClient({
 
                                 <button
                                     onClick={() => signOut({ callbackUrl: '/' })}
-                                    className="relative z-10 w-full py-4 rounded-2xl bg-zinc-900 border border-border text-sm text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-all flex items-center justify-center gap-2 font-medium"
+                                    className="relative z-10 w-full py-4 rounded-2xl bg-muted dark:bg-zinc-900 border border-border text-sm text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-all flex items-center justify-center gap-2 font-medium"
                                 >
                                     <LogOut className="w-4 h-4" />
                                     {lang === 'ar' ? 'تسجيل الخروج' : 'Logout'}
@@ -1007,7 +1014,7 @@ export function ProfileDashboardClient({
                     </div>
 
                     {/* Right: Dynamics Content Area based on Tab */}
-                    <div className="md:col-span-3 flex flex-col min-h-0 md:min-h-[600px] w-full min-w-0">
+                    <div className="flex flex-col min-h-0 md:min-h-[600px] w-full min-w-0">
                         <div className="md:hidden mb-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
                             <div className="flex min-w-0 items-center gap-3">
                                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[#0066FF] to-purple-600 text-sm font-bold text-white">
@@ -1018,7 +1025,7 @@ export function ProfileDashboardClient({
                                     )}
                                 </div>
                                 <div className="min-w-0 text-start">
-                                    <p className="truncate text-sm font-bold text-white">
+                                    <p className="truncate text-sm font-bold text-foreground">
                                         {isCompany
                                             ? (session?.user as any)?.username
                                             : session?.user?.name}
@@ -1029,7 +1036,7 @@ export function ProfileDashboardClient({
                             <button
                                 type="button"
                                 onClick={() => signOut({ callbackUrl: "/" })}
-                                className="shrink-0 rounded-xl border border-border bg-zinc-900 px-3 py-2 text-muted-foreground transition-colors hover:border-red-500/30 hover:text-red-400"
+                                className="shrink-0 rounded-xl border border-border bg-muted dark:bg-zinc-900 px-3 py-2 text-muted-foreground transition-colors hover:border-red-500/30 hover:text-red-400"
                                 aria-label={lang === "ar" ? "تسجيل الخروج" : "Logout"}
                             >
                                 <LogOut className="h-4 w-4" />
@@ -1050,7 +1057,7 @@ export function ProfileDashboardClient({
                                         <ShieldAlert className="w-7 h-7 animate-pulse" />
                                     </div>
                                     <div>
-                                        <h3 className="text-white text-lg font-bold mb-1">{lang === 'ar' ? 'أكمل بيانات حسابك' : 'Complete Your Profile'}</h3>
+                                        <h3 className="text-foreground text-lg font-bold mb-1">{lang === 'ar' ? 'أكمل بيانات حسابك' : 'Complete Your Profile'}</h3>
                                         <p className="text-muted-foreground text-sm max-w-md leading-relaxed">
                                             {lang === 'ar' ? 'يرجى إكمال بيانات الشركة (الموقع، التواصل) لنتمكن من متابعة طلبك بشكل أسرع وتقديم أفضل خدمة.' : 'Please complete company details (location, contact) so we can process your request faster.'}
                                         </p>
@@ -1065,7 +1072,7 @@ export function ProfileDashboardClient({
                         {activeTab === "dashboard" && (
                             <div className="space-y-4 md:space-y-6">
                                 {/* Welcome Card */}
-                                <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 relative overflow-hidden group">
+                                <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 relative overflow-hidden group">
                                     <div className="absolute top-0 right-0 w-64 h-64 bg-[#0066FF]/10 rounded-full blur-[80px] group-hover:bg-[#0066FF]/20 transition-all pointer-events-none" />
                                     <div className="relative z-10 text-start">
                                         <h1 className="text-xl sm:text-3xl font-black text-foreground mb-1.5 sm:mb-2 wrap-break-word">
@@ -1078,55 +1085,55 @@ export function ProfileDashboardClient({
                                 </div>
 
                                 {/* Stats Grid */}
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6">
-                                    <button type="button" onClick={() => goToTab("orders")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:gap-6">
+                                    <button type="button" onClick={() => goToTab("orders")} className="text-start w-full bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 lg:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
                                         <div className="flex items-center justify-between mb-3 sm:mb-4">
                                             <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                                 <Package className="w-6 h-6" />
                                             </div>
-                                            <span className="text-2xl font-black text-white">{orders.length}</span>
+                                            <span className="text-2xl font-black text-foreground">{orders.length}</span>
                                         </div>
                                         <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'إجمالي الطلبات' : 'Total Orders'}</p>
                                     </button>
 
                                     {isCompany ? (
                                         <>
-                                            <button type="button" onClick={() => goToTab("subscriptions")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
+                                            <button type="button" onClick={() => goToTab("subscriptions")} className="text-start w-full bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 lg:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
                                                 <div className="flex items-center justify-between mb-3 sm:mb-4">
                                                     <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-[#0066FF] flex items-center justify-center group-hover:scale-110 transition-transform">
                                                         <Briefcase className="w-6 h-6" />
                                                     </div>
-                                                    <span className="text-2xl font-black text-white">{subscriptions.length}</span>
+                                                    <span className="text-2xl font-black text-foreground">{subscriptions.length}</span>
                                                 </div>
                                                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'الاشتراكات' : 'Subscriptions'}</p>
                                             </button>
-                                            <button type="button" onClick={() => goToTab("contracts")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
+                                            <button type="button" onClick={() => goToTab("contracts")} className="text-start w-full bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 lg:p-6 hover:border-[#0066FF]/30 transition-all cursor-pointer group">
                                                 <div className="flex items-center justify-between mb-3 sm:mb-4">
                                                     <div className="w-12 h-12 rounded-2xl bg-[#0066FF]/10 text-[#0066FF] flex items-center justify-center group-hover:scale-110 transition-transform">
                                                         <ShieldCheck className="w-6 h-6" />
                                                     </div>
-                                                    <span className="text-2xl font-black text-white">{managedRequests.length}</span>
+                                                    <span className="text-2xl font-black text-foreground">{managedRequests.length}</span>
                                                 </div>
                                                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'العقود والطلبات' : 'Contracts'}</p>
                                             </button>
                                         </>
                                     ) : (
                                         <>
-                                            <button type="button" onClick={() => goToTab("messages")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-purple-500/30 transition-all cursor-pointer group">
+                                            <button type="button" onClick={() => goToTab("messages")} className="text-start w-full bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-purple-500/30 transition-all cursor-pointer group">
                                                 <div className="flex items-center justify-between mb-3 sm:mb-4">
                                                     <div className="w-12 h-12 rounded-2xl bg-purple-500/10 text-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                                         <MessageSquare className="w-6 h-6" />
                                                     </div>
-                                                    <span className="text-2xl font-black text-white">{conversations.length}</span>
+                                                    <span className="text-2xl font-black text-foreground">{conversations.length}</span>
                                                 </div>
                                                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'الرسائل' : 'Messages'}</p>
                                             </button>
-                                            <button type="button" onClick={() => goToTab("favorites")} className="text-start w-full bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-red-500/30 transition-all cursor-pointer group">
+                                            <button type="button" onClick={() => goToTab("favorites")} className="text-start w-full bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-6 hover:border-red-500/30 transition-all cursor-pointer group">
                                                 <div className="flex items-center justify-between mb-3 sm:mb-4">
                                                     <div className="w-12 h-12 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                                         <Heart className="w-6 h-6" />
                                                     </div>
-                                                    <span className="text-2xl font-black text-white">{favorites.length}</span>
+                                                    <span className="text-2xl font-black text-foreground">{favorites.length}</span>
                                                 </div>
                                                 <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{lang === 'ar' ? 'المفضلة' : 'Favorites'}</p>
                                             </button>
@@ -1136,7 +1143,7 @@ export function ProfileDashboardClient({
 
                                 {/* Recent Activity / Order */}
                                 {orders.length > 0 && (
-                                    <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 text-start">
+                                    <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 text-start">
                                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-8">
                                             <h2 className="text-xl font-bold flex items-center gap-3">
                                                 <div className="p-2 rounded-xl bg-[#0066FF]/10">
@@ -1151,9 +1158,9 @@ export function ProfileDashboardClient({
 
                                         <div className="space-y-4">
                                             {orders.slice(0, 2).map((order: any) => (
-                                                <div key={order.id} className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/5 border border-border flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 hover:bg-white/10 transition-colors min-w-0">
+                                                <div key={order.id} className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-foreground/5 border border-border flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 hover:bg-foreground/10 transition-colors min-w-0">
                                                     <div className="flex items-center gap-4 min-w-0">
-                                                        <div className="w-12 h-12 rounded-2xl bg-zinc-900 overflow-hidden shrink-0 border border-border">
+                                                        <div className="w-12 h-12 rounded-2xl bg-muted dark:bg-zinc-900 overflow-hidden shrink-0 border border-border">
                                                             {order.items[0]?.product?.image ? (
                                                                 <Image src={order.items[0].product.image} alt={order.items[0].product.name || ""} width={48} height={48} className="w-full h-full object-cover" />
                                                             ) : (
@@ -1168,12 +1175,12 @@ export function ProfileDashboardClient({
                                                      <div className="flex items-center justify-between gap-4 sm:justify-end sm:gap-6 w-full sm:w-auto shrink-0">
                                                          <div className="text-start sm:text-end sm:hidden">
                                                              <p className="font-black text-[#0066FF]">{order.total} {currency}</p>
-                                                             <span className="text-[9px] px-2 py-0.5 bg-white/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{statusLabel(order.status)}</span>
+                                                             <span className="text-[9px] px-2 py-0.5 bg-foreground/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{statusLabel(order.status)}</span>
                                                              {paymentBadge(order)}
                                                          </div>
                                                          <div className="text-end hidden sm:block">
                                                              <p className="font-black text-[#0066FF]">{order.total} {currency}</p>
-                                                             <span className="text-[9px] px-2 py-0.5 bg-white/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{statusLabel(order.status)}</span>
+                                                             <span className="text-[9px] px-2 py-0.5 bg-foreground/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{statusLabel(order.status)}</span>
                                                              {paymentBadge(order)}
                                                          </div>
                                                          <button 
@@ -1198,7 +1205,7 @@ export function ProfileDashboardClient({
                         )}
                         {/* 1. Subscriptions Tab (Company Only) */}
                         {activeTab === "subscriptions" && isCompany && (
-                            <div className="bg-zinc-950 border border-[#0066FF]/20 rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 relative overflow-hidden h-full min-w-0">
+                            <div className="bg-card dark:bg-zinc-950 border border-[#0066FF]/20 rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 relative overflow-hidden h-full min-w-0">
                                 {renderLoadError("subscriptions", fetchSubscriptions)}
                                 <div className="absolute top-0 right-0 w-64 h-64 bg-[#0066FF]/5 rounded-full blur-[80px] pointer-events-none" />
                                 <div className="flex justify-between items-center mb-5 md:mb-8">
@@ -1211,7 +1218,7 @@ export function ProfileDashboardClient({
                                 {subscriptions.length > 0 ? (
                                     <div className="grid gap-4">
                                         {subscriptions.map((sub: any) => (
-                                            <div key={sub.id} className={`p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-900 border ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'border-emerald-500/20' : 'border-red-500/20'} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between group hover:border-[#0066FF]/50 transition-all min-w-0`}>
+                                            <div key={sub.id} className={`p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-muted dark:bg-zinc-900 border ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'border-emerald-500/20' : 'border-red-500/20'} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between group hover:border-[#0066FF]/50 transition-all min-w-0`}>
                                                 <div className="flex items-center gap-4 min-w-0 text-start">
                                                     <div className={`w-12 h-12 rounded-2xl ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'} flex items-center justify-center`}>
                                                         <Briefcase className="w-6 h-6" />
@@ -1238,7 +1245,7 @@ export function ProfileDashboardClient({
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div className="text-start sm:text-end shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t border-white/5 sm:border-0">
+                                                <div className="text-start sm:text-end shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t border-border dark:border-white/5 sm:border-0">
                                                     <p className={`text-xl font-black ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'text-[#0066FF]' : 'text-muted-foreground'}`}>{sub.amount} {currency}</p>
                                                     <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'bg-[#0066FF]/10 text-[#0066FF]' : 'bg-red-500/5 text-red-500'}`}>
                                                         {sub.type}
@@ -1250,7 +1257,7 @@ export function ProfileDashboardClient({
                                 ) : (
                                     <div className="text-center py-10 border-2 border-dashed border-[#0066FF]/10 rounded-3xl bg-[#0066FF]/5">
                                         <Briefcase className="w-12 h-12 text-[#0066FF]/50 mx-auto mb-4" />
-                                        <h3 className="text-white font-bold text-lg mb-2">
+                                        <h3 className="text-foreground font-bold text-lg mb-2">
                                             {lang === 'ar' ? 'لا توجد خطط مفعلة' : 'No Active Plans'}
                                         </h3>
                                         <p className="text-muted-foreground text-sm max-w-sm mx-auto">
@@ -1263,7 +1270,7 @@ export function ProfileDashboardClient({
 
                         {/* 1.1 Contracts Tab (Managed IT Requests) */}
                         {activeTab === "contracts" && isCompany && (
-                            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 relative overflow-hidden h-full">
+                            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 relative overflow-hidden h-full">
                                 {renderLoadError("managed", fetchManagedITRequests)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <ShieldCheck className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF] shrink-0" />
@@ -1273,7 +1280,7 @@ export function ProfileDashboardClient({
                                 {managedRequests.length > 0 ? (
                                     <div className="grid gap-4">
                                         {managedRequests.map((req: any) => (
-                                            <div key={req.id} className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-900 border border-border flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+                                            <div key={req.id} className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-muted dark:bg-zinc-900 border border-border flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
                                                 <div className="flex items-center gap-4">
                                                     <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
                                                         req.status === 'ACCEPTED' ? 'bg-green-500/10 text-green-500' :
@@ -1291,7 +1298,7 @@ export function ProfileDashboardClient({
                                                 </div>
                                                 <div className="flex items-center gap-4">
                                                     <div className="text-right">
-                                                        <p className="text-sm font-bold text-white">{req.hours} / {req.days} {lang === 'ar' ? 'يوم' : 'days'}</p>
+                                                        <p className="text-sm font-bold text-foreground">{req.hours} / {req.days} {lang === 'ar' ? 'يوم' : 'days'}</p>
                                                         <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${
                                                             req.status === 'ACCEPTED' ? 'bg-green-500/10 text-green-500' :
                                                             req.status === 'REJECTED' ? 'bg-red-500/10 text-red-500' :
@@ -1305,9 +1312,9 @@ export function ProfileDashboardClient({
                                         ))}
                                     </div>
                                 ) : (
-                                    <div className="text-center py-10 border-2 border-dashed border-white/5 rounded-3xl bg-white/2">
+                                    <div className="text-center py-10 border-2 border-dashed border-border dark:border-white/5 rounded-3xl bg-foreground/2">
                                         <ShieldCheck className="w-12 h-12 text-[#0066FF]/50 mx-auto mb-4" />
-                                        <h3 className="text-white font-bold text-lg mb-2">
+                                        <h3 className="text-foreground font-bold text-lg mb-2">
                                             {lang === 'ar' ? 'لا يوجد طلبات تعاقد نشطة' : 'No Active Contract Requests'}
                                         </h3>
                                         <p className="text-muted-foreground text-sm max-w-sm mx-auto">
@@ -1323,7 +1330,7 @@ export function ProfileDashboardClient({
 
                         {/* 2. Orders Tab */}
                         {activeTab === "orders" && (
-                            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full">
+                            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full">
                                 {renderLoadError("orders", fetchOrders)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <ShoppingBag className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF] shrink-0" />
@@ -1333,7 +1340,7 @@ export function ProfileDashboardClient({
                                 {isLoading ? (
                                     <div className="py-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-[#0066FF]" /></div>
                                 ) : orders.length === 0 ? (
-                                    <div className="text-center py-8 md:py-12 border-2 border-dashed border-white/5 rounded-2xl md:rounded-3xl">
+                                    <div className="text-center py-8 md:py-12 border-2 border-dashed border-border dark:border-white/5 rounded-2xl md:rounded-3xl">
                                         <Package className="w-12 h-12 text-foreground/50 mx-auto mb-4" />
                                         <p className="text-muted-foreground">{lang === 'ar' ? 'ليس لديك أي طلبات بعد.' : "You haven't placed any orders yet."}</p>
                                         <Link href="/store" className="mt-4 inline-block text-[#0066FF] font-bold hover:underline">
@@ -1347,19 +1354,19 @@ export function ProfileDashboardClient({
                                                 key={order.id}
                                                 initial={{ opacity: 0, x: 20 }}
                                                 animate={{ opacity: 1, x: 0 }}
-                                                className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/5 border border-border hover:border-[#0066FF]/30 transition-all group flex flex-col gap-4"
+                                                className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-foreground/5 border border-border hover:border-[#0066FF]/30 transition-all group flex flex-col gap-4"
                                             >
                                                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                                                 <div className="flex min-w-0 items-center gap-3 sm:gap-6">
                                                     {/* Product Images */}
                                                     <div className="flex -space-x-4 space-x-reverse overflow-hidden shrink-0">
                                                         {order.items.slice(0, 3).map((item: any, i: number) => (
-                                                            <div key={i} className="w-12 h-12 rounded-2xl border-2 border-zinc-950 bg-zinc-900 overflow-hidden" title={item.product.name}>
+                                                            <div key={i} className="w-12 h-12 rounded-2xl border-2 border-card bg-muted dark:bg-zinc-900 overflow-hidden" title={item.product.name}>
                                                                 {item.product.image ? <Image src={item.product.image} alt={item.product.name || ""} width={64} height={64} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[10px] text-muted-foreground">{item.product.name[0]}</div>}
                                                             </div>
                                                         ))}
                                                         {order.items.length > 3 && (
-                                                            <div className="w-12 h-12 rounded-2xl border-2 border-zinc-950 bg-muted flex items-center justify-center text-[10px] text-foreground font-black">
+                                                            <div className="w-12 h-12 rounded-2xl border-2 border-card bg-muted flex items-center justify-center text-[10px] text-foreground font-black">
                                                                 +{order.items.length - 3}
                                                             </div>
                                                         )}
@@ -1441,7 +1448,7 @@ export function ProfileDashboardClient({
                                                                 type="button"
                                                                 disabled={cancellingOrderId === order.id}
                                                                 onClick={() => setConfirmCancelOrderId(null)}
-                                                                className="rounded-full border border-border px-4 py-2 text-xs font-bold text-foreground/80 transition-colors hover:bg-white/5 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                                                className="rounded-full border border-border px-4 py-2 text-xs font-bold text-foreground/80 transition-colors hover:bg-foreground/5 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                                                             >
                                                                 {t("profile_orders.cancel_keep")}
                                                             </button>
@@ -1452,7 +1459,7 @@ export function ProfileDashboardClient({
                                                     <p className="text-xs text-muted-foreground">{t("profile_orders.cancel_paid_hint")}</p>
                                                 )}
                                                 {expandedOrderId === order.id && (
-                                                    <div className="space-y-4 rounded-2xl border border-border bg-zinc-950/60 p-4 sm:p-5">
+                                                    <div className="space-y-4 rounded-2xl border border-border bg-card dark:bg-zinc-950/60 p-4 sm:p-5">
                                                         <div>
                                                             <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">{t("profile_orders.items")}</p>
                                                             <div className="space-y-2">
@@ -1506,7 +1513,7 @@ export function ProfileDashboardClient({
 
                         {/* 3. Messages Tab */}
                         {activeTab === "messages" && (
-                            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-3 sm:p-6 md:p-10 min-h-0 h-[min(100dvh-8rem,850px)] max-h-[min(100dvh-8rem,850px)] md:h-[calc(100vh-180px)] md:min-h-[520px] md:max-h-[850px] flex flex-col overflow-hidden min-w-0">
+                            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-3 sm:p-6 md:p-10 min-h-0 h-[min(100dvh-8rem,850px)] max-h-[min(100dvh-8rem,850px)] md:h-[calc(100vh-180px)] md:min-h-[520px] md:max-h-[850px] flex flex-col overflow-hidden min-w-0">
                                 {renderLoadError("conversations", fetchConversations)}
                                 {!selectedChat ? (
                                     <>
@@ -1540,9 +1547,9 @@ export function ProfileDashboardClient({
                                             data-lenis-prevent
                                         >
                                             {conversations.length === 0 ? (
-                                                <div className="text-center py-20 border-2 border-dashed border-white/5 rounded-[2.5rem] bg-white/2">
+                                                <div className="text-center py-20 border-2 border-dashed border-border dark:border-white/5 rounded-[2.5rem] bg-foreground/2">
                                                     <MessageSquare className="w-16 h-16 text-foreground/50 mx-auto mb-6 opacity-20" />
-                                                    <h3 className="text-white font-bold text-xl mb-2">
+                                                    <h3 className="text-foreground font-bold text-xl mb-2">
                                                         {lang === 'ar' ? 'لا توجد محادثات' : 'No Conversations'}
                                                     </h3>
                                                     <p className="text-muted-foreground mb-8 max-w-xs mx-auto">
@@ -1571,14 +1578,14 @@ export function ProfileDashboardClient({
                                                             setSelectedChat("admin");
                                                             fetchMessages(conv.id);
                                                         }}
-                                                        className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white/5 border border-border hover:border-[#0066FF]/30 transition-all cursor-pointer group flex items-center gap-4 sm:gap-6 min-w-0"
+                                                        className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-foreground/5 border border-border hover:border-[#0066FF]/30 transition-all cursor-pointer group flex items-center gap-4 sm:gap-6 min-w-0"
                                                     >
                                                         <div className={`w-14 h-14 shrink-0 rounded-2xl flex items-center justify-center transition-all duration-500 ${conv.status === 'CLOSED' ? 'bg-muted text-muted-foreground' : 'bg-[#0066FF]/10 text-[#0066FF] border border-[#0066FF]/20 group-hover:bg-[#0066FF] group-hover:text-white'}`}>
                                                             {conv.status === 'CLOSED' ? <CheckCheck className="w-7 h-7" /> : <ShieldCheck className="w-7 h-7" />}
                                                         </div>
                                                         <div className="flex-1 text-start overflow-hidden">
                                                             <div className="flex items-center justify-between mb-1.5">
-                                                                <h3 className="text-white font-bold text-lg group-hover:text-[#0066FF] transition-colors">
+                                                                <h3 className="text-foreground font-bold text-lg group-hover:text-[#0066FF] transition-colors">
                                                                     {lang === 'ar' ? 'تذكرة دعم' : 'Support Ticket'} 
                                                                     <span className="ml-2 text-xs font-black text-[#0066FF]/60">{conv.ticketId}</span>
                                                                 </h3>
@@ -1605,8 +1612,8 @@ export function ProfileDashboardClient({
                                 ) : (
                                     <>
                                         {/* Chat Header */}
-                                        <div className="flex items-center gap-4 mb-6 shrink-0 border-b border-white/5 pb-4">
-                                            <button onClick={() => setSelectedChat(null)} className="p-2 bg-zinc-900 hover:bg-[#0066FF]/20 hover:text-[#0066FF] rounded-full text-muted-foreground transition-colors">
+                                        <div className="flex items-center gap-4 mb-6 shrink-0 border-b border-border dark:border-white/5 pb-4">
+                                            <button onClick={() => setSelectedChat(null)} className="p-2 bg-muted dark:bg-zinc-900 hover:bg-[#0066FF]/20 hover:text-[#0066FF] rounded-full text-muted-foreground transition-colors">
                                                 <ArrowLeft className={`w-4 h-4 ${lang === 'ar' ? 'rotate-180' : ''}`} />
                                             </button>
                                             <div className="flex items-center gap-3">
@@ -1614,7 +1621,7 @@ export function ProfileDashboardClient({
                                                     <ShieldCheck className="w-5 h-5" />
                                                 </div>
                                                 <div>
-                                                    <h3 className="text-white font-bold leading-tight">
+                                                    <h3 className="text-foreground font-bold leading-tight">
                                                         {selectedConversation ? (
                                                             <>
                                                                 {lang === 'ar' ? 'تذكرة' : 'Ticket'} {selectedConversation.ticketId}
@@ -1640,7 +1647,7 @@ export function ProfileDashboardClient({
                                                         Boolean(uid) &&
                                                         String(msg.senderId ?? "") === uid
                                                     return (
-                                                        <div key={msg.id || i} className={`max-w-[70%] rounded-2xl p-4 ${isMine ? 'bg-[#0066FF] text-foreground self-end rounded-tr-sm' : 'bg-secondary text-foreground/80 self-start border border-border rounded-tl-sm'}`}>
+                                                        <div key={msg.id || i} className={`max-w-[70%] rounded-2xl p-4 ${isMine ? 'bg-[#0066FF] text-white self-end rounded-tr-sm' : 'bg-secondary text-foreground/80 self-start border border-border rounded-tl-sm'}`}>
                                                             <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                                                             <span className="text-[10px] opacity-60 mt-2 block w-full text-end">
                                                                 {new Date(msg.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
@@ -1657,7 +1664,7 @@ export function ProfileDashboardClient({
                                                 <div className="w-16 h-16 rounded-full bg-[#0066FF]/10 text-[#0066FF] flex items-center justify-center mx-auto">
                                                     <CheckCheck className="w-8 h-8" />
                                                 </div>
-                                                <h3 className="text-white font-bold text-lg">
+                                                <h3 className="text-foreground font-bold text-lg">
                                                     {lang === 'ar' ? 'تم إغلاق المحادثة' : 'Conversation Closed'}
                                                 </h3>
                                                 <p className="text-muted-foreground text-sm max-w-md mx-auto">
@@ -1688,7 +1695,7 @@ export function ProfileDashboardClient({
                                                         required
                                                         value={newMessage}
                                                         onChange={(e)=>setNewMessage(e.target.value)}
-                                                        className={`w-full bg-zinc-900 border border-border rounded-full py-4 ${lang === 'ar' ? 'pr-6 pl-14' : 'pl-6 pr-14'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground shadow-xl`}
+                                                        className={`w-full bg-muted dark:bg-zinc-900 border border-border rounded-full py-4 ${lang === 'ar' ? 'pr-6 pl-14' : 'pl-6 pr-14'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground shadow-xl`}
                                                     />
                                                     <button type="submit" disabled={isSending} className={`absolute top-2 ${lang === 'ar' ? 'left-2' : 'right-2'} w-10 h-10 rounded-full bg-[#0066FF] hover:bg-blue-600 flex items-center justify-center text-foreground transition-colors disabled:opacity-50`}>
                                                         {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className={`w-4 h-4 ${lang === 'ar' ? 'rotate-180' : ''} ml-1`} />}
@@ -1703,7 +1710,7 @@ export function ProfileDashboardClient({
 
                         {/* 4. Track Order Tab */}
                         {activeTab === "track" && (
-                            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
+                            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <div className="p-2 rounded-xl bg-[#0066FF]/10 shrink-0">
                                         <Clock className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF]" />
@@ -1729,7 +1736,7 @@ export function ProfileDashboardClient({
                                                 }}
                                                 placeholder={lang === 'ar' ? 'رقم الطلب (Order ID)' : 'Order ID'}
                                                     aria-label={lang === 'ar' ? 'رقم الطلب (Order ID)' : 'Order ID'}
-                                                className={`w-full bg-zinc-900 border border-border rounded-2xl py-3.5 ${lang === 'ar' ? 'pr-12' : 'pl-12'} px-4 text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                                className={`w-full bg-muted dark:bg-zinc-900 border border-border rounded-2xl py-3.5 ${lang === 'ar' ? 'pr-12' : 'pl-12'} px-4 text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
                                             />
                                         </div>
                                         <button 
@@ -1746,12 +1753,12 @@ export function ProfileDashboardClient({
                                             <motion.div 
                                                 initial={{ opacity: 0, y: 20 }}
                                                 animate={{ opacity: 1, y: 0 }}
-                                                className="bg-white/2 border border-border rounded-2xl md:rounded-4xl p-5 md:p-10 overflow-hidden relative"
+                                                className="bg-foreground/2 border border-border rounded-2xl md:rounded-4xl p-5 md:p-10 overflow-hidden relative"
                                             >
                                                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 md:gap-6 mb-6 md:mb-12 relative z-10">
                                                     <div>
                                                         <span className="text-[10px] uppercase tracking-[0.2em] text-[#0066FF] font-black mb-1 block">{t("common.status_found")}</span>
-                                                        <h3 className="text-2xl font-black text-white">{lang === 'ar' ? 'طلب' : 'Order'} #{trackResult.id.slice(-6)}</h3>
+                                                        <h3 className="text-2xl font-black text-foreground">{lang === 'ar' ? 'طلب' : 'Order'} #{trackResult.id.slice(-6)}</h3>
                                                         <p className="text-muted-foreground text-xs mt-1">{formatDate(trackResult.createdAt)} {lang === 'ar' ? 'في' : 'at'} {new Date(trackResult.createdAt).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
                                                     </div>
                                                     <div className="px-5 py-2 rounded-full bg-[#0066FF]/10 border border-[#0066FF]/20 text-[#0066FF] font-black text-xs uppercase tracking-widest">
@@ -1807,12 +1814,12 @@ export function ProfileDashboardClient({
                                                     <div className="space-y-3">
                                                         {trackResult.items.map((item: any, i: number) => (
                                                             <div key={i} className="flex justify-between items-center text-sm">
-                                                                <span className="text-zinc-300">{lang === 'ar' ? (item.product.nameAr || item.product.name) : item.product.name} <span className="text-[#0066FF] ml-2">x{item.quantity}</span></span>
-                                                                <span className="text-white font-bold">{item.price * item.quantity} {currency}</span>
+                                                                <span className="text-foreground">{lang === 'ar' ? (item.product.nameAr || item.product.name) : item.product.name} <span className="text-[#0066FF] ml-2">x{item.quantity}</span></span>
+                                                                <span className="text-foreground font-bold">{item.price * item.quantity} {currency}</span>
                                                             </div>
                                                         ))}
-                                                        <div className="pt-3 mt-3 border-t border-white/5 flex justify-between items-center">
-                                                            <span className="text-white font-black uppercase tracking-widest">{lang === 'ar' ? 'المبلغ الإجمالي' : 'Total Amount'}</span>
+                                                        <div className="pt-3 mt-3 border-t border-border dark:border-white/5 flex justify-between items-center">
+                                                            <span className="text-foreground font-black uppercase tracking-widest">{lang === 'ar' ? 'المبلغ الإجمالي' : 'Total Amount'}</span>
                                                             <span className="text-xl font-black text-[#0066FF]">{trackResult.total} {currency}</span>
                                                         </div>
                                                     </div>
@@ -1826,20 +1833,20 @@ export function ProfileDashboardClient({
 
                         {/* 5. Support Tab */}
                         {activeTab === "support" && (
-                            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full">
+                            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full">
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <Headset className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF] shrink-0" />
                                     {lang === 'ar' ? 'الدعم الفني للشركات' : 'Corporate Support'}
                                 </h2>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-6">
-                                    <button type="button" onClick={() => goToTab("messages")} className="bg-white/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                                    <button type="button" onClick={() => goToTab("messages")} className="bg-foreground/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                                         <Headset className="w-10 h-10 text-[#0066FF] mx-auto mb-4" />
-                                        <h3 className="text-white font-bold mb-2">{lang === 'ar' ? 'طلب دعم مخصص' : 'Request Dedicated Support'}</h3>
+                                        <h3 className="text-foreground font-bold mb-2">{lang === 'ar' ? 'طلب دعم مخصص' : 'Request Dedicated Support'}</h3>
                                         <p className="text-muted-foreground text-sm">{lang === 'ar' ? 'افتح تذكرة دعم فني وسيقوم مهندسونا بمتابعة طلبك' : 'Open a technical support ticket and our engineers will follow up'}</p>
                                     </button>
-                                    <Link href={`/profile/${encodeURIComponent(username)}/messages`} className="block bg-white/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                                    <Link href={`/profile/${encodeURIComponent(username)}/messages`} className="block bg-foreground/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                                         <MessageSquare className="w-10 h-10 text-[#0066FF] mx-auto mb-4" />
-                                        <h3 className="text-white font-bold mb-2">{lang === 'ar' ? 'تواصل معنا' : 'Chat with Us'}</h3>
+                                        <h3 className="text-foreground font-bold mb-2">{lang === 'ar' ? 'تواصل معنا' : 'Chat with Us'}</h3>
                                         <p className="text-muted-foreground text-sm">{lang === 'ar' ? 'محادثة مباشرة مع فريق دعم المنصة' : 'Live chat with our platform support team'}</p>
                                     </Link>
                                 </div>
@@ -1848,7 +1855,7 @@ export function ProfileDashboardClient({
 
                         {/* 6. Settings Tab / Change Password */}
                         {activeTab === "settings" && (
-                            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full">
+                            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full">
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <Key className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF] shrink-0" />
                                     {lang === 'ar' ? 'تغيير كلمة المرور' : 'Change Password'}
@@ -1863,9 +1870,9 @@ export function ProfileDashboardClient({
                                                 required
                                                 value={passwords.current}
                                                 onChange={(e)=>setPasswords({...passwords, current: e.target.value})}
-                                                className={`w-full bg-zinc-900 border border-border rounded-xl py-3 ${lang === 'ar' ? 'pr-4 pl-12' : 'pl-4 pr-12'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                                className={`w-full bg-muted dark:bg-zinc-900 border border-border rounded-xl py-3 ${lang === 'ar' ? 'pr-4 pl-12' : 'pl-4 pr-12'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
                                             />
-                                            <button type="button" onClick={()=>setShowPassword({...showPassword, current: !showPassword.current})} className={`absolute top-3 ${lang === 'ar' ? 'left-4' : 'right-4'} text-muted-foreground hover:text-white`}>
+                                            <button type="button" onClick={()=>setShowPassword({...showPassword, current: !showPassword.current})} className={`absolute top-3 ${lang === 'ar' ? 'left-4' : 'right-4'} text-muted-foreground hover:text-foreground`}>
                                                 {showPassword.current ? <EyeOff className="w-5 h-5"/> : <Eye className="w-5 h-5"/>}
                                             </button>
                                         </div>
@@ -1879,9 +1886,9 @@ export function ProfileDashboardClient({
                                                 required minLength={8}
                                                 value={passwords.new}
                                                 onChange={(e)=>setPasswords({...passwords, new: e.target.value})}
-                                                className={`w-full bg-zinc-900 border border-border rounded-xl py-3 ${lang === 'ar' ? 'pr-4 pl-12' : 'pl-4 pr-12'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                                className={`w-full bg-muted dark:bg-zinc-900 border border-border rounded-xl py-3 ${lang === 'ar' ? 'pr-4 pl-12' : 'pl-4 pr-12'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
                                             />
-                                            <button type="button" onClick={()=>setShowPassword({...showPassword, new: !showPassword.new})} className={`absolute top-3 ${lang === 'ar' ? 'left-4' : 'right-4'} text-muted-foreground hover:text-white`}>
+                                            <button type="button" onClick={()=>setShowPassword({...showPassword, new: !showPassword.new})} className={`absolute top-3 ${lang === 'ar' ? 'left-4' : 'right-4'} text-muted-foreground hover:text-foreground`}>
                                                 {showPassword.new ? <EyeOff className="w-5 h-5"/> : <Eye className="w-5 h-5"/>}
                                             </button>
                                         </div>
@@ -1895,9 +1902,9 @@ export function ProfileDashboardClient({
                                                 required minLength={8}
                                                 value={passwords.confirm}
                                                 onChange={(e)=>setPasswords({...passwords, confirm: e.target.value})}
-                                                className={`w-full bg-zinc-900 border border-border rounded-xl py-3 ${lang === 'ar' ? 'pr-4 pl-12' : 'pl-4 pr-12'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
+                                                className={`w-full bg-muted dark:bg-zinc-900 border border-border rounded-xl py-3 ${lang === 'ar' ? 'pr-4 pl-12' : 'pl-4 pr-12'} text-foreground focus:border-[#0066FF] outline-none transition-all placeholder:text-muted-foreground`}
                                             />
-                                            <button type="button" onClick={()=>setShowPassword({...showPassword, confirm: !showPassword.confirm})} className={`absolute top-3 ${lang === 'ar' ? 'left-4' : 'right-4'} text-muted-foreground hover:text-white`}>
+                                            <button type="button" onClick={()=>setShowPassword({...showPassword, confirm: !showPassword.confirm})} className={`absolute top-3 ${lang === 'ar' ? 'left-4' : 'right-4'} text-muted-foreground hover:text-foreground`}>
                                                 {showPassword.confirm ? <EyeOff className="w-5 h-5"/> : <Eye className="w-5 h-5"/>}
                                             </button>
                                         </div>
@@ -1916,7 +1923,7 @@ export function ProfileDashboardClient({
 
                         {/* 9. Invoices Tab */}
                         {activeTab === "invoices" && (
-                            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
+                            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
                                 {renderLoadError("invoices", fetchInvoices)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <div className="p-2 rounded-xl bg-[#0066FF]/10 shrink-0">
@@ -1926,9 +1933,9 @@ export function ProfileDashboardClient({
                                 </h2>
 
                                 {invoices.length === 0 ? (
-                                    <div className="text-center py-12 md:py-20 border border-dashed border-white/5 rounded-2xl md:rounded-3xl bg-white/2">
+                                    <div className="text-center py-12 md:py-20 border border-dashed border-border dark:border-white/5 rounded-2xl md:rounded-3xl bg-foreground/2">
                                         <FileText className="w-16 h-16 text-foreground/50 mx-auto mb-6 opacity-20" />
-                                        <h3 className="text-white font-bold text-xl mb-2">{lang === 'ar' ? 'لا توجد فواتير' : 'No Invoices Yet'}</h3>
+                                        <h3 className="text-foreground font-bold text-xl mb-2">{lang === 'ar' ? 'لا توجد فواتير' : 'No Invoices Yet'}</h3>
                                         <p className="text-muted-foreground">{lang === 'ar' ? 'سيتم عرض الفواتير المرسلة إليك هنا.' : 'Invoices sent to you will appear here.'}</p>
                                     </div>
                                 ) : (
@@ -1938,17 +1945,17 @@ export function ProfileDashboardClient({
                                                 <div className="flex justify-between items-start mb-4 md:mb-6">
                                                     <div>
                                                         <span className="text-[10px] font-black text-[#0066FF] uppercase tracking-widest block mb-1">{t("common.invoice")}</span>
-                                                        <h4 className="text-white font-bold text-lg">#{inv.invoiceNo}</h4>
+                                                        <h4 className="text-foreground font-bold text-lg">#{inv.invoiceNo}</h4>
                                                         <p className="text-muted-foreground text-xs">{formatDate(inv.createdAt)}</p>
                                                     </div>
                                                     <span className={`px-3 py-1 rounded-full text-[10px] font-black border ${inv.status === 'PAID' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20'}`}>
                                                         {statusLabel(inv.status)}
                                                     </span>
                                                 </div>
-                                                <div className="flex items-center justify-between pt-6 border-t border-white/5">
+                                                <div className="flex items-center justify-between pt-6 border-t border-border dark:border-white/5">
                                                     <div>
                                                         <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">{lang === 'ar' ? 'المبلغ' : 'Amount'}</p>
-                                                        <p className="text-xl font-black text-white">{inv.amount} {currency}</p>
+                                                        <p className="text-xl font-black text-foreground">{inv.amount} {currency}</p>
                                                     </div>
                                                     <button 
                                                         onClick={() => setViewInvoice(inv)}
@@ -1965,7 +1972,7 @@ export function ProfileDashboardClient({
                         )}
                         {/* 7. Favorites Tab */}
                         {activeTab === "favorites" && (
-                            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
+                            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
                                 {renderLoadError("favorites", fetchFavorites)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <Heart className="w-5 h-5 md:w-6 md:h-6 text-red-500 fill-red-500 shrink-0" />
@@ -1973,9 +1980,9 @@ export function ProfileDashboardClient({
                                 </h2>
 
                                 {favorites.length === 0 ? (
-                                    <div className="text-center py-12 md:py-20 border border-dashed border-white/5 rounded-2xl md:rounded-3xl bg-white/2">
+                                    <div className="text-center py-12 md:py-20 border border-dashed border-border dark:border-white/5 rounded-2xl md:rounded-3xl bg-foreground/2">
                                         <Heart className="w-16 h-16 text-foreground/50 mx-auto mb-6" />
-                                        <h3 className="text-white font-bold text-xl mb-2">{lang === 'ar' ? 'قائمتك فارغة' : 'Your favorites are empty'}</h3>
+                                        <h3 className="text-foreground font-bold text-xl mb-2">{lang === 'ar' ? 'قائمتك فارغة' : 'Your favorites are empty'}</h3>
                                         <p className="text-muted-foreground mb-4 md:mb-8">{lang === 'ar' ? 'اضغط على أيقونة القلب في المتجر لإضافة منتجات هنا.' : 'Click the heart icon in the store to add products here.'}</p>
                                         <Link href="/store" className="nexit-primary">
                                             {lang === 'ar' ? 'اكتشف المنتجات' : 'Explore Products'}
@@ -1984,12 +1991,12 @@ export function ProfileDashboardClient({
                                 ) : (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
                                         {favorites.map((fav: any) => (
-                                            <div key={fav.id} className="group relative bg-[#111111] rounded-2xl sm:rounded-3xl overflow-hidden border border-border hover:border-[#0066FF]/30 transition-all p-4 flex gap-4">
-                                                <Link href={`/store/${fav.product.id}`} className="relative block w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
+                                            <div key={fav.id} className="group relative bg-card dark:bg-[#111111] rounded-2xl sm:rounded-3xl overflow-hidden border border-border hover:border-[#0066FF]/30 transition-all p-4 flex gap-4">
+                                                <Link href={`/store/${fav.product.id}`} className="relative block w-24 h-24 rounded-2xl overflow-hidden bg-muted dark:bg-zinc-900 shrink-0">
                                                     {fav.product.image ? (
                                                         <Image src={fav.product.image} alt={fav.product.name} fill sizes="(max-width: 768px) 50vw, 25vw" className="object-cover group-hover:scale-110 transition-transform duration-500" />
                                                     ) : (
-                                                        <div className="w-full h-full flex items-center justify-center text-muted-foreground/80 bg-zinc-900">
+                                                        <div className="w-full h-full flex items-center justify-center text-muted-foreground/80 bg-muted dark:bg-zinc-900">
                                                             <ShoppingBag className="w-8 h-8" />
                                                         </div>
                                                     )}
@@ -1997,12 +2004,12 @@ export function ProfileDashboardClient({
                                                 <div className="flex-1 flex flex-col justify-between py-1">
                                                     <div>
                                                         <Link href={`/store/${fav.product.id}`}>
-                                                            <h4 className="text-white font-bold group-hover:text-[#0066FF] transition-colors">{lang === 'ar' ? (fav.product.nameAr || fav.product.name) : fav.product.name}</h4>
+                                                            <h4 className="text-foreground font-bold group-hover:text-[#0066FF] transition-colors">{lang === 'ar' ? (fav.product.nameAr || fav.product.name) : fav.product.name}</h4>
                                                         </Link>
                                                         <p className="text-[#0066FF] font-black mt-1">{fav.product.price} {currency}</p>
                                                     </div>
                                                     <div className="flex items-center gap-3">
-                                                        <Link href={`/store/${fav.product.id}`} className="text-[10px] text-muted-foreground hover:text-white underline uppercase tracking-widest font-bold">
+                                                        <Link href={`/store/${fav.product.id}`} className="text-[10px] text-muted-foreground hover:text-foreground underline uppercase tracking-widest font-bold">
                                                             {lang === 'ar' ? 'عرض' : 'View'}
                                                         </Link>
                                                         <button 
@@ -2022,7 +2029,7 @@ export function ProfileDashboardClient({
 
                         {/* 8. Wishlist Tab */}
                         {activeTab === "wishlist" && (
-                            <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
+                            <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full overflow-y-auto">
                                 {renderLoadError("wishlist", fetchWishlist)}
                                 <h2 className="text-xl md:text-2xl font-bold mb-5 md:mb-8 flex items-center gap-2 md:gap-3">
                                     <Bookmark className="w-5 h-5 md:w-6 md:h-6 text-[#0066FF] shrink-0" />
@@ -2030,9 +2037,9 @@ export function ProfileDashboardClient({
                                 </h2>
 
                                 {wishlist.length === 0 ? (
-                                    <div className="text-center py-12 md:py-20 border border-dashed border-white/5 rounded-2xl md:rounded-3xl bg-white/2">
+                                    <div className="text-center py-12 md:py-20 border border-dashed border-border dark:border-white/5 rounded-2xl md:rounded-3xl bg-foreground/2">
                                         <ShoppingBag className="w-16 h-16 text-foreground/50 mx-auto mb-6" />
-                                        <h3 className="text-white font-bold text-xl mb-2">{lang === 'ar' ? 'قائمة الأماني فارغة' : 'Your wishlist is empty'}</h3>
+                                        <h3 className="text-foreground font-bold text-xl mb-2">{lang === 'ar' ? 'قائمة الأماني فارغة' : 'Your wishlist is empty'}</h3>
                                         <p className="text-muted-foreground mb-4 md:mb-8">{lang === 'ar' ? 'اضغط على زر الحقيبة الصغير في المنتج لحفظه هنا.' : 'Click the small bag icon in the product to save it here.'}</p>
                                         <Link href="/store" className="nexit-primary">
                                             {lang === 'ar' ? 'اكتشف المنتجات' : 'Explore Products'}
@@ -2041,12 +2048,12 @@ export function ProfileDashboardClient({
                                 ) : (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
                                         {wishlist.map((item: any) => (
-                                            <div key={item.id} className="group relative bg-[#111111] rounded-2xl sm:rounded-3xl overflow-hidden border border-border hover:border-[#0066FF]/30 transition-all p-4 flex gap-4">
-                                                <Link href={`/store/${item.product.id}`} className="relative block w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
+                                            <div key={item.id} className="group relative bg-card dark:bg-[#111111] rounded-2xl sm:rounded-3xl overflow-hidden border border-border hover:border-[#0066FF]/30 transition-all p-4 flex gap-4">
+                                                <Link href={`/store/${item.product.id}`} className="relative block w-24 h-24 rounded-2xl overflow-hidden bg-muted dark:bg-zinc-900 shrink-0">
                                                     {item.product.image ? (
                                                         <Image src={item.product.image} alt={item.product.name} fill sizes="(max-width: 768px) 50vw, 25vw" className="object-cover group-hover:scale-110 transition-transform duration-500" />
                                                     ) : (
-                                                        <div className="w-full h-full flex items-center justify-center text-muted-foreground/80 bg-zinc-900">
+                                                        <div className="w-full h-full flex items-center justify-center text-muted-foreground/80 bg-muted dark:bg-zinc-900">
                                                             <ShoppingBag className="w-8 h-8" />
                                                         </div>
                                                     )}
@@ -2054,12 +2061,12 @@ export function ProfileDashboardClient({
                                                 <div className="flex-1 flex flex-col justify-between py-1">
                                                     <div>
                                                         <Link href={`/store/${item.product.id}`}>
-                                                            <h4 className="text-white font-bold group-hover:text-[#0066FF] transition-colors">{lang === 'ar' ? (item.product.nameAr || item.product.name) : item.product.name}</h4>
+                                                            <h4 className="text-foreground font-bold group-hover:text-[#0066FF] transition-colors">{lang === 'ar' ? (item.product.nameAr || item.product.name) : item.product.name}</h4>
                                                         </Link>
                                                         <p className="text-[#0066FF] font-black mt-1">{item.product.price} {currency}</p>
                                                     </div>
                                                     <div className="flex items-center gap-3">
-                                                        <Link href={`/store/${item.product.id}`} className="text-[10px] text-muted-foreground hover:text-white underline uppercase tracking-widest font-bold">
+                                                        <Link href={`/store/${item.product.id}`} className="text-[10px] text-muted-foreground hover:text-foreground underline uppercase tracking-widest font-bold">
                                                             {lang === 'ar' ? 'عرض' : 'View'}
                                                         </Link>
                                                         <button 
@@ -2095,7 +2102,7 @@ export function ProfileDashboardClient({
                                         <>
                                             <Link
                                                 href="/services/managed-it"
-                                                className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                                className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                             >
                                                 <span className="flex items-center gap-3">
                                                     <Building2 className="h-4 w-4 text-[#0066FF]" />
@@ -2108,7 +2115,7 @@ export function ProfileDashboardClient({
                                             <button
                                                 type="button"
                                                 onClick={() => goToTab("subscriptions")}
-                                                className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                                className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                             >
                                                 <span className="flex items-center gap-3">
                                                     <Briefcase className="h-4 w-4 text-[#0066FF]" />
@@ -2121,7 +2128,7 @@ export function ProfileDashboardClient({
                                             <button
                                                 type="button"
                                                 onClick={() => goToTab("contracts")}
-                                                className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                                className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                             >
                                                 <span className="flex items-center gap-3">
                                                     <ShieldCheck className="h-4 w-4 text-[#0066FF]" />
@@ -2134,7 +2141,7 @@ export function ProfileDashboardClient({
                                             <button
                                                 type="button"
                                                 onClick={() => goToTab("invoices")}
-                                                className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                                className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                             >
                                                 <span className="flex items-center gap-3">
                                                     <FileText className="h-4 w-4 text-[#0066FF]" />
@@ -2149,7 +2156,7 @@ export function ProfileDashboardClient({
                                     {!isCompany && (
                                         <Link
                                             href="/store"
-                                            className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                            className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                         >
                                             <span className="flex items-center gap-3">
                                                 <ShoppingBag className="h-4 w-4 text-[#0066FF]" />
@@ -2165,7 +2172,7 @@ export function ProfileDashboardClient({
                                         <button
                                             type="button"
                                             onClick={() => goToTab("quotations")}
-                                            className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                            className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                         >
                                             <span className="flex items-center gap-3">
                                                 <ClipboardList className="h-4 w-4 text-[#0066FF]" />
@@ -2178,7 +2185,7 @@ export function ProfileDashboardClient({
                                         <button
                                             type="button"
                                             onClick={() => goToTab("notifications")}
-                                            className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                            className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                         >
                                             <span className="flex items-center gap-3">
                                                 <Bell className="h-4 w-4 text-[#0066FF]" />
@@ -2193,7 +2200,7 @@ export function ProfileDashboardClient({
                                     <button
                                         type="button"
                                         onClick={() => goToTab("track")}
-                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                     >
                                         <span className="flex items-center gap-3">
                                             <Clock className="h-4 w-4 text-[#0066FF]" />
@@ -2206,7 +2213,7 @@ export function ProfileDashboardClient({
                                     <button
                                         type="button"
                                         onClick={() => goToTab("favorites")}
-                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                     >
                                         <span className="flex items-center gap-3">
                                             <Heart className="h-4 w-4 text-[#0066FF]" />
@@ -2219,7 +2226,7 @@ export function ProfileDashboardClient({
                                     <button
                                         type="button"
                                         onClick={() => goToTab("wishlist")}
-                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                     >
                                         <span className="flex items-center gap-3">
                                             <Bookmark className="h-4 w-4 text-[#0066FF]" />
@@ -2232,7 +2239,7 @@ export function ProfileDashboardClient({
                                     <button
                                         type="button"
                                         onClick={() => goToTab("settings")}
-                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                     >
                                         <span className="flex items-center gap-3">
                                             <Key className="h-4 w-4 text-[#0066FF]" />
@@ -2245,7 +2252,7 @@ export function ProfileDashboardClient({
                                     <button
                                         type="button"
                                         onClick={() => goToTab("support")}
-                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                        className="flex w-full items-center justify-between rounded-xl border border-border bg-foreground/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-foreground"
                                     >
                                         <span className="flex items-center gap-3">
                                             <Headset className="h-4 w-4 text-[#0066FF]" />
@@ -2313,20 +2320,20 @@ export function ProfileDashboardClient({
                                     {/* Company Name - ReadOnly */}
                                     <div className="space-y-3">
                                         <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ms-2">{lang === 'ar' ? 'اسم الشركة' : 'Company Name'}</label>
-                                        <div className="w-full bg-zinc-900/40 border border-border rounded-2xl py-4 px-6 text-muted-foreground cursor-not-allowed font-medium text-sm">
+                                        <div className="w-full bg-muted dark:bg-zinc-900/40 border border-border rounded-2xl py-4 px-6 text-muted-foreground cursor-not-allowed font-medium text-sm">
                                             {(session?.user as any)?.username || (session?.user as any)?.name}
                                         </div>
                                     </div>
                                     {/* Phone - ReadOnly */}
                                     <div className="space-y-3">
                                         <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ms-2">{lang === 'ar' ? 'رقم الهاتف' : 'Contact Phone'}</label>
-                                        <div className="w-full bg-zinc-900/40 border border-border rounded-2xl py-4 px-6 text-muted-foreground cursor-not-allowed font-medium text-sm">
+                                        <div className="w-full bg-muted dark:bg-zinc-900/40 border border-border rounded-2xl py-4 px-6 text-muted-foreground cursor-not-allowed font-medium text-sm">
                                             {(session?.user as any)?.phone}
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="grid md:grid-cols-2 gap-6 pt-8 border-t border-white/5">
+                                <div className="grid md:grid-cols-2 gap-6 pt-8 border-t border-border dark:border-white/5">
                                     {/* Position */}
                                     <div className="space-y-3">
                                         <label className="text-[10px] font-black uppercase tracking-widest text-[#0066FF] ms-2">{lang === 'ar' ? 'منصبك الوظيفي' : 'Your Position'} *</label>
@@ -2336,7 +2343,7 @@ export function ProfileDashboardClient({
                                                 type="text"
                                                 required
                                                 placeholder="CEO, IT Manager, etc."
-                                                className="w-full bg-zinc-900 border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all placeholder:text-muted-foreground text-sm"
+                                                className="w-full bg-muted dark:bg-zinc-900 border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all placeholder:text-muted-foreground text-sm"
                                                 value={completionData.position}
                                                 onChange={(e) => setCompletionData({...completionData, position: e.target.value})}
                                             />
@@ -2351,7 +2358,7 @@ export function ProfileDashboardClient({
                                                 type="tel"
                                                 required
                                                 placeholder="+20 123..."
-                                                className="w-full bg-zinc-900 border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all placeholder:text-muted-foreground text-sm"
+                                                className="w-full bg-muted dark:bg-zinc-900 border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all placeholder:text-muted-foreground text-sm"
                                                 value={completionData.whatsapp}
                                                 onChange={(e) => setCompletionData({...completionData, whatsapp: e.target.value})}
                                             />
@@ -2366,13 +2373,13 @@ export function ProfileDashboardClient({
                                         <MapPin className="absolute inset-s-4 top-4 w-5 h-5 text-muted-foreground group-focus-within:text-[#0066FF] transition-colors" />
                                         <NativeSelect
                                             required
-                                            className="w-full bg-zinc-900 border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all appearance-none cursor-pointer text-sm"
+                                            className="w-full bg-muted dark:bg-zinc-900 border border-border rounded-2xl py-4 ps-12 pe-6 text-foreground focus:border-[#0066FF] font-medium outline-none transition-all appearance-none cursor-pointer text-sm"
                                             value={completionData.governorate}
                                             onChange={(e) => setCompletionData({...completionData, governorate: e.target.value})}
                                         >
                                             <option value="" disabled className="text-muted-foreground/80">{lang === 'ar' ? 'اختر المحافظة' : 'Select Governorate'}</option>
                                             {GOVERNORATES.map((gov) => (
-                                                <option key={gov.value} value={gov.value} className="bg-zinc-900">{governorateLabel(gov.value, lang)}</option>
+                                                <option key={gov.value} value={gov.value} className="bg-muted dark:bg-zinc-900">{governorateLabel(gov.value, lang)}</option>
                                             ))}
                                         </NativeSelect>
                                     </div>
@@ -2392,7 +2399,7 @@ export function ProfileDashboardClient({
                                     <button
                                         type="button"
                                         onClick={() => setShowUpdateModal(false)}
-                                        className="w-full text-muted-foreground text-[10px] font-black uppercase tracking-widest hover:text-white transition-colors py-6"
+                                        className="w-full text-muted-foreground text-[10px] font-black uppercase tracking-widest hover:text-foreground transition-colors py-6"
                                     >
                                         {lang === 'ar' ? 'تذكيري لاحقاً' : 'Remind me later'}
                                     </button>
@@ -2432,12 +2439,12 @@ export function ProfileDashboardClient({
                                                 priority
                                             />
                                         </div>
-                                        <h2 className="text-2xl sm:text-4xl font-black mb-1 tracking-tighter text-white">{lang === 'ar' ? 'فاتورة' : 'INVOICE'}</h2>
+                                        <h2 className="text-2xl sm:text-4xl font-black mb-1 tracking-tighter text-foreground">{lang === 'ar' ? 'فاتورة' : 'INVOICE'}</h2>
                                         <p className="text-[#0066FF] font-mono text-sm tracking-widest">#{viewInvoice.invoiceNo}</p>
                                     </div>
                                     <div className="text-start sm:text-end space-y-1 sm:mt-4">
                                         <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest">{lang === 'ar' ? 'تاريخ الإصدار' : 'Issue Date'}</p>
-                                        <p className="text-sm font-medium border-b border-white/5 pb-2 text-white">{formatDate(viewInvoice.createdAt)}</p>
+                                        <p className="text-sm font-medium border-b border-border dark:border-white/5 pb-2 text-foreground">{formatDate(viewInvoice.createdAt)}</p>
                                         
                                         {viewInvoice.dueDate && (
                                             <div className="pt-2">
@@ -2448,15 +2455,15 @@ export function ProfileDashboardClient({
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 py-6 sm:py-8 border-y border-white/5">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 py-6 sm:py-8 border-y border-border dark:border-white/5">
                                     <div>
                                         <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest mb-4">{lang === 'ar' ? 'مقدم من' : 'From'}</p>
-                                        <p className="font-bold text-lg text-white">Nexit Solutions</p>
+                                        <p className="font-bold text-lg text-foreground">Nexit Solutions</p>
                                         <p className="text-sm text-muted-foreground mt-1">info@nexitsolu.com</p>
                                     </div>
                                     <div className="text-start sm:text-end">
                                         <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest mb-4">{lang === 'ar' ? 'إلى عميل' : 'Bill To'}</p>
-                                        <p className="font-bold text-lg text-white">{(session?.user as any)?.username || session?.user?.name}</p>
+                                        <p className="font-bold text-lg text-foreground">{(session?.user as any)?.username || session?.user?.name}</p>
                                         <p className="text-sm text-muted-foreground mt-1">{session?.user?.email}</p>
                                     </div>
                                 </div>
@@ -2471,7 +2478,7 @@ export function ProfileDashboardClient({
                                     <div className="space-y-2">
                                         {viewInvoice.items && Array.isArray(viewInvoice.items) ? (
                                             viewInvoice.items.map((item: any, idx: number) => (
-                                                <div key={idx} className="flex justify-between items-center p-4 bg-white/5 rounded-xl border border-border hover:bg-white/10 transition-colors">
+                                                <div key={idx} className="flex justify-between items-center p-4 bg-foreground/5 rounded-xl border border-border hover:bg-foreground/10 transition-colors">
                                                     <span className="flex-1 font-bold text-sm text-foreground text-start">{item.description}</span>
                                                     <span className="w-20 text-center text-sm font-medium text-muted-foreground/70">{item.quantity}</span>
                                                     <span className="w-24 text-center text-sm font-medium text-muted-foreground/70">{item.price}</span>
@@ -2479,8 +2486,8 @@ export function ProfileDashboardClient({
                                                 </div>
                                             ))
                                         ) : (
-                                            <div className="flex justify-between items-center p-4 bg-white/5 rounded-xl border border-border text-start">
-                                                <span className="flex-1 font-bold text-sm text-white">{lang === 'ar' ? 'منتجات / خدمات برمجية' : 'Software Services / Products'}</span>
+                                            <div className="flex justify-between items-center p-4 bg-foreground/5 rounded-xl border border-border text-start">
+                                                <span className="flex-1 font-bold text-sm text-foreground">{lang === 'ar' ? 'منتجات / خدمات برمجية' : 'Software Services / Products'}</span>
                                                 <span className="w-24 text-end font-black text-sm text-foreground pr-4">{Number(viewInvoice.amount).toFixed(2)}</span>
                                             </div>
                                         )}
@@ -2493,7 +2500,7 @@ export function ProfileDashboardClient({
                                         {viewInvoice.subtotal !== null && viewInvoice.subtotal !== undefined && (
                                             <div className="flex justify-between text-sm">
                                                 <span className="text-muted-foreground font-medium">{lang === 'ar' ? 'المجموع الفرعي:' : 'Subtotal:'}</span>
-                                                <span className="font-bold text-white">{Number(viewInvoice.subtotal).toFixed(2)} {currency}</span>
+                                                <span className="font-bold text-foreground">{Number(viewInvoice.subtotal).toFixed(2)} {currency}</span>
                                             </div>
                                         )}
                                         {viewInvoice.discount > 0 && (
@@ -2511,7 +2518,7 @@ export function ProfileDashboardClient({
                                             </div>
                                         )}
                                         
-                                        <div className="pt-4 border-t border-white/10 flex justify-between items-center mt-2">
+                                        <div className="pt-4 border-t border-border dark:border-white/10 flex justify-between items-center mt-2">
                                             <span className="text-xs text-muted-foreground font-bold uppercase tracking-widest">{lang === 'ar' ? 'الإجمالي النهائي' : 'Grand Total'}</span>
                                             <span className="text-3xl font-black text-[#0066FF]">{Number(viewInvoice.amount).toFixed(2)} {currency}</span>
                                         </div>
@@ -2529,7 +2536,7 @@ export function ProfileDashboardClient({
                                 )}
                             </div>
 
-                            <div className="p-6 bg-secondary/50 border-t border-white/5 flex justify-between gap-4">
+                            <div className="p-6 bg-secondary/50 border-t border-border dark:border-white/5 flex justify-between gap-4">
                                 <div className="flex items-center gap-3">
                                     <span className={`px-4 py-1.5 rounded-full text-[10px] font-black border ${viewInvoice.status === 'PAID' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20'}`}>
                                         {statusLabel(viewInvoice.status)}
@@ -2538,7 +2545,7 @@ export function ProfileDashboardClient({
                                 <div className="flex gap-2">
                                     <button 
                                         onClick={() => setViewInvoice(null)}
-                                        className="px-6 py-2.5 rounded-xl border border-border text-muted-foreground hover:text-white transition-all text-sm font-bold"
+                                        className="px-6 py-2.5 rounded-xl border border-border text-muted-foreground hover:text-foreground transition-all text-sm font-bold"
                                     >
                                         {lang === 'ar' ? 'إغلاق' : 'Close'}
                                     </button>

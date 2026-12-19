@@ -584,6 +584,7 @@ body {
   }
 }
 /* Only the public navigation joins the contact strip. */
+.site-header:has(.profile-nav),
 .site-header:has(.public-nav) {
   position: sticky;
   top: 0;

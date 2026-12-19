@@ -566,3 +566,6 @@ credentials when closing them.
   Hostinger redeploy, restart, and one test order.
 - Detail and evidence:
   [tasks/2026-12-19-checkout-collation-fix/report.md](tasks/2026-12-19-checkout-collation-fix/report.md).
+
+### 2026-12-19, Account theme and notifications
+- Improved profile light mode, moved the bell into the account header and reduced the content gap. [Report and evidence](tasks/2026-12-19-profile-theme-header/report.md).

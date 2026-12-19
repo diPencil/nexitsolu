@@ -9,7 +9,7 @@ export function Topbar() {
     const { t } = useLanguage()
     const pathname = usePathname()
 
-    if (pathname?.startsWith('/admin')) return null
+    if (pathname?.startsWith('/admin') || pathname?.startsWith('/profile')) return null
 
     return (
         <div className="w-full bg-sidebar border-b border-border py-2 px-3 sm:px-6">

@@ -90,7 +90,7 @@ function NotificationRow({
         <div
             className={`rounded-2xl border p-4 text-start ${
                 item.read
-                    ? "border-border bg-white/5"
+                    ? "border-border bg-foreground/5"
                     : "border-[#0066FF]/30 bg-[#0066FF]/5"
             }`}
         >
@@ -139,7 +139,10 @@ export function ProfileNotificationsBell({
     useEffect(() => {
         if (!open) return
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") setOpen(false)
+            if (e.key === "Escape") {
+                setOpen(false)
+                rootRef.current?.querySelector("button")?.focus()
+            }
         }
         const onClick = (e: MouseEvent) => {
             if (
@@ -164,7 +167,7 @@ export function ProfileNotificationsBell({
                 onClick={() => setOpen((v) => !v)}
                 aria-label={t("profile_notifications.bell_label")}
                 aria-expanded={open}
-                className="relative flex h-11 w-11 items-center justify-center rounded-2xl border border-border bg-zinc-950 text-muted-foreground transition-colors hover:border-[#0066FF]/30 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                className="relative flex size-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
                 <Bell className="h-5 w-5" />
                 {unread > 0 && (
@@ -174,7 +177,7 @@ export function ProfileNotificationsBell({
                 )}
             </button>
             {open && (
-                <div className="absolute end-0 top-full z-50 mt-2 w-[min(92vw,24rem)] rounded-3xl border border-border bg-zinc-950 p-4 shadow-2xl">
+                <div data-lenis-prevent className="absolute end-0 top-full z-50 mt-2 max-h-[calc(100dvh-6rem)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-3xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl">
                     <div className="mb-3 flex items-center justify-between gap-3">
                         <p className="text-sm font-bold text-foreground">
                             {t("profile_notifications.title")}
@@ -212,7 +215,7 @@ export function ProfileNotificationsBell({
                             {t("profile_notifications.empty")}
                         </p>
                     ) : (
-                        <div className="max-h-[60vh] space-y-3 overflow-y-auto overscroll-contain pe-1">
+                        <div className="space-y-3 break-words">
                             {items.slice(0, 20).map((item) => (
                                 <NotificationRow
                                     key={item.id}
@@ -244,7 +247,7 @@ export function ProfileNotifications() {
         useNotifications()
 
     return (
-        <div className="bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full">
+        <div className="bg-card dark:bg-zinc-950 border border-border rounded-xl md:rounded-[2.5rem] p-4 sm:p-8 md:p-10 min-w-0 h-full">
             <div className="mb-5 md:mb-8 flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2 md:gap-3">
@@ -287,7 +290,7 @@ export function ProfileNotifications() {
                     </button>
                 </div>
             ) : items.length === 0 ? (
-                <div className="text-center py-8 md:py-12 border-2 border-dashed border-white/5 rounded-2xl md:rounded-3xl">
+                <div className="text-center py-8 md:py-12 border-2 border-dashed border-border dark:border-white/5 rounded-2xl md:rounded-3xl">
                     <Inbox className="w-12 h-12 text-foreground/50 mx-auto mb-4" />
                     <p className="font-bold text-foreground">
                         {t("profile_notifications.empty")}

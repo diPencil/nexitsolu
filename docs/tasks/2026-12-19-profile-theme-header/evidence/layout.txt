@@ -1,0 +1,53 @@
+en light loaded
+[
+  1440,
+  1440,
+  16,
+  'Welcome back, Demo',
+  'oklch(0.148 0.015 264)',
+  'ltr'
+]
+[ 360, 360, 16, 'Welcome back, Demo', 'oklch(0.148 0.015 264)', 'ltr' ]
+[ 768, 768, 16, 'Welcome back, Demo', 'oklch(0.148 0.015 264)', 'ltr' ]
+[
+  1024,
+  1024,
+  16,
+  'Welcome back, Demo',
+  'oklch(0.148 0.015 264)',
+  'ltr'
+]
+[ 320, 320, 16, 'Welcome back, Demo', 'oklch(0.148 0.015 264)', 'ltr' ]
+Notifications section rendered
+ar dark loaded
+[ 1440, 1440, 16, 'أهلاً بك، Demo', 'oklch(0.936 0.006 247)', 'rtl' ]
+[ 360, 360, 16, 'أهلاً بك، Demo', 'oklch(0.936 0.006 247)', 'rtl' ]
+[ 768, 768, 16, 'أهلاً بك، Demo', 'oklch(0.936 0.006 247)', 'rtl' ]
+[ 1024, 1024, 16, 'أهلاً بك، Demo', 'oklch(0.936 0.006 247)', 'rtl' ]
+[ 320, 320, 16, 'أهلاً بك، Demo', 'oklch(0.936 0.006 247)', 'rtl' ]
+ar light loaded
+[ 1440, 1440, 16, 'أهلاً بك، Demo', 'oklch(0.148 0.015 264)', 'rtl' ]
+[ 360, 360, 16, 'أهلاً بك، Demo', 'oklch(0.148 0.015 264)', 'rtl' ]
+[ 768, 768, 16, 'أهلاً بك، Demo', 'oklch(0.148 0.015 264)', 'rtl' ]
+[ 1024, 1024, 16, 'أهلاً بك، Demo', 'oklch(0.148 0.015 264)', 'rtl' ]
+[ 320, 320, 16, 'أهلاً بك، Demo', 'oklch(0.148 0.015 264)', 'rtl' ]
+en dark loaded
+[
+  1440,
+  1440,
+  16,
+  'Welcome back, Demo',
+  'oklch(0.936 0.006 247)',
+  'ltr'
+]
+[ 360, 360, 16, 'Welcome back, Demo', 'oklch(0.936 0.006 247)', 'ltr' ]
+[ 768, 768, 16, 'Welcome back, Demo', 'oklch(0.936 0.006 247)', 'ltr' ]
+[
+  1024,
+  1024,
+  16,
+  'Welcome back, Demo',
+  'oklch(0.936 0.006 247)',
+  'ltr'
+]
+[ 320, 320, 16, 'Welcome back, Demo', 'oklch(0.936 0.006 247)', 'ltr' ]
