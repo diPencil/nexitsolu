@@ -80,7 +80,6 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
 
-        console.log("Starting PDF generation for ID:", id);
         const pdfDoc = await PDFDocument.create();
         pdfDoc.registerFontkit(fontkit);
         let page = pdfDoc.addPage([PAGE_W, PAGE_H]);
@@ -126,13 +125,11 @@ export async function GET(req: NextRequest) {
             try {
                 const amiriBytes = fs.readFileSync(amiriPath);
                 amiriFont = await pdfDoc.embedFont(amiriBytes);
-                console.log("Amiri fallback font embedded.");
             } catch (error) {
                 console.warn("Failed to embed Amiri font for quotation PDF:", error);
             }
         }
         
-        console.log("Variable font embedded successfully.");
 
         let y = PAGE_H - 40;
 

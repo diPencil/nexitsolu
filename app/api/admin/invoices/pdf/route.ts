@@ -116,13 +116,11 @@ export async function GET(req: NextRequest) {
             try {
                 const amiriBytes = fs.readFileSync(amiriPath);
                 amiriFont = await pdfDoc.embedFont(amiriBytes);
-                console.log("Amiri fallback font embedded.");
             } catch (error) {
                 console.warn("Failed to embed Amiri font for invoice PDF:", error);
             }
         }
         
-        console.log("Variable font embedded into Invoice successfully.");
 
         let y = PAGE_H - 40;
 
