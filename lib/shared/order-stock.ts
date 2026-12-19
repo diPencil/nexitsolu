@@ -153,15 +153,27 @@ export async function expireUnpaidOrders(options?: {
     let expired = 0;
     for (const order of stale) {
         const label = order.orderNumber ?? order.id.slice(-6).toUpperCase();
-        const result = await cancelUnpaidPendingOrder(
-            order.id,
-            `expired-unpaid:${new Date().toISOString()}`,
-            {
-                title: "Order Update",
-                message: `Your unpaid order #${label} expired after ${unpaidOrderExpiryHours()} hours and was cancelled. The reserved stock was released.`,
-            }
-        );
-        if (result.ok) expired += 1;
+        // Lazy expiry is housekeeping, never a reason to fail the
+        // request that triggered it (checkout or order list). One
+        // stale order that cannot be cancelled, for example
+        // because a side-effect table has drifted, is logged and
+        // skipped; the next sweep retries it.
+        try {
+            const result = await cancelUnpaidPendingOrder(
+                order.id,
+                `expired-unpaid:${new Date().toISOString()}`,
+                {
+                    title: "Order Update",
+                    message: `Your unpaid order #${label} expired after ${unpaidOrderExpiryHours()} hours and was cancelled. The reserved stock was released.`,
+                }
+            );
+            if (result.ok) expired += 1;
+        } catch (error) {
+            console.error(
+                `[order-stock] expiry of stale order ${label} failed, continuing:`,
+                error instanceof Error ? error.message : error
+            );
+        }
     }
     return expired;
 }

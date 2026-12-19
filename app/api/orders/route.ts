@@ -33,6 +33,24 @@ function nearlyEqual(a: number, b: number, eps = 0.02) {
     return Math.abs(a - b) <= eps;
 }
 
+/**
+ * Lazy unpaid-order expiry is housekeeping. It must never fail
+ * checkout or the order list, so a sweep error is logged with
+ * its Prisma code and the request continues. The open-unpaid cap
+ * and stock checks inside the order transaction stay strict.
+ */
+async function expireUnpaidOrdersBestEffort(userId: string): Promise<void> {
+    try {
+        await expireUnpaidOrders({ userId });
+    } catch (error) {
+        console.error(
+            "[orders] lazy unpaid expiry failed, continuing:",
+            prismaErrorCode(error) ?? "",
+            error instanceof Error ? error.message : error
+        );
+    }
+}
+
 const checkoutSchema = z.object({
     items: z
         .array(
@@ -67,7 +85,7 @@ export async function GET(req: Request) {
         // R0 (B2-05): lazy expiry, no cron exists in this project.
         // Reading your orders first releases stock held by your own
         // stale unpaid PENDING orders.
-        await expireUnpaidOrders({ userId: auth.user.id });
+        await expireUnpaidOrdersBestEffort(auth.user.id);
 
         // R3 (B2-14): bounded list. Legacy callers keep the bare
         // array (capped); ?page returns the shared envelope.
@@ -99,7 +117,15 @@ export async function GET(req: Request) {
             pagination.params
         );
     } catch (error) {
-        return new NextResponse("Internal Server Error", { status: 500 });
+        console.error(
+            "[orders] list failed:",
+            prismaErrorCode(error) ?? "",
+            error instanceof Error ? error.message : error
+        );
+        return NextResponse.json(
+            { error: "Internal Server Error", code: prismaErrorCode(error) },
+            { status: 500 }
+        );
     }
 }
 
@@ -296,7 +322,7 @@ export async function POST(req: Request) {
 
         // R0 (B2-05): release this account's stale unpaid orders
         // before the open-order cap and stock checks below.
-        await expireUnpaidOrders({ userId });
+        await expireUnpaidOrdersBestEffort(userId);
 
         // Phase 2 (C-12): one checkout, one order. The checkout page
         // sends a per-attempt idempotency key; a double click or a
@@ -488,6 +514,12 @@ export async function POST(req: Request) {
                 const retryable =
                     code === "P2002" ||
                     code === "P2034" ||
+                    // One retry after a transaction timeout on a
+                    // slow shared-hosting database. The failed
+                    // transaction rolled back and the idempotency
+                    // and reference checks rerun inside the retry,
+                    // so a retry cannot duplicate the order.
+                    (code === "P2028" && attempt < 1) ||
                     /deadlock|serialization|lock wait timeout/i.test(message);
                 if (retryable && attempt < 9) continue;
                 throw error;
@@ -500,29 +532,52 @@ export async function POST(req: Request) {
             );
         }
 
-        await notifyAdmins(
-            "طلب جديد",
-            "New Order",
-            isTransfer
-                ? `طلب جديد ${order.orderNumber} من ${order.user.name || order.user.email} - ${serverTotal} EGP - الدفع بانتظار التحقق`
-                : `طلب جديد ${order.orderNumber} من ${order.user.name || order.user.email} - ${serverTotal} EGP`,
-            isTransfer
-                ? `New order ${order.orderNumber} from ${order.user.name || order.user.email} - ${serverTotal} EGP - payment awaiting verification`
-                : `New order ${order.orderNumber} from ${order.user.name || order.user.email} - ${serverTotal} EGP`,
-            "ORDER"
-        );
+        // Side effects after the order commits are best effort.
+        // notifyAdmins and recordActivity already swallow their
+        // own errors; these guards keep a future change there
+        // from ever turning a placed order into a 500, which
+        // would also invite a duplicate retry from the customer.
+        try {
+            await notifyAdmins(
+                "طلب جديد",
+                "New Order",
+                isTransfer
+                    ? `طلب جديد ${order.orderNumber} من ${order.user.name || order.user.email} - ${serverTotal} EGP - الدفع بانتظار التحقق`
+                    : `طلب جديد ${order.orderNumber} من ${order.user.name || order.user.email} - ${serverTotal} EGP`,
+                isTransfer
+                    ? `New order ${order.orderNumber} from ${order.user.name || order.user.email} - ${serverTotal} EGP - payment awaiting verification`
+                    : `New order ${order.orderNumber} from ${order.user.name || order.user.email} - ${serverTotal} EGP`,
+                "ORDER"
+            );
+        } catch (error) {
+            console.error("[orders] admin notification failed:", error);
+        }
 
-        await logBusinessActivity(sessionUser(session), {
-            action: "ORDER_CREATE",
-            summary: `Placed order ${order.orderNumber}, ${serverTotal} EGP`,
-            resourceType: "Order",
-            resourceId: order.id,
-            req,
-        });
+        try {
+            await logBusinessActivity(sessionUser(session), {
+                action: "ORDER_CREATE",
+                summary: `Placed order ${order.orderNumber}, ${serverTotal} EGP`,
+                resourceType: "Order",
+                resourceId: order.id,
+                req,
+            });
+        } catch (error) {
+            console.error("[orders] activity log failed:", error);
+        }
 
         return NextResponse.json(withOrderPaymentStatus(order));
     } catch (error: unknown) {
-        console.error(error);
+        const code = prismaErrorCode(error);
+        // Log the Prisma code first so a production failure is
+        // diagnosable from the server log alone (for example
+        // P2021 or P2022 means a table or column in the live
+        // database does not match prisma/schema.prisma). No
+        // request data or secret is logged.
+        console.error(
+            "[orders] create failed:",
+            code ?? "",
+            error instanceof Error ? error.message : error
+        );
         if (error instanceof Error && error.message === "STOCK_CONFLICT") {
             return NextResponse.json(
                 {
@@ -532,8 +587,20 @@ export async function POST(req: Request) {
                 { status: 409 }
             );
         }
+        // Known data conflicts are the customer's to resolve by
+        // refreshing the cart, not a server fault.
+        if (code === "P2002" || code === "P2003" || code === "P2025") {
+            return NextResponse.json(
+                {
+                    error:
+                        "Your cart changed while placing the order, please refresh and try again",
+                    code,
+                },
+                { status: 409 }
+            );
+        }
         return NextResponse.json(
-            { error: "Internal Server Error" },
+            { error: "Internal Server Error", code },
             { status: 500 }
         );
     }

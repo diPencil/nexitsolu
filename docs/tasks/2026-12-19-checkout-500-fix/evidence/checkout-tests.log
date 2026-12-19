@@ -1,0 +1,48 @@
+Excerpts of real command output, 2026-12-19. Local dev servers on
+3000 and 3001 were both listening and share one .next cache, so
+route results are contaminated. Disposable marker data only.
+
+Before the fix, local reproduction (port 3000):
+TEST| setup disposable user/product/zone | PASS
+TEST| customer login | PASS | role CUSTOMER
+COD| status 200, total 11200, orderNumber NEX-1001, paidAmount 0
+TEST| COD full order 200 | PASS
+TEST| COD paymentStatus UNPAID paidAmount 0 total 11200 | PASS
+INSTAPAY| status 200, total 11200, orderNumber NEX-1002, paidAmount 0
+TEST| InstaPay deposit order 200 | PASS
+TEST| InstaPay PENDING_VERIFICATION paidAmount 0 | PASS
+TEST| stock decremented 5 to 3 | PASS
+TEST| collected revenue excludes both (paidAmount sum 0) | PASS
+CLEANUP| orders 0 users 0 products 0 zones 0 logs 0
+SUMMARY| 9/9 PASS
+
+Transaction probe (read only, no schema change):
+TXPROBE| transaction survived missing-table statement error: true
+
+Numbering fake-transaction tests after the fix:
+TEST| normal ledger next number | PASS | NEX-1003
+TEST| missing ActivityLog table still issues from live numbers | PASS | NEX-1003
+TEST| missing ActivityLog and no orders starts at 1001 | PASS | NEX-1001
+TEST| numberWasIssued missing ledger returns false | PASS
+TEST| recordManualNumber missing ledger does not throw | PASS
+TEST| non-schema ledger error still throws | PASS
+SUMMARY| 6/6 PASS
+
+After the fix, disposable orders (port 3000, contaminated):
+TEST| COD full order 200 | PASS
+TEST| COD paymentStatus UNPAID paidAmount 0 total 11200 | PASS
+TEST| InstaPay deposit order 200 | PASS
+TEST| InstaPay PENDING_VERIFICATION paidAmount 0 | PASS
+TEST| invalid total is 400 not 500 | PASS
+TEST| invalid payment method is 400 not 500 | PASS
+TEST| InstaPay without transaction id is 400 not 500 | PASS
+TEST| stock decremented 5 to 3 | PASS
+TEST| collected revenue excludes both (paidAmount sum 0) | PASS
+CLEANUP| orders 0 users 0 products 0 zones 0 logs 0
+SUMMARY| 12/12 PASS
+ROUTE /store/ 200
+ROUTE /store/checkout/ 200
+
+TypeScript: exactly 1 error, the recorded baseline
+components/profile/profile-dashboard-client.tsx(114,28) TS2367.
+verify-project.py: RESULT: PASS (0 failures, 0 warnings).

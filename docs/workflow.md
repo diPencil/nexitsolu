@@ -514,3 +514,28 @@ credentials when closing them.
   duplicate dev server cleanup remain owner items.
 - Detail and evidence:
   [tasks/2026-12-19-portal-high-fixes/report.md](tasks/2026-12-19-portal-high-fixes/report.md).
+
+### 2026-12-19, Checkout Internal Server Error fix
+
+- Production checkout failed with 500 for COD full and InstaPay
+  deposit while catalogue and shipping reads worked. Local
+  disposable reproduction passed both methods, so the fatal
+  dependency was isolated to the order transaction: numbering
+  read and wrote its ActivityLog issuance ledger inside the
+  transaction, the only ActivityLog use that could fail a
+  customer flow. A missing or drifted production ActivityLog
+  table (P2021 or P2022) therefore failed every checkout.
+- Fix: issuance ledger fail-safe for schema drift with live
+  number fallback, sequential in-transaction numbering queries,
+  lazy unpaid expiry best effort, post-commit side effects
+  guarded, one retry on transaction timeout, data conflicts
+  return 409, and order failures log and return the Prisma
+  code. No payment semantics, schema, migration, or db push.
+- Verification: disposable orders 12 of 12 (both methods,
+  payment states, stock, revenue exclusion, validation 400s,
+  cleanup zero) on the contaminated duplicate-server port 3000,
+  numbering fake-transaction tests 6 of 6, routes 200,
+  TypeScript exactly 1 baseline error, verify-project PASS.
+  Production not verified; owner pushes and deploys.
+- Detail and evidence:
+  [tasks/2026-12-19-checkout-500-fix/report.md](tasks/2026-12-19-checkout-500-fix/report.md).

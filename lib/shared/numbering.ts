@@ -42,6 +42,47 @@ const NUMBER_CONFIG: Record<
 
 export const NUMBER_ISSUED_ACTION = "NUMBER_ISSUED";
 
+/**
+ * The issuance ledger lives in ActivityLog, and every other
+ * ActivityLog write in the project is best effort (recordActivity
+ * never throws). Numbering was the one place where a missing or
+ * drifted ActivityLog table (Prisma P2021 table does not exist,
+ * P2022 column does not exist) failed the whole document
+ * transaction, so checkout returned 500 for every payment method
+ * while the rest of the site, which only reads Product and
+ * ShippingZone or writes activity best effort, kept working.
+ * The ledger is therefore fail-safe for exactly that schema
+ * drift: numbering falls back to the greatest live number plus
+ * the existence walk, and the unique constraint on the document
+ * number remains the concurrency backstop. Any other database
+ * error (deadlock, lock timeout, connection loss) still throws,
+ * because the transaction itself is then in doubt. A statement
+ * error of this kind does not abort a MySQL transaction, so
+ * catching it inside the caller's transaction is safe.
+ */
+function isMissingLedgerSchema(error: unknown): boolean {
+    const code =
+        error && typeof error === "object" && "code" in error
+            ? String((error as { code?: unknown }).code ?? "")
+            : "";
+    if (code === "P2021" || code === "P2022") return true;
+    const message = error instanceof Error ? error.message : "";
+    return /table .*doesn.t exist|unknown column/i.test(message);
+}
+
+function logLedgerUnavailable(kind: NumberKind, error: unknown): void {
+    const code =
+        error && typeof error === "object" && "code" in error
+            ? String((error as { code?: unknown }).code ?? "")
+            : "";
+    console.error(
+        `[numbering] ActivityLog issuance ledger unavailable for ${kind}` +
+            (code ? ` (${code})` : "") +
+            ", falling back to live numbers only. Check that the " +
+            "ActivityLog table matches prisma/schema.prisma."
+    );
+}
+
 function sequenceOf(prefix: string, value: string | null | undefined): number {
     if (!value) return 0;
     const match = new RegExp(`^${prefix}-(\\d+)$`).exec(value.trim());
@@ -112,19 +153,24 @@ async function recordIssuance(
     number: string,
     actor?: { id?: string; email?: string | null; role?: string } | null
 ): Promise<void> {
-    await tx.activityLog.create({
-        data: {
-            userId: actor?.id ?? undefined,
-            userEmail: actor?.email ?? undefined,
-            userRole: actor?.role ?? undefined,
-            action: NUMBER_ISSUED_ACTION,
-            category: "system",
-            summary: `Issued ${NUMBER_CONFIG[kind].label.toLowerCase()} number ${number}`,
-            resourceType: kind,
-            resourceId: number,
-            metadata: { kind, number },
-        },
-    });
+    try {
+        await tx.activityLog.create({
+            data: {
+                userId: actor?.id ?? undefined,
+                userEmail: actor?.email ?? undefined,
+                userRole: actor?.role ?? undefined,
+                action: NUMBER_ISSUED_ACTION,
+                category: "system",
+                summary: `Issued ${NUMBER_CONFIG[kind].label.toLowerCase()} number ${number}`,
+                resourceType: kind,
+                resourceId: number,
+                metadata: { kind, number },
+            },
+        });
+    } catch (error) {
+        if (!isMissingLedgerSchema(error)) throw error;
+        logLedgerUnavailable(kind, error);
+    }
 }
 
 /**
@@ -139,27 +185,36 @@ export async function issueNumber(
     actor?: { id?: string; email?: string | null; role?: string } | null
 ): Promise<string> {
     const config = NUMBER_CONFIG[kind];
-    const [greatestLive, latestIssued] = await Promise.all([
-        greatestLiveNumber(tx, kind, config.prefix),
-        tx.activityLog.findFirst({
+    // Queries inside an interactive transaction run sequentially,
+    // never in parallel: parallel queries on one transaction
+    // client can exhaust a small connection pool on shared
+    // hosting and stall the transaction until it times out.
+    const greatestLive = await greatestLiveNumber(tx, kind, config.prefix);
+    let latestIssuedId: string | null = null;
+    try {
+        const latestIssued = await tx.activityLog.findFirst({
             where: { action: NUMBER_ISSUED_ACTION, resourceType: kind },
             orderBy: [{ createdAt: "desc" }],
             select: { resourceId: true },
-        }),
-    ]);
+        });
+        latestIssuedId = latestIssued?.resourceId ?? null;
+    } catch (error) {
+        if (!isMissingLedgerSchema(error)) throw error;
+        logLedgerUnavailable(kind, error);
+    }
     let candidate = Math.max(
         config.start,
         sequenceOf(config.prefix, greatestLive) + 1,
-        sequenceOf(config.prefix, latestIssued?.resourceId) + 1
+        sequenceOf(config.prefix, latestIssuedId) + 1
     );
     // Walk past any number already live or previously issued.
     // Bounded so a corrupt state fails loudly instead of looping.
     for (let step = 0; step < 10000; step++) {
         const number = `${config.prefix}-${String(candidate).padStart(4, "0")}`;
-        const [live, issued] = await Promise.all([
-            liveNumberExists(tx, kind, number),
-            numberWasIssued(tx, kind, number),
-        ]);
+        const live = await liveNumberExists(tx, kind, number);
+        const issued = live
+            ? true
+            : await numberWasIssued(tx, kind, number);
         if (!live && !issued) {
             await recordIssuance(tx, kind, number, actor);
             return number;
@@ -178,15 +233,21 @@ export async function numberWasIssued(
     kind: NumberKind,
     number: string
 ): Promise<boolean> {
-    const existing = await tx.activityLog.findFirst({
-        where: {
-            action: NUMBER_ISSUED_ACTION,
-            resourceType: kind,
-            resourceId: number,
-        },
-        select: { id: true },
-    });
-    return Boolean(existing);
+    try {
+        const existing = await tx.activityLog.findFirst({
+            where: {
+                action: NUMBER_ISSUED_ACTION,
+                resourceType: kind,
+                resourceId: number,
+            },
+            select: { id: true },
+        });
+        return Boolean(existing);
+    } catch (error) {
+        if (!isMissingLedgerSchema(error)) throw error;
+        logLedgerUnavailable(kind, error);
+        return false;
+    }
 }
 
 /** Record a manually supplied number as issued, in the caller's transaction. */
