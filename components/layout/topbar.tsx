@@ -12,7 +12,7 @@ export function Topbar() {
     if (pathname?.startsWith('/admin')) return null
 
     return (
-        <div className="w-full bg-sidebar border-b border-border py-2 px-6">
+        <div className="w-full bg-sidebar border-b border-border py-2 px-3 sm:px-6">
             <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-2 text-[11px] font-medium text-muted-foreground uppercase tracking-widest">
                 <div className="hidden md:flex items-center gap-6">
                     <div className="flex items-center gap-2">
@@ -21,7 +21,7 @@ export function Topbar() {
                     </div>
                 </div>
 
-                <div className="flex items-center justify-center w-full md:w-auto gap-4 md:gap-6">
+                <div className="flex items-center justify-center w-full md:w-auto gap-3 sm:gap-4 md:gap-6 max-[360px]:tracking-normal">
                     <a href={`mailto:${t("topbar.email")}`} className="flex items-center gap-1.5 md:gap-2 hover:text-foreground transition-colors">
                         <Mail className="h-3 w-3 shrink-0" />
                         <span dir="ltr" className="[unicode-bidi:isolate] normal-case">

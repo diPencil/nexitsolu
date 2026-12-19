@@ -1,0 +1,19 @@
+en loaded
+360 [ 238, 52, 298, 360, 'ltr' ]
+[ 322, 512, 320, 320, 'About\nResources' ]
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+locator.scrollIntoViewIfNeeded: Timeout 13000ms exceeded.
+Call log:
+  - waiting for locator('dialog.mobile-navigation').locator('a[href="/quotation/request"]')
+
+    at [stdin]:25:12 {
+  log: [
+    `  - waiting for locator('dialog.mobile-navigation').locator('a[href="/quotation/request"]')`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

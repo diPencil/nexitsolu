@@ -646,11 +646,28 @@ body {
   }
 }
 
-@media (width < 24rem) {
+@media (width < 40rem) {
   .public-nav {
-    --curve-width: 8vw;
-    min-width: 81%;
+    --curve-width: min(17vw, 6rem);
+    width: calc(100% - 2 * var(--curve-width));
+    min-width: 0;
   }
+}
+
+html:has(.mobile-navigation:modal) {
+  overflow: hidden;
+}
+
+.mobile-navigation {
+  --menu-top: max(0.75rem, env(safe-area-inset-top));
+  margin: var(--menu-top) auto auto;
+  width: min(24rem, 100% - 1.5rem);
+  max-height: calc(100dvh - var(--menu-top) - max(0.75rem, env(safe-area-inset-bottom)));
+}
+
+.mobile-navigation::backdrop {
+  background: rgb(0 8 24 / 52%);
+  backdrop-filter: blur(5px);
 }
 
 /* Home hero. Keep the bright texture above the copy as lines wrap. */

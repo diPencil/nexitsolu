@@ -1,0 +1,52 @@
+en loaded
+Invalid or unexpected token
+360 [ 238, 52, 298, 360, 'ltr' ]
+[ 336, 512, 334, 334, 'About\nResources' ]
+focus true
+320 [ 211, 52, 265, 320, 'ltr' ]
+[ 0, 0, 0, 0, 'AboutResourcesS' ]
+Invalid or unexpected token
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+locator.click: Timeout 13000ms exceeded.
+Call log:
+  - waiting for locator('dialog.mobile-navigation').locator('nav button').nth(2)
+    - locator resolved to <button type="button" aria-expanded="false" class="flex min-h-12 items-center justify-between px-1 text-base font-semibold text-start hover:text-primary aria-expanded:text-primary transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+      - waiting 100ms
+    23 × waiting for element to be visible, enabled and stable
+       - element is not visible
+     - retrying click action
+       - waiting 500ms
+
+    at [stdin]:23:41 {
+  log: [
+    "  - waiting for locator('dialog.mobile-navigation').locator('nav button').nth(2)",
+    '    - locator resolved to <button type="button" aria-expanded="false" class="flex min-h-12 items-center justify-between px-1 text-base font-semibold text-start hover:text-primary aria-expanded:text-primary transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">…</button>',
+    '  - attempting click action',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is not visible',
+    '    - retrying click action',
+    '    - waiting 20ms',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is not visible',
+    '    - retrying click action',
+    '      - waiting 100ms',
+    '    23 × waiting for element to be visible, enabled and stable',
+    '       - element is not visible',
+    '     - retrying click action',
+    '       - waiting 500ms'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

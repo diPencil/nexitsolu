@@ -539,3 +539,6 @@ credentials when closing them.
   Production not verified; owner pushes and deploys.
 - Detail and evidence:
   [tasks/2026-12-19-checkout-500-fix/report.md](tasks/2026-12-19-checkout-500-fix/report.md).
+
+### 2026-12-19, Mobile navigation curves and menu
+- Adjusted the phone header proportions and consolidated the mobile menu into one scrollable dialog. [Report and evidence](tasks/2026-12-19-mobile-nav/report.md).

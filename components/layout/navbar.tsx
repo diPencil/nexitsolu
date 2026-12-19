@@ -78,11 +78,11 @@ export function Navbar() {
   // The shared header positions both rows. Keep the menu outside the curve masks.
   return (
     <nav className="public-nav" data-visible={isVisible}>
-      <div className="flex items-center justify-between gap-1 py-3 sm:gap-2">
+      <div className="flex items-center justify-between gap-1 py-1 sm:py-3 sm:gap-2">
         <div className="flex items-center shrink-0">
           <Link href="/">
-            <Image src="/nexit-logo.png" alt="Nexit Logo" width={130} height={30} className="h-5 min-[360px]:h-6 md:h-8 w-auto object-contain dark:hidden" />
-            <Image src="/nexitlogo.png" alt="Nexit Logo" width={130} height={30} className="h-5 min-[360px]:h-6 md:h-8 w-auto object-contain brightness-110 hidden dark:block" />
+            <Image src="/nexit-logo.png" alt="Nexit Logo" width={130} height={30} className="h-5 max-sm:max-w-[23vw] min-[360px]:h-6 md:h-8 w-auto object-contain dark:hidden" />
+            <Image src="/nexitlogo.png" alt="Nexit Logo" width={130} height={30} className="h-5 max-sm:max-w-[23vw] min-[360px]:h-6 md:h-8 w-auto object-contain brightness-110 hidden dark:block" />
           </Link>
         </div>
 
@@ -178,7 +178,7 @@ export function Navbar() {
             </div>
           ) : null}
 
-          <div className="flex xl:hidden items-center gap-1 sm:gap-2">
+          <div className="flex xl:hidden items-center sm:gap-2">
             <SettingsMenu />
             <Link
               href="/store/cart"
