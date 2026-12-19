@@ -71,7 +71,7 @@ function ResetPasswordForm() {
                 animate={{ opacity: 1, y: 0 }}
                 className="w-full max-w-md relative z-10"
             >
-                <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 shadow-2xl backdrop-blur-xl">
+                <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 backdrop-blur-xl">
                     <div className="flex justify-end mb-4">
                         <LanguageToggle />
                     </div>
@@ -144,7 +144,7 @@ function ResetPasswordForm() {
                             <Button
                                 type="submit"
                                 disabled={isLoading}
-                                className="w-full h-14 rounded-2xl bg-[#0066FF] hover:bg-blue-600 text-white font-bold text-lg transition-all shadow-[0_0_30px_rgba(0,102,255,0.2)]"
+                                className="w-full h-14 rounded-2xl bg-[#0066FF] hover:bg-blue-600 text-white font-bold text-lg transition-all"
                             >
                                 {isLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : t("auth.resetSubmit")}
                             </Button>

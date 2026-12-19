@@ -5,6 +5,11 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { PENDING_VERIFICATION_STATUS } from "@/lib/auth/password-reset";
 import {
+    SESSION_REVOKED_STATUS,
+    getPasswordChangedAt,
+    hasCorporateRegistration,
+} from "@/lib/auth/password-changed";
+import {
     RATE_LIMITS,
     clearRateLimit,
     rateLimitExceeded,
@@ -97,6 +102,17 @@ export const authOptions: NextAuthOptions = {
                 // non-loginable until the email owner claims it
                 // through the password reset flow.
                 if ((user as any).status === PENDING_VERIFICATION_STATUS) {
+                    // Item 4: a self-registered company waits for
+                    // admin activation, which is a different message
+                    // from a guest account waiting to be claimed by
+                    // email. The REGISTER_COMPANY marker tells them
+                    // apart; the password was already verified above.
+                    if (
+                        user.role === "COMPANY" &&
+                        (await hasCorporateRegistration(user.id))
+                    ) {
+                        throw new Error("COMPANY_PENDING_ACTIVATION");
+                    }
                     throw new Error("ACCOUNT_PENDING_VERIFICATION");
                 }
 
@@ -118,11 +134,44 @@ export const authOptions: NextAuthOptions = {
     ],
     callbacks: {
         async jwt({ token, user }) {
+            // Item 3: password-change revocation, checked on every
+            // session resolution. The latest password-changed marker
+            // is cached in process for 30 seconds and updated
+            // immediately by the process that changed the password,
+            // so other sessions are revoked on their next request
+            // here and within 30 seconds on another process. Tokens
+            // issued before this feature carry no authAt; their iat
+            // is the issue time. The session that changed the
+            // password was reissued a cookie with authAt equal to
+            // the marker, so it is not revoked.
+            if (!user && token.id) {
+                try {
+                    const changedAt = await getPasswordChangedAt(
+                        token.id as string
+                    );
+                    const authAt =
+                        typeof (token as any).authAt === "number"
+                            ? ((token as any).authAt as number)
+                            : typeof token.iat === "number"
+                              ? token.iat * 1000
+                              : null;
+                    if (changedAt && (!authAt || changedAt > authAt)) {
+                        token.role = undefined;
+                        token.status = SESSION_REVOKED_STATUS;
+                        return token;
+                    }
+                } catch (e) {
+                    // Same policy as the refresh below: keep prior
+                    // claims, retry on the next request.
+                    console.error("[auth] password-change check failed:", e);
+                }
+            }
             // Refresh role/status/profile from the database at most every
-            // 5 minutes so blocking or demotion takes effect promptly
+            // 30 seconds so blocking, pending activation, or demotion
+            // takes effect promptly
             // instead of at token expiry (risk R-11). One indexed lookup
             // per session check inside the refresh window only.
-            const REFRESH_MS = 5 * 60 * 1000;
+            const REFRESH_MS = 30 * 1000;
             const lastRefresh = (token as any).refreshedAt as number | undefined;
             if (!user && token.id && (!lastRefresh || Date.now() - lastRefresh > REFRESH_MS)) {
                 try {
@@ -146,6 +195,9 @@ export const authOptions: NextAuthOptions = {
                         fresh.status === PENDING_VERIFICATION_STATUS
                     ) {
                         token.role = undefined;
+                        // accountRole survives for messaging only; the
+                        // session strips id and role while invalid.
+                        (token as any).accountRole = fresh?.role;
                         token.status = fresh?.status ?? "BLOCKED";
                     } else {
                         token.role = fresh.role;
@@ -170,6 +222,11 @@ export const authOptions: NextAuthOptions = {
             }
             if (user) {
                 (token as any).refreshedAt = Date.now();
+                // Issue time for the password-change check above.
+                // Only sign-in and the change-password cookie reissue
+                // set this; a client session update cannot move it.
+                (token as any).authAt = Date.now();
+                (token as any).accountRole = (user as any).role;
                 token.role = (user as any).role;
                 token.id = user.id;
                 token.email = (user as any).email;
@@ -185,8 +242,19 @@ export const authOptions: NextAuthOptions = {
         },
         async session({ session, token }) {
             if (session.user) {
-                (session.user as any).role = token.role;
-                (session.user as any).id = token.id;
+                // A blocked, pending, or password-revoked session
+                // keeps only status/accountRole for messaging: id
+                // and role are stripped so every route that checks
+                // either one fails closed, not only requireUser.
+                const invalid =
+                    !token.role ||
+                    token.status === "BLOCKED" ||
+                    token.status === PENDING_VERIFICATION_STATUS ||
+                    token.status === SESSION_REVOKED_STATUS;
+                (session.user as any).role = invalid ? undefined : token.role;
+                (session.user as any).accountRole =
+                    (token as any).accountRole ?? token.role;
+                (session.user as any).id = invalid ? undefined : token.id;
                 (session.user as any).username = token.username;
                 (session.user as any).phone = token.phone;
                 (session.user as any).whatsapp = token.whatsapp;
@@ -240,7 +308,7 @@ export const authOptions: NextAuthOptions = {
         // Explicit session lifetime (B-17): 30 days, the previous
         // implicit NextAuth default, now stated in code. updateAge
         // reissues the token at most once a day; role and status are
-        // still refreshed from the database every 5 minutes above,
+        // still refreshed from the database every 30 seconds above,
         // so blocking or demotion does not wait for token expiry.
         maxAge: 30 * 24 * 60 * 60,
         updateAge: 24 * 60 * 60,

@@ -4,6 +4,11 @@ import bcrypt from "bcryptjs";
 import { requireUser } from "@/lib/shared/require-user";
 import { parseBody, z } from "@/lib/shared/validation";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+import { encode, getToken } from "next-auth/jwt";
+import {
+    notePasswordChanged,
+    passwordChangedMarkerData,
+} from "@/lib/auth/password-changed";
 
 /**
  * R2 (B2-10): the same password policy as registration (8 to 200
@@ -72,15 +77,109 @@ export async function POST(req: Request) {
 
         const hashedNewPassword = await bcrypt.hash(newPassword, 10);
 
-        await prisma.user.update({
-            where: { id: userId },
-            data: { password: hashedNewPassword },
-        });
+        // Item 3: the password update and its password-changed
+        // marker commit together, so a change can never succeed
+        // without the revocation marker other sessions check.
+        const changedAtMs = Date.now();
+        await prisma.$transaction([
+            prisma.user.update({
+                where: { id: userId },
+                data: { password: hashedNewPassword },
+            }),
+            prisma.activityLog.create({
+                data: passwordChangedMarkerData(
+                    {
+                        userId,
+                        userEmail: user.email,
+                        userRole: user.role,
+                        username: user.username,
+                        summary: `Password changed by ${user.email}; other sessions revoked`,
+                    },
+                    changedAtMs
+                ),
+            }),
+        ]);
+        notePasswordChanged(userId, changedAtMs);
 
-        return NextResponse.json(
-            { message: "Password updated successfully" },
+        const response = NextResponse.json(
+            {
+                message: "Password updated successfully",
+                sessionsRevoked: true,
+            },
             { status: 200 }
         );
+
+        // Keep this session signed in: reissue its cookie with
+        // authAt set to the marker time. Every other token was
+        // issued before the marker and is revoked by the jwt
+        // callback on its next request. If the cookie cannot be
+        // reissued, this session is revoked like the others and
+        // the user simply signs in again with the new password.
+        try {
+            const secret = process.env.NEXTAUTH_SECRET;
+            const token = secret
+                ? await getToken({ req: req as never, secret })
+                : null;
+            if (secret && token) {
+                const cookieHeader = req.headers.get("cookie") ?? "";
+                const names = cookieHeader
+                    .split(";")
+                    .map((part) => part.split("=")[0]?.trim())
+                    .filter(Boolean) as string[];
+                const baseName =
+                    names.find(
+                        (name) =>
+                            name === "__Secure-next-auth.session-token" ||
+                            name === "next-auth.session-token"
+                    ) ??
+                    names
+                        .find((name) =>
+                            /^(?:__Secure-)?next-auth\.session-token\.\d+$/.test(name)
+                        )
+                        ?.replace(/\.\d+$/, "") ??
+                    "next-auth.session-token";
+                const { exp: _exp, iat: _iat, ...claims } = token as Record<
+                    string,
+                    unknown
+                >;
+                const encoded = await encode({
+                    token: {
+                        ...claims,
+                        authAt: changedAtMs,
+                        refreshedAt: Date.now(),
+                    } as never,
+                    secret,
+                    maxAge: 30 * 24 * 60 * 60,
+                });
+                const secure = baseName.startsWith("__Secure-");
+                response.cookies.set(baseName, encoded, {
+                    httpOnly: true,
+                    sameSite: "lax",
+                    path: "/",
+                    secure,
+                    maxAge: 30 * 24 * 60 * 60,
+                });
+                // Drop any chunked cookies from the old token so the
+                // fresh single cookie is the one NextAuth reads.
+                for (const name of names) {
+                    if (
+                        name.startsWith(`${baseName}.`) &&
+                        /^\d+$/.test(name.slice(baseName.length + 1))
+                    ) {
+                        response.cookies.set(name, "", {
+                            httpOnly: true,
+                            sameSite: "lax",
+                            path: "/",
+                            secure,
+                            maxAge: 0,
+                        });
+                    }
+                }
+            }
+        } catch (e) {
+            console.error("Change password session reissue failed:", e);
+        }
+        return response;
     } catch (error) {
         console.error("Change password error:", error);
         return NextResponse.json(

@@ -63,7 +63,7 @@ export default function Partners() {
                                 alt={logo.name}
                                 width={360}
                                 height={144}
-                                className="h-28 md:h-36 w-auto object-contain opacity-50 grayscale hover:grayscale-0 hover:opacity-100 transition-all duration-1000 cursor-default brightness-110 dark:brightness-150 scale-95 hover:scale-105"
+ className="h-28 md:h-36 w-auto object-contain transition-all duration-1000 cursor-default scale-95 hover:scale-105"
                             />
                         </div>
                     ))}
@@ -81,10 +81,10 @@ export default function Partners() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.1 }}
                         >
-                            <Card className="group relative p-10 md:p-14 border-border-color hover:border-accent/40 bg-bg-secondary/30 transition-all duration-500 overflow-hidden flex flex-col items-center text-center h-full shadow-none dark:shadow-2xl backdrop-blur-sm">
+                            <Card className="group relative p-10 md:p-14 border-border-color hover:border-accent/40 bg-bg-secondary/30 transition-all duration-500 overflow-hidden flex flex-col items-center text-center h-full shadow-none backdrop-blur-sm">
                                 <div className="absolute -top-10 -right-10 w-32 h-32 bg-accent/5 rounded-full blur-[60px] group-hover:bg-accent/15 transition-all pointer-events-none" />
 
-                                <div className="p-5 bg-bg-primary text-accent rounded-2xl w-fit mb-8 group-hover:bg-accent group-hover:text-white transition-all duration-500 border border-border-color shadow-xl">
+                                <div className="p-5 bg-bg-primary text-accent rounded-2xl w-fit mb-8 group-hover:bg-accent group-hover:text-white transition-all duration-500 border border-border-color">
                                     <CheckCircle2 className="w-10 h-10" />
                                 </div>
                                 <h3 className="text-text-primary text-xl md:text-2xl font-black leading-tight group-hover:text-accent transition-colors tracking-tight">
@@ -102,11 +102,11 @@ export default function Partners() {
                         whileInView={{ opacity: 1, x: 0 }}
                         viewport={{ once: true }}
                     >
-                        <Card className="p-12 md:p-20 border-border-color relative overflow-hidden group hover:border-accent/40 transition-all duration-1000 h-full bg-bg-secondary/30 shadow-none dark:shadow-3xl backdrop-blur-xl">
+                        <Card className="p-12 md:p-20 border-border-color relative overflow-hidden group hover:border-accent/40 transition-all duration-1000 h-full bg-bg-secondary/30 shadow-none backdrop-blur-xl">
                             <div className="absolute inset-0 bg-accent/3 blur-[120px] pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-1000" />
                             <Globe className="absolute -bottom-16 -right-16 w-80 h-80 text-accent/5 group-hover:text-accent/10 group-hover:rotate-12 group-hover:scale-110 transition-all duration-1000 pointer-events-none" />
                             
-                            <h3 className="text-4xl md:text-5xl font-black mb-8 text-text-primary group-hover:text-accent transition-colors tracking-tighter">
+                            <h3 className="text-2xl md:text-3xl font-bold mb-3 text-text-primary group-hover:text-accent transition-colors tracking-tighter">
                                 {t("about_pages.partners.standards.title")}
                             </h3>
                             <p className="text-text-secondary text-lg md:text-2xl leading-relaxed relative z-10 max-w-xl font-medium opacity-80 group-hover:opacity-100 transition-opacity">
@@ -121,11 +121,11 @@ export default function Partners() {
                         whileInView={{ opacity: 1, x: 0 }}
                         viewport={{ once: true }}
                     >
-                        <Card className="p-12 md:p-20 bg-bg-primary relative overflow-hidden group hover:border-accent/40 transition-all duration-1000 h-full shadow-none dark:shadow-3xl border border-border-color/50">
+                        <Card className="p-12 md:p-20 bg-bg-primary relative overflow-hidden group hover:border-accent/40 transition-all duration-1000 h-full shadow-none border border-border-color/50">
                             <div className="absolute inset-0 bg-accent/5 blur-[120px] pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-1000" />
                             <Zap className="absolute -bottom-16 -right-16 w-80 h-80 text-accent/5 group-hover:text-accent/10 group-hover:-rotate-12 group-hover:scale-110 transition-all duration-1000 pointer-events-none" />
                             
-                            <h3 className="text-4xl md:text-5xl font-black mb-8 text-text-primary group-hover:text-accent transition-colors tracking-tighter">
+                            <h3 className="text-2xl md:text-3xl font-bold mb-3 text-text-primary group-hover:text-accent transition-colors tracking-tighter">
                                 {t("about_pages.partners.deployment.title")}
                             </h3>
                             <p className="text-text-secondary text-lg md:text-2xl leading-relaxed relative z-10 max-w-xl font-medium opacity-80 group-hover:opacity-100 transition-opacity">

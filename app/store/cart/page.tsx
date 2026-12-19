@@ -205,7 +205,7 @@ export default function CartPage() {
                                 <Button
                                     onClick={handleCheckout}
                                     disabled={items.length === 0}
-                                    className="w-full h-14 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground font-black text-base shadow-[0_0_40px_rgba(0,102,255,0.3)] transition-all disabled:opacity-50"
+                                    className="w-full h-14 rounded-2xl bg-primary hover:bg-primary/90 text-primary-foreground font-black text-base transition-all disabled:opacity-50"
                                 >
                                     <CreditCard className={`w-5 h-5 ${lang === 'ar' ? 'ml-2' : 'mr-2'}`} />
                                     {lang === 'ar' ? 'إتمام الشراء' : 'Checkout'}

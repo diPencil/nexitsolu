@@ -249,9 +249,9 @@ export default function NexBotClient() {
                         body: JSON.stringify({
                             message: text,
                             // R0 (B2-07): stay inside the server input budget
-                            // (last 8 entries, each truncated) so long chats
+                            // (8 x 750 plus up to 2000 for the current turn) so long chats
                             // keep working instead of failing validation.
-                            history: messages.slice(-8).map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content.slice(0, 1000) })),
+                            history: messages.slice(-8).map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.content.slice(0, 750) })),
                             lang
                         })
                     })
@@ -350,13 +350,9 @@ export default function NexBotClient() {
                         transition={{ duration: 0.5 }}
                         className="relative z-20 container mx-auto px-4 pt-4 pb-0 md:pt-8 md:pb-0 flex-1 flex flex-col justify-center"
                     >
-                        <div className="relative rounded-4xl md:rounded-[4rem] bg-card border border-border hover:border-[#0066FF]/20 transition-all duration-700 p-6 md:p-12 mb-0 text-center overflow-hidden group shadow-2xl">
+                        <div className="relative rounded-4xl md:rounded-[4rem] bg-card border border-border hover:border-[#0066FF]/20 transition-all duration-700 p-6 md:p-12 mb-0 text-center overflow-hidden group">
                             <div className="absolute inset-0 bg-linear-to-b from-[#0066FF]/5 to-transparent pointer-events-none" />
                             
-                            <div className="flex items-center justify-center gap-2 mb-6 text-[#0066FF] font-bold uppercase tracking-widest text-[10px] md:text-xs">
-                                <Sparkles className="w-4 h-4 fill-[#0066FF]/20" />
-                                {lang === "ar" ? "مرحبًا بك في مستقبل الدعم" : "Welcome to the future of support"}
-                            </div>
 
                             <h1 className="text-3xl md:text-7xl font-semibold tracking-tighter leading-tight mb-1 md:mb-2 flex flex-col items-center justify-center">
                                 <div>
@@ -491,7 +487,7 @@ export default function NexBotClient() {
                             className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                         >
                             <div className={`flex gap-4 max-w-[90%] md:max-w-[80%] ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-                                <div className={`w-10 h-10 md:w-12 md:h-12 rounded-2xl shrink-0 flex items-center justify-center shadow-lg ${msg.role === 'user' ? 'bg-muted text-muted-foreground' : 'bg-white'}`}>
+                                <div className={`w-10 h-10 md:w-12 md:h-12 rounded-2xl shrink-0 flex items-center justify-center ${msg.role === 'user' ? 'bg-muted text-muted-foreground' : 'bg-white'}`}>
                                     {msg.role === 'user' ? <User className="w-5 h-5 md:w-6 md:h-6" /> : <Image src="/superfeliz.svg" alt="SuperFeliz" width={32} height={32} className="w-7 h-7 md:w-8 md:h-8 object-contain" />}
                                 </div>
                                 <div className="flex flex-col gap-2 w-full max-w-[calc(100%-3rem)] md:max-w-[calc(100%-4rem)]">
@@ -501,7 +497,7 @@ export default function NexBotClient() {
                                             <span className="text-[9px] md:text-[11px] text-[#0066FF] font-normal opacity-75 block leading-tight">Powered by <a href="http://dipencil.com/" target="_blank" rel="noopener noreferrer" className="hover:underline">Pencil Studio</a></span>
                                         </div>
                                     )}
-                                    <div className={`px-4 py-3 md:px-5 md:py-4 rounded-3xl text-sm md:text-lg leading-relaxed shadow-xl whitespace-pre-wrap ${
+                                    <div className={`px-4 py-3 md:px-5 md:py-4 rounded-3xl text-sm md:text-lg leading-relaxed whitespace-pre-wrap ${
                                         msg.role === 'user'
                                         ? 'bg-primary text-primary-foreground rounded-tr-none'
                                         : 'bg-secondary border border-border text-foreground rounded-tl-none'
@@ -567,7 +563,7 @@ export default function NexBotClient() {
                     {isLoading && (
                         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-start">
                             <div className="flex gap-4 max-w-[80%]">
-                                <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-white flex items-center justify-center shadow-lg">
+                                <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-white flex items-center justify-center">
                                     <Image src="/superfeliz.svg" alt="SuperFeliz" width={32} height={32} className="w-7 h-7 object-contain" />
                                 </div>
                                 <div className="px-4 py-3 md:px-5 md:py-4 rounded-3xl bg-card border border-border text-muted-foreground rounded-tl-none">

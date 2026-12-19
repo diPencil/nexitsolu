@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth";
+import { requireUser } from "@/lib/shared/require-user";
 import { prisma } from "@/lib/db/prisma";
 import { pusherServer } from "@/lib/messaging/pusher-server";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
@@ -13,12 +12,10 @@ import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
  * Everything else is denied.
  */
 export async function POST(req: Request) {
-    const session = await getServerSession(authOptions);
-    const userId = (session?.user as any)?.id as string | undefined;
-    const role = (session?.user as any)?.role as string | undefined;
-    if (!session || !userId) {
-        return new NextResponse("Unauthorized", { status: 401 });
-    }
+    const gate = await requireUser();
+    if (!gate.ok) return gate.response;
+    const userId = gate.user.id;
+    const role = gate.user.role;
     const limited = rateLimitGuard(
         req,
         "pusher-auth",

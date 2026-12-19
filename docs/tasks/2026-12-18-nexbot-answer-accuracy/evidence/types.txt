@@ -1,0 +1,2 @@
+components/profile/profile-dashboard-client.tsx(104,28): error TS2367: This comparison appears to be unintentional because the types 'ProfileDashboardSection' and '"overview"' have no overlap.
+tsc exit 2

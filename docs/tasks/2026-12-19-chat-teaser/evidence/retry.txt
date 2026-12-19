@@ -1,0 +1,23 @@
+en loaded
+launcher 0
+Hi, I am Feliz Oper. How can I help you today?
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+locator.waitFor: Timeout 12000ms exceeded.
+Call log:
+  - waiting for locator('button').filter({ hasText: 'Feliz Oper' }) to be visible
+    - waiting for "http://localhost:3000/services/" navigation to finish...
+    - navigated to "http://localhost:3000/services/"
+
+    at [stdin]:20:14 {
+  log: [
+    "  - waiting for locator('button').filter({ hasText: 'Feliz Oper' }) to be visible",
+    '    - waiting for "http://localhost:3000/services/" navigation to finish...',
+    '    - navigated to "http://localhost:3000/services/"'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

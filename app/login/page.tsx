@@ -53,6 +53,8 @@ function LoginForm() {
             if (res?.error) {
                 if (res.error.includes("RATE_LIMITED")) {
                     setError(lang === 'ar' ? "محاولات تسجيل دخول كثيرة جداً. انتظر حوالي 15 دقيقة ثم حاول مرة أخرى." : "Too many login attempts. Wait about 15 minutes and try again.")
+                } else if (res.error.includes("COMPANY_PENDING_ACTIVATION")) {
+                    setError(t("auth.companyPendingActivation"))
                 } else if (res.error.includes("ACCOUNT_PENDING_VERIFICATION")) {
                     setError(t("auth.pendingVerification"))
                 } else if (res.error.includes("ACCOUNT_BLOCKED")) {
@@ -84,7 +86,7 @@ function LoginForm() {
                 animate={{ opacity: 1, y: 0 }}
                 className="w-full max-w-md relative z-10"
             >
-                <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 shadow-2xl backdrop-blur-xl">
+                <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 backdrop-blur-xl">
                     <div className="flex justify-end mb-4">
                         <LanguageToggle />
                     </div>
@@ -146,7 +148,7 @@ function LoginForm() {
                         <Button
                             type="submit"
                             disabled={isLoading}
-                            className="w-full h-14 rounded-2xl bg-[#0066FF] hover:bg-blue-600 text-white font-bold text-lg transition-all group shadow-[0_0_30px_rgba(0,102,255,0.2)]"
+                            className="w-full h-14 rounded-2xl bg-[#0066FF] hover:bg-blue-600 text-white font-bold text-lg transition-all group"
                         >
                             {isLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : (
                                 <span className="flex items-center gap-2">
@@ -167,6 +169,12 @@ function LoginForm() {
                             {lang === 'ar' ? 'ليس لديك حساب؟' : "Don't have an account?"}{" "}
                             <Link href="/register" className="text-[#0066FF] font-bold hover:underline">
                                 {lang === 'ar' ? 'أنشئ حساباً الآن' : 'Create one now'}
+                            </Link>
+                        </p>
+                        <p className="text-muted-foreground text-sm mt-2">
+                            {t("common.register_corporate_q")}{" "}
+                            <Link href="/register/corporate" className="text-[#0066FF] font-bold hover:underline">
+                                {t("common.register_corporate")}
                             </Link>
                         </p>
                     </div>

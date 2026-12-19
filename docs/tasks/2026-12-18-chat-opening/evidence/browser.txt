@@ -1,0 +1,63 @@
+loaded false
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('button[aria-expanded]:has(img[alt="SuperFeliz"])').last()
+    - locator resolved to <button type="button" aria-expanded="false" aria-label="Open chat" class="relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0066FF] shadow-lg shadow-blue-500/25 hover:scale-105 active:scale-95 transition-transform md:h-12 md:w-12">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <html lang="en" dir="ltr" class="__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark">…</html> intercepts pointer events
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <html lang="en" dir="ltr" class="__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark">…</html> intercepts pointer events
+    - retrying click action
+      - waiting 100ms
+    54 × waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <html lang="en" dir="ltr" class="__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark">…</html> intercepts pointer events
+     - retrying click action
+       - waiting 500ms
+
+    at [stdin]:24:14 {
+  log: [
+    `  - waiting for locator('button[aria-expanded]:has(img[alt="SuperFeliz"])').last()`,
+    '    - locator resolved to <button type="button" aria-expanded="false" aria-label="Open chat" class="relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0066FF] shadow-lg shadow-blue-500/25 hover:scale-105 active:scale-95 transition-transform md:h-12 md:w-12">…</button>',
+    '  - attempting click action',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <html lang="en" dir="ltr" class="__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark">…</html> intercepts pointer events',
+    '    - retrying click action',
+    '    - waiting 20ms',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <html lang="en" dir="ltr" class="__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark">…</html> intercepts pointer events',
+    '    - retrying click action',
+    '      - waiting 100ms',
+    '    54 × waiting for element to be visible, enabled and stable',
+    '       - element is visible, enabled and stable',
+    '       - scrolling into view if needed',
+    '       - done scrolling',
+    '       - <html lang="en" dir="ltr" class="__variable_8eaea4 __variable_8c25df __variable_92a2a0 lenis dark">…</html> intercepts pointer events',
+    '     - retrying click action',
+    '       - waiting 500ms'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

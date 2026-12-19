@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth";
+import { requireUser } from "@/lib/shared/require-user";
 import { prisma } from "@/lib/db/prisma";
 import { parseBody, requiredString, z } from "@/lib/shared/validation";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
@@ -11,16 +10,9 @@ export async function PATCH(
 ) {
     try {
         const { id } = await params;
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
-
-        const userId = (session.user as any).id as string | undefined;
-        if (!userId) {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
+        const userId = auth.user.id;
         const limited = rateLimitGuard(
             req,
             "review-reply",

@@ -83,7 +83,7 @@ export default function TechInsights() {
                             >
                                 <Link
                                     href={`/resources/tech-insights/${article.slug}`}
-                                    className="flex flex-col h-full rounded-[3rem] bg-bg-secondary/20 border-2 border-border-color hover:border-accent/40 transition-all duration-700 overflow-hidden shadow-2xl hover:shadow-4xl relative z-10 group-hover:scale-[1.02]"
+                                    className="flex flex-col h-full rounded-[3rem] bg-bg-secondary/20 border-2 border-border-color hover:border-accent/40 transition-all duration-700 overflow-hidden hover:shadow-4xl relative z-10 group-hover:scale-[1.02]"
                                 >
                                     {/* Article Reveal Image */}
                                     <div className="w-full aspect-16/10 relative overflow-hidden shrink-0 border-b-2 border-border-color group-hover:border-accent/40 transition-all duration-700">
@@ -91,13 +91,12 @@ export default function TechInsights() {
                                             src={article.image}
                                             alt={article.title}
                                             fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                                            className="object-cover group-hover:scale-110 transition-all duration-1000 opacity-80 group-hover:opacity-100 grayscale group-hover:grayscale-0"
+ className="object-cover group-hover:scale-110 transition-all duration-1000"
                                         />
-                                        <div className="absolute inset-0 bg-linear-to-t from-bg-primary/90 via-bg-primary/20 to-transparent opacity-80 group-hover:opacity-40 transition-opacity duration-700" />
                                         
                                         {/* Category Badge Overlap */}
                                         <div className={`absolute top-8 ${lang === "ar" ? "right-8" : "left-8"}`}>
-                                            <span className="px-6 py-2.5 bg-accent text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.3em] shadow-3xl border border-white/10 group-hover:scale-110 transition-transform">
+                                            <span className="px-6 py-2.5 bg-accent text-white rounded-2xl text-[10px] font-black uppercase tracking-[0.3em] border border-white/10 group-hover:scale-110 transition-transform">
                                                 {article.cat}
                                             </span>
                                         </div>
@@ -123,7 +122,7 @@ export default function TechInsights() {
                                             </div>
                                         </div>
 
-                                        <h3 className="text-2xl md:text-3xl font-black text-text-primary mb-10 group-hover:text-accent transition-all duration-500 leading-tight tracking-tighter line-clamp-3 uppercase">
+                                        <h3 className="text-xl md:text-2xl font-semibold text-text-primary mb-3 group-hover:text-accent transition-all duration-500 leading-tight tracking-tighter line-clamp-3 uppercase">
                                             {article.title}
                                         </h3>
 

@@ -7,6 +7,7 @@ import { SAFE_USER_SELECT } from "@/lib/auth/safe-user";
 import { emailField, nullableString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
 import { PENDING_VERIFICATION_STATUS } from "@/lib/auth/password-reset";
+import { hasCorporateRegistration } from "@/lib/auth/password-changed";
 
 const corporateRegisterSchema = z.object({
     name: requiredString(200, "Name"),
@@ -47,6 +48,20 @@ export async function POST(req: Request) {
             // not be a dead end for its email owner. Point them at
             // the claim path instead of a plain conflict.
             if (emailExists.status === PENDING_VERIFICATION_STATUS) {
+                // Item 4: an already self-registered company is
+                // waiting for admin activation, not for an email
+                // claim, so say that instead of pointing at Forgot
+                // password.
+                if (await hasCorporateRegistration(emailExists.id)) {
+                    return NextResponse.json(
+                        {
+                            error: "This company account is already registered and pending activation by the NexIT team. You will be able to sign in once it is activated.",
+                            errorAr: "حساب هذه الشركة مسجل بالفعل وبانتظار التفعيل من فريق NexIT. ستتمكن من تسجيل الدخول بعد تفعيله.",
+                            code: "COMPANY_PENDING_ACTIVATION",
+                        },
+                        { status: 409 }
+                    );
+                }
                 return NextResponse.json(
                     {
                         error: "This email has a pending request waiting for verification. Use Forgot password on the login page to claim the account.",
@@ -83,13 +98,19 @@ export async function POST(req: Request) {
                 governorate,
                 password: hashedPassword,
                 role: "COMPANY", // Assign distinct role for corporate registrations
+                // Item 4: self-registered companies start pending
+                // admin activation. They cannot sign in or use the
+                // portal until an admin activates them in
+                // /admin/companies. Admin-created companies and
+                // existing ACTIVE companies are unaffected.
+                status: PENDING_VERIFICATION_STATUS,
             },
             select: SAFE_USER_SELECT,
         });
 
         await notifyAdmins(
             "شركة جديدة", "New Company",
-            `تم تسجيل شركة جديدة: ${name} (${username})`, `New company registered: ${name} (${username})`,
+            `تم تسجيل شركة جديدة: ${name} (${username})`, `New company pending activation: ${name} (${username})`,
             "CUSTOMER"
         );
 
@@ -103,14 +124,21 @@ export async function POST(req: Request) {
             },
             {
                 action: "REGISTER_COMPANY",
-                summary: `New company account: ${name} (@${username})`,
+                summary: `New company account pending activation: ${name} (@${username})`,
                 resourceType: "User",
                 resourceId: user.id,
                 req,
             }
         );
 
-        return NextResponse.json(user);
+        return NextResponse.json({
+            ...user,
+            pendingActivation: true,
+            message:
+                "Your company account was created and is pending activation by the NexIT team. You will be able to sign in once it is activated.",
+            messageAr:
+                "تم إنشاء حساب شركتك وهو الآن بانتظار التفعيل من فريق NexIT. ستتمكن من تسجيل الدخول بعد تفعيله.",
+        });
     } catch (error: any) {
         if (error?.code === "P2002") {
             return NextResponse.json(

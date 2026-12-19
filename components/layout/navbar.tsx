@@ -3,11 +3,11 @@
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ShoppingBag, ShoppingCart } from "lucide-react"
 import { NavDropdown } from "./nav-dropdown"
 import { MobileMenu } from "./mobile-menu"
-import { ThemeToggle } from "../providers/theme-toggle"
+import { SettingsMenu } from "./settings-menu"
 
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import { useSession } from "next-auth/react"
@@ -15,9 +15,9 @@ import { useCart } from "@/lib/cart/cart-context"
 
 export function Navbar() {
   const [isVisible, setIsVisible] = useState(true)
-  const [lastScrollY, setLastScrollY] = useState(0)
+  const lastScrollYRef = useRef(0)
   const { data: session, status } = useSession()
-  const { lang, setLang, t } = useLanguage()
+  const { lang, t } = useLanguage()
   const pathname = usePathname()
   const { totalItems } = useCart()
   const [isChatActive, setIsChatActive] = useState(false)
@@ -37,19 +37,20 @@ export function Navbar() {
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY
+      const lastScrollY = lastScrollYRef.current
 
       if (currentScrollY < lastScrollY || currentScrollY < 10) {
-        setIsVisible(true)
+        setIsVisible((prev) => (prev ? prev : true))
       } else if (currentScrollY > lastScrollY && currentScrollY > 100) {
-        setIsVisible(false)
+        setIsVisible((prev) => (prev ? false : prev))
       }
 
-      setLastScrollY(currentScrollY)
+      lastScrollYRef.current = currentScrollY
     }
 
     window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
-  }, [lastScrollY])
+  }, [])
 
   if (pathname?.startsWith('/admin') || pathname?.startsWith('/login') || pathname?.startsWith('/register') || pathname?.startsWith('/forgot-password') || pathname?.startsWith('/reset-password') || isChatActive) return null
   
@@ -62,15 +63,7 @@ export function Navbar() {
                       <Image src="/nexitlogo.png" alt="Nexit Logo" width={110} height={26} className="h-6 w-auto object-contain hidden dark:block" />
                   </Link>
                   <div className="flex items-center gap-4">
-                      <ThemeToggle />
-                      <button
-                        type="button"
-                        aria-label={lang === "en" ? "التبديل إلى العربية" : "Switch to English"}
-                        onClick={() => setLang(lang === "en" ? "ar" : "en")}
-                        className="p-2 rounded-full border border-border hover:bg-accent text-foreground transition-colors text-xs font-bold w-10 h-10 flex items-center justify-center shrink-0"
-                      >
-                        {lang === "en" ? "ع" : "EN"}
-                      </button>
+                      <SettingsMenu />
                       
                       <Link href="/store" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors bg-accent/50 hover:bg-accent px-4 py-2.5 rounded-xl border border-border">
                           <ShoppingBag className="w-4 h-4" />
@@ -158,16 +151,8 @@ export function Navbar() {
 
         <div className="flex items-center justify-end gap-3 shrink-0">
           <span className="hidden xl:inline-flex">
-            <ThemeToggle />
+            <SettingsMenu />
           </span>
-          <button
-            type="button"
-            aria-label={lang === "en" ? "التبديل إلى العربية" : "Switch to English"}
-            onClick={() => setLang(lang === "en" ? "ar" : "en")}
-            className="hidden xl:flex px-4 py-2 rounded-full border border-border text-sm font-medium hover:bg-muted transition-colors uppercase"
-          >
-            {lang === "en" ? "AR" : "EN"}
-          </button>
 
           <Link
             href="/services/managed-it"
@@ -179,11 +164,8 @@ export function Navbar() {
           {status === "authenticated" ? (
             <div className="hidden md:flex items-center gap-2">
               {(session?.user as any)?.role === "ADMIN" ? (
-                <Link href="/admin" className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-red-500/10 border border-red-500/20 text-red-500 hover:bg-red-500/20 transition-all text-sm font-bold shadow-[0_0_15px_rgba(239,68,68,0.2)]">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                  </svg>
-                  {lang === 'ar' ? 'لوحة التحكم' : 'Admin'}
+                <Link href="/admin" aria-label={t("store.admin_dashboard")} title={t("store.admin_dashboard")} className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#0066FF]/10 border border-[#0066FF]/30 hover:bg-[#0066FF]/20 transition-colors shadow-[0_0_15px_rgba(0,102,255,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066FF]/60">
+                  <Image src="/favicon.png" alt="" width={28} height={28} className="h-7 w-7 rounded-full object-contain" />
                 </Link>
               ) : (
                 <Link href="/profile" className="flex items-center gap-2 px-4 py-2 rounded-full bg-secondary border border-border hover:bg-accent transition-all">
@@ -197,15 +179,7 @@ export function Navbar() {
           ) : null}
 
           <div className="flex xl:hidden items-center gap-1 sm:gap-2">
-            <ThemeToggle />
-            <button
-              type="button"
-              aria-label={lang === "en" ? "التبديل إلى العربية" : "Switch to English"}
-              onClick={() => setLang(lang === "en" ? "ar" : "en")}
-              className="px-3 py-1.5 rounded-full border border-border text-xs font-medium uppercase"
-            >
-              {lang === "en" ? "AR" : "EN"}
-            </button>
+            <SettingsMenu />
             <Link
               href="/store/cart"
               aria-label={t("common.cart")}

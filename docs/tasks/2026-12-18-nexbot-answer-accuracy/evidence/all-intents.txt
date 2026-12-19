@@ -1,0 +1,8 @@
+{
+  intents: 484,
+  keywords: 4126,
+  failures: 0,
+  chips: 3366,
+  related: 2004,
+  bad: 0
+}

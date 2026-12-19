@@ -78,18 +78,17 @@ export default function CaseStudies() {
                                     className="group relative h-full flex flex-col cursor-pointer"
                                 >
                                     {/* Project Image Panel */}
-                                    <div className="relative aspect-16/10 rounded-[3.5rem] overflow-hidden border-2 border-border-color mb-10 bg-bg-secondary shadow-4xl group-hover:border-accent/40 group-hover:shadow-accent/5 transition-all duration-700 ring-8 ring-bg-primary/50">
+                                    <div className="relative aspect-16/10 rounded-[3.5rem] overflow-hidden border-2 border-border-color mb-10 bg-bg-secondary shadow-4xl group-hover:border-accent/40 transition-all duration-700 ring-8 ring-bg-primary/50">
                                         <Image
                                             src={project.logo}
                                             alt={lang === "ar" ? project.title_ar : project.title_en}
                                             fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                                            className="object-cover opacity-70 grayscale group-hover:grayscale-0 group-hover:opacity-100 group-hover:scale-110 transition-all duration-1000"
+ className="object-cover group-hover:scale-110 transition-all duration-1000"
                                         />
-                                        <div className="absolute inset-0 bg-linear-to-t from-bg-primary via-bg-primary/10 to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-700" />
 
                                         {/* Status Tag */}
                                         <div className={`absolute top-8 ${lang === "ar" ? "right-8" : "left-8"}`}>
-                                            <span className="px-6 py-2.5 bg-bg-secondary/40 backdrop-blur-2xl rounded-2xl text-[10px] font-black text-white uppercase tracking-[0.3em] shadow-3xl border border-white/10 group-hover:bg-accent group-hover:border-accent transition-all duration-700">
+                                            <span className="px-6 py-2.5 bg-bg-secondary/40 backdrop-blur-2xl rounded-2xl text-[10px] font-black text-white uppercase tracking-[0.3em] border border-white/10 group-hover:bg-accent group-hover:border-accent transition-all duration-700">
                                                 {lang === "ar" ? (categories.find(c => c.id === project.cat)?.ar || project.cat) : project.cat}
                                             </span>
                                         </div>
@@ -114,7 +113,7 @@ export default function CaseStudies() {
 
                                     {/* Text Content */}
                                     <div className="flex flex-col grow px-6">
-                                        <h3 className="text-3xl md:text-4xl font-black text-text-primary mb-4 group-hover:text-accent transition-all duration-500 tracking-tighter opacity-90 group-hover:opacity-100 leading-tight uppercase">
+                                        <h3 className="text-xl md:text-2xl font-semibold text-text-primary mb-2 group-hover:text-accent transition-all duration-500 tracking-tighter opacity-90 group-hover:opacity-100 leading-tight uppercase">
                                             {project.partner}
                                         </h3>
                                         <div className="flex items-start gap-4 mb-10">
@@ -164,7 +163,7 @@ export default function CaseStudies() {
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-10">
                          <Link href="/quotation/request">
-                            <button className="px-16 py-8 rounded-3xl bg-accent text-white font-black hover:scale-105 active:scale-95 shadow-4xl shadow-accent/30 transition-all duration-700 uppercase tracking-[0.3em] text-sm border-2 border-accent/20 flex items-center gap-6">
+                            <button className="px-16 py-8 rounded-3xl bg-accent text-white font-black hover:scale-105 active:scale-95 shadow-4xl transition-all duration-700 uppercase tracking-[0.3em] text-sm border-2 border-accent/20 flex items-center gap-6">
                                 {lang === "ar" ? "ابدأ مشروعك الآن" : "Initialize Project"}
                                 {lang === 'ar' ? <ChevronLeft className="w-6 h-6" /> : <ChevronRight className="w-6 h-6" />}
                             </button>

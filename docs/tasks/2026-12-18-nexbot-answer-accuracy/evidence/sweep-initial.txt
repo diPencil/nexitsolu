@@ -1,0 +1,7 @@
+wrong: store متجر الكتروني customer-online-shop
+wrong: x-smalltalk-how-are-you ازيك عامل ايه how-are-you
+wrong: x-smalltalk-how-are-you عامل ايه النهاردة how-are-you
+wrong: x-software-mobile-app mobile application for my business customer-app
+wrong: service-hosting-vps-migration انقل موقعي customer-move
+wrong: service-software-custom mobile app customer-app
+{ intents: 484, n: 4124, fail: 6, c: 3338, bad: 0 }

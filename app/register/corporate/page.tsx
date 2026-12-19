@@ -21,6 +21,7 @@ export default function CorporateRegisterPage() {
     const [agreed, setAgreed] = useState(false)
     const router = useRouter()
     const [isLoading, setIsLoading] = useState(false)
+    const [submitted, setSubmitted] = useState(false)
     const [formData, setFormData] = useState({
         username: "",     // Used for Company Name
         name: "",         // Used for Account Owner Name
@@ -48,8 +49,11 @@ export default function CorporateRegisterPage() {
             })
 
             if (res.ok) {
-                toast.success(t("common.account_created"))
-                router.push("/login")
+                // Item 4: the account is pending admin activation,
+                // so show that clearly instead of sending the user
+                // to a login that will not work yet.
+                toast.success(t("auth.corporatePendingTitle"))
+                setSubmitted(true)
             } else {
                 toast.error(
                     await readPublicError(
@@ -67,6 +71,39 @@ export default function CorporateRegisterPage() {
     }
 
 
+    if (submitted) {
+        return (
+            <div className="min-h-screen bg-background flex items-center justify-center p-6 lg:p-12 relative overflow-hidden" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+                <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className="w-full max-w-2xl relative z-10"
+                >
+                    <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 backdrop-blur-xl text-center">
+                        <div className="flex justify-end mb-4">
+                            <LanguageToggle />
+                        </div>
+                        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 mb-6">
+                            <Building2 className="w-8 h-8" />
+                        </div>
+                        <h1 className="text-3xl font-bold text-foreground mb-4">
+                            {t("auth.corporatePendingTitle")}
+                        </h1>
+                        <p className="text-muted-foreground text-sm leading-relaxed mb-8">
+                            {t("auth.corporatePendingBody")}
+                        </p>
+                        <Link
+                            href="/login"
+                            className="inline-flex items-center justify-center rounded-2xl bg-[#0066FF] hover:bg-blue-600 text-white font-bold px-8 h-12 transition-all"
+                        >
+                            {t("auth.corporatePendingLogin")}
+                        </Link>
+                    </div>
+                </motion.div>
+            </div>
+        )
+    }
+
     return (
         <div className="min-h-screen bg-background flex items-center justify-center p-6 lg:p-12 relative overflow-hidden" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
             {/* Background Effects */}
@@ -80,7 +117,7 @@ export default function CorporateRegisterPage() {
                 animate={{ opacity: 1, scale: 1 }}
                 className="w-full max-w-2xl relative z-10"
             >
-                <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 shadow-2xl backdrop-blur-xl">
+                <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 backdrop-blur-xl">
                     <div className="flex justify-end mb-4">
                         <LanguageToggle />
                     </div>

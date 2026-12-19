@@ -1,0 +1,1 @@
+Primary JSX controls containing explicit Send, Arrow, Chevron, Move, Corner or ExternalLink elements: 0

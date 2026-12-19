@@ -13,6 +13,7 @@
  */
 
 import { SERVICE_CATEGORIES } from "../shared/service-catalog"
+import { CUSTOMER_INTENTS } from "./nexbot-customer"
 import {
     NEXBOT_DEEP_CATEGORY_INTENTS,
     NEXBOT_DEEP_SERVICE_INTENTS,
@@ -872,6 +873,7 @@ export const NEXBOT_INTENTS: NexbotIntent[] = [
     ...NEXBOT_DEEP_CATEGORY_INTENTS,
     ...NEXBOT_DETAIL_INTENTS,
     ...NEXBOT_CATEGORY_INTENTS,
+    ...CUSTOMER_INTENTS,
 ]
 
 /**

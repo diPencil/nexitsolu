@@ -19,6 +19,16 @@ import {
 import { requireAdmin } from "@/lib/shared/require-admin";
 import { listResponse, parsePagination } from "@/lib/shared/pagination";
 import { optionalString, parseBody, requiredString, z } from "@/lib/shared/validation";
+import {
+    PAYMENT_PAID_MARKER,
+    PAYMENT_PENDING_VERIFICATION_MARKER,
+    claimedPaymentAmount,
+    deriveOrderPaymentStatus,
+    hasPaymentRejection,
+    notesAfterPaymentRejected,
+    notesAfterPaymentVerified,
+    withOrderPaymentStatus,
+} from "@/lib/shared/order-payment";
 
 export async function GET(req: Request) {
     try {
@@ -45,8 +55,52 @@ export async function GET(req: Request) {
             statusFilter = parsedStatus;
         }
         const { search } = pagination.params;
+        // Derived payment filter (no paymentStatus column; see
+        // lib/shared/order-payment.ts). PENDING_VERIFICATION is
+        // the admin work queue for wallet/InstaPay transfers.
+        const paymentParam = searchParams.get("payment");
+        let paymentWhere: Record<string, unknown> | undefined;
+        if (paymentParam && paymentParam !== "ALL") {
+            if (paymentParam === "PENDING_VERIFICATION") {
+                paymentWhere = {
+                    notes: { contains: PAYMENT_PENDING_VERIFICATION_MARKER },
+                };
+            } else if (paymentParam === "PAID") {
+                paymentWhere = {
+                    OR: [
+                        { paidAmount: { gt: 0 } },
+                        { notes: { contains: PAYMENT_PAID_MARKER } },
+                    ],
+                };
+            } else if (paymentParam === "UNPAID") {
+                paymentWhere = {
+                    AND: [
+                        {
+                            OR: [
+                                { paidAmount: null },
+                                { paidAmount: { lte: 0 } },
+                            ],
+                        },
+                        {
+                            NOT: {
+                                notes: {
+                                    contains:
+                                        PAYMENT_PENDING_VERIFICATION_MARKER,
+                                },
+                            },
+                        },
+                    ],
+                };
+            } else {
+                return jsonError(
+                    "Invalid payment filter. Use PENDING_VERIFICATION, PAID, or UNPAID.",
+                    400
+                );
+            }
+        }
         const where = {
             ...(statusFilter ? { status: statusFilter as never } : {}),
+            ...(paymentWhere ? { AND: [paymentWhere] } : {}),
             ...(search
                 ? {
                       OR: [
@@ -59,9 +113,9 @@ export async function GET(req: Request) {
                   }
                 : {}),
         };
-        const [orders, total, statusCounts] = await Promise.all([
+        const [orders, total, statusCounts, pendingVerificationCount] = await Promise.all([
             prisma.order.findMany({
-                where,
+                where: where as never,
                 orderBy: { createdAt: 'desc' },
                 skip: pagination.params.skip,
                 take: pagination.params.take,
@@ -74,8 +128,14 @@ export async function GET(req: Request) {
                     }
                 }
             }),
-            prisma.order.count({ where }),
+            prisma.order.count({ where: where as never }),
             prisma.order.groupBy({ by: ["status"], _count: { _all: true } }),
+            prisma.order.count({
+                where: {
+                    notes: { contains: PAYMENT_PENDING_VERIFICATION_MARKER },
+                    status: { not: "CANCELLED" },
+                },
+            }),
         ]);
         const countsByStatus: Record<string, number> = {};
         let allCount = 0;
@@ -83,14 +143,168 @@ export async function GET(req: Request) {
             countsByStatus[row.status] = row._count._all;
             allCount += row._count._all;
         }
-        return listResponse(orders, total, pagination.params, {
-            countsByStatus,
-            allCount,
-        });
+        return listResponse(
+            orders.map(withOrderPaymentStatus),
+            total,
+            pagination.params,
+            {
+                countsByStatus,
+                allCount,
+                pendingVerificationCount,
+            }
+        );
     } catch (error) {
         console.error("GET orders error:", error);
         return jsonError("Internal Server Error", 500);
     }
+}
+
+
+const ORDER_DETAIL_INCLUDE = {
+    user: { select: { id: true, name: true, email: true } },
+    items: {
+        include: {
+            product: { select: { name: true, nameAr: true, image: true } },
+        },
+    },
+} as const;
+
+/**
+ * Verify or reject a claimed wallet/InstaPay transfer.
+ * Verify: PAID, paidAmount becomes the claimed amount (full total,
+ * or the 30 percent deposit), verification date marker, customer
+ * notification. Repeating verify on an already verified order is
+ * an idempotent no-op. Reject: back to unpaid PENDING payment, the
+ * reference is cleared (kept only in the audit marker), customer
+ * notified. The order itself is NOT cancelled automatically; it
+ * stays an unpaid PENDING order under the usual cap and 72 hour
+ * expiry, and an admin can still cancel it explicitly.
+ * The conditional update (marker still present, still unpaid)
+ * makes each action happen exactly once under concurrent repeats.
+ */
+async function paymentAction(
+    req: Request,
+    session: Parameters<typeof sessionUser>[0],
+    id: string,
+    action: "VERIFY_PAYMENT" | "REJECT_PAYMENT"
+) {
+    const existing = await prisma.order.findUnique({
+        where: { id },
+        select: {
+            id: true,
+            userId: true,
+            status: true,
+            total: true,
+            paymentMethod: true,
+            paymentType: true,
+            paidAmount: true,
+            transactionId: true,
+            orderNumber: true,
+            notes: true,
+        },
+    });
+    if (!existing) return jsonError("Order not found", 404);
+    const current = deriveOrderPaymentStatus(existing);
+    const detail = async () => {
+        const order = await prisma.order.findUnique({
+            where: { id },
+            include: ORDER_DETAIL_INCLUDE,
+        });
+        return order ? withOrderPaymentStatus(order) : null;
+    };
+    if (action === "VERIFY_PAYMENT" && current === "PAID") {
+        return NextResponse.json(await detail());
+    }
+    if (
+        action === "REJECT_PAYMENT" &&
+        current === "UNPAID" &&
+        hasPaymentRejection(existing)
+    ) {
+        return NextResponse.json(await detail());
+    }
+    const target = action === "VERIFY_PAYMENT" ? "PAID" : "UNPAID";
+    if (current !== "PENDING_VERIFICATION" || !canTransition("orderPayment", current, target)) {
+        return jsonError(
+            `Payment is ${current}; only a payment awaiting verification can be ${action === "VERIFY_PAYMENT" ? "verified" : "rejected"}.`,
+            409
+        );
+    }
+    if (existing.status === "CANCELLED") {
+        return jsonError(
+            "This order is cancelled; its payment can no longer be verified or rejected.",
+            409
+        );
+    }
+    const nowIso = new Date().toISOString();
+    const label = existing.orderNumber ?? existing.id.slice(-6).toUpperCase();
+    const amount = claimedPaymentAmount(existing.total, existing.paymentType);
+    try {
+        await prisma.$transaction(async (tx) => {
+            const changed = await tx.order.updateMany({
+                where: {
+                    id,
+                    notes: { contains: PAYMENT_PENDING_VERIFICATION_MARKER },
+                    OR: [{ paidAmount: null }, { paidAmount: { lte: 0 } }],
+                },
+                data:
+                    action === "VERIFY_PAYMENT"
+                        ? {
+                              paidAmount: amount,
+                              notes: notesAfterPaymentVerified(existing.notes, nowIso),
+                          }
+                        : {
+                              paidAmount: 0,
+                              transactionId: null,
+                              senderPhone: null,
+                              notes: notesAfterPaymentRejected(
+                                  existing.notes,
+                                  nowIso,
+                                  existing.transactionId
+                              ),
+                          },
+            });
+            if (changed.count !== 1) throw new Error("PAYMENT_ACTION_CONFLICT");
+            await tx.notification.create({
+                data: {
+                    userId: existing.userId,
+                    title:
+                        action === "VERIFY_PAYMENT"
+                            ? "تم تأكيد الدفع|Payment Verified"
+                            : "تعذر تأكيد الدفع|Payment Not Verified",
+                    message:
+                        action === "VERIFY_PAYMENT"
+                            ? `تم التحقق من دفعتك للطلب #${label} وتأكيدها بمبلغ ${amount} ج.م.|Your payment for order #${label} was verified and confirmed (${amount} EGP).`
+                            : `تعذر التحقق من دفعة الطلب #${label}، فعاد الطلب إلى حالة غير مدفوع. تواصل مع الدعم أو أنشئ طلباً جديداً ببيانات تحويل صحيحة.|We could not verify the payment for order #${label}, so the order is unpaid again. Contact support or place a new order with the correct transfer details.`,
+                    type: "ORDER",
+                },
+            });
+        });
+    } catch (error) {
+        if (error instanceof Error && error.message === "PAYMENT_ACTION_CONFLICT") {
+            // A concurrent admin action won. Verify repeats stay
+            // idempotent; anything else is a plain conflict.
+            const now = await detail();
+            if (action === "VERIFY_PAYMENT" && now?.paymentStatus === "PAID") {
+                return NextResponse.json(now);
+            }
+            return jsonError(
+                "This payment was just changed by someone else. Refresh and try again.",
+                409
+            );
+        }
+        throw error;
+    }
+    await logBusinessActivity(sessionUser(session), {
+        action: action === "VERIFY_PAYMENT" ? "ORDER_PAYMENT_VERIFY" : "ORDER_PAYMENT_REJECT",
+        summary:
+            action === "VERIFY_PAYMENT"
+                ? `Verified payment for order ${label}, ${amount} EGP collected`
+                : `Rejected payment for order ${label}, back to unpaid`,
+        resourceType: "Order",
+        resourceId: id,
+        req,
+    });
+    return NextResponse.json(await detail());
 }
 
 export async function PATCH(req: Request) {
@@ -103,10 +317,23 @@ export async function PATCH(req: Request) {
             z.object({
                 id: requiredString(100, "Order id"),
                 status: optionalString(50, "Status"),
+                action: optionalString(50, "Action"),
             })
         );
         if (!parsed.ok) return parsed.response;
         const id = parsed.data.id;
+        if (parsed.data.action) {
+            if (
+                parsed.data.action !== "VERIFY_PAYMENT" &&
+                parsed.data.action !== "REJECT_PAYMENT"
+            ) {
+                return jsonError(
+                    "Invalid action. Use VERIFY_PAYMENT or REJECT_PAYMENT.",
+                    400
+                );
+            }
+            return paymentAction(req, session, id, parsed.data.action);
+        }
         const status = parseStatus("order", parsed.data.status);
         if (!status) {
             return jsonError(
@@ -116,7 +343,7 @@ export async function PATCH(req: Request) {
         }
         const existing = await prisma.order.findUnique({
             where: { id },
-            select: { id: true, status: true, total: true, paymentMethod: true, paidAmount: true },
+            select: { id: true, status: true, total: true, paymentMethod: true, paidAmount: true, notes: true },
         });
         if (!existing) return jsonError("Order not found", 404);
         // Phase 1: terminal states are locked and illegal jumps are 409.
@@ -127,7 +354,21 @@ export async function PATCH(req: Request) {
                 where: { id },
                 include: { user: { select: { name: true, email: true } } },
             });
-            return NextResponse.json(current);
+            return NextResponse.json(
+                current ? withOrderPaymentStatus(current) : current
+            );
+        }
+        // An unverified transfer must be checked before the order
+        // is prepared: moving past PENDING would also take it out
+        // of the unpaid expiry that releases its stock.
+        if (
+            status === "PROCESSING" &&
+            deriveOrderPaymentStatus(existing) === "PENDING_VERIFICATION"
+        ) {
+            return jsonError(
+                "Verify or reject the pending payment before processing this order.",
+                409
+            );
         }
         if (!canTransition("order", existing.status, status)) {
             return jsonError(transitionError("order", existing.status, status), 409);
@@ -186,7 +427,9 @@ export async function PATCH(req: Request) {
             resourceId: id,
             req,
         });
-        return NextResponse.json(order);
+        return NextResponse.json(
+            order ? withOrderPaymentStatus(order) : order
+        );
     } catch (error) {
         if (error instanceof Error && error.message === "ORDER_STATUS_CONFLICT") {
             return jsonError("Order status was just changed by someone else. Refresh and try again.", 409);

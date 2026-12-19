@@ -77,7 +77,7 @@ export default function RegisterPage() {
                 animate={{ opacity: 1, scale: 1 }}
                 className="w-full max-w-2xl relative z-10"
             >
-                <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 shadow-2xl backdrop-blur-xl">
+                <div className="bg-card border border-border rounded-[2.5rem] p-8 md:p-12 backdrop-blur-xl">
                     <div className="flex justify-end mb-4">
                         <LanguageToggle />
                     </div>
@@ -210,7 +210,7 @@ export default function RegisterPage() {
                         <Button
                             type="submit"
                             disabled={isLoading}
-                            className="w-full md:col-span-2 h-14 rounded-2xl bg-[#0066FF] hover:bg-blue-600 text-foreground font-bold text-lg transition-all group mt-4 shadow-[0_0_30px_rgba(0,102,255,0.2)]"
+                            className="w-full md:col-span-2 h-14 rounded-2xl bg-[#0066FF] hover:bg-blue-600 text-foreground font-bold text-lg transition-all group mt-4"
                         >
                             {isLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : (
                                 <span className="flex items-center gap-2">
@@ -225,6 +225,12 @@ export default function RegisterPage() {
                             {lang === 'ar' ? 'لديك حساب بالفعل؟' : "Already have an account?"}{" "}
                             <Link href="/login" className="text-[#0066FF] font-bold hover:underline">
                                 {lang === 'ar' ? 'سجل دخولك' : 'Sign in'}
+                            </Link>
+                        </p>
+                        <p className="text-muted-foreground text-sm mt-2">
+                            {t("common.register_corporate_q")}{" "}
+                            <Link href="/register/corporate" className="text-[#0066FF] font-bold hover:underline">
+                                {t("common.register_corporate")}
                             </Link>
                         </p>
                     </div>

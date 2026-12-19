@@ -1,0 +1,58 @@
+Portal high fixes and medium wins: runtime evidence (2026-12-19)
+HEAD 68e2094, uncommitted, no schema change.
+
+Prior coordinated runs (reported by the implementing agents):
+- Item 1 quotations portal: 20 checks. Admin notification on
+  accept lacked a clean run then (concurrent auth work); rerun
+  cleanly below.
+- Item 2 wallet/InstaPay verification: 30 checks + 4 follow-up.
+- Item 3 password change revocation: 31/31 checks.
+- Item 4 corporate pending activation: covered in the auth and
+  corporate runtime run.
+
+This task, clean rerun plus medium wins (disposable
+medium-test-* data, temporary dev server on port 3002 because
+ports 3000 and 3001 share one .next and answered 500 on API
+routes; 3002 stopped after, home on 3000 and 3001 answered 200
+afterwards):
+- First run 27/28: double accept of a quotation returned 200
+  instead of 409 (same-state transition allowed). Fixed with a
+  terminal-state guard in the respond route, then rerun.
+- Final run 28/28 PASS, cleanup zero marker users, quotations,
+  and notifications:
+  setup disposable admin+customer+other; admin, customer, and
+  other logins; portal quotations list own; other user accept
+  403; customer accept APPROVED; admin notification on accept
+  asserted on the disposable admin (QUOTATION_ACCEPTED, message
+  carries the quotation number, count 0 to 1, fan-out to all
+  admins 2); double accept 409; customer reject REJECTED; admin
+  notification on reject; orders list paymentStatus
+  PENDING_VERIFICATION and PAID; orders list detail fields
+  (items, shipping); other user cancel 404; paid order cancel
+  409; customer cancel unpaid PENDING ok; cancel persisted and
+  stock restored once (+2); repeat cancel no double restock;
+  customer notifications list includes cancel notice; unread
+  count derivable; other user notifications isolated; other
+  user mark-read 404; mark one read; mark all read (unread 0);
+  unauth notifications 401; cleanup zero.
+
+Routes on port 3002, all 200:
+  /  /login/  /register/corporate/  /store/  /store/checkout/
+  /admin/orders/  /admin/companies/
+  /profile/medium-test-user/quotations/
+  /profile/medium-test-user/notifications/
+  /profile/medium-test-user/orders/  /nexbot/
+
+Static checks:
+- tsc --noEmit: exactly 1 baseline error, TS2367 in
+  components/profile/profile-dashboard-client.tsx (overview
+  comparison), zero new.
+- python docs/scripts/verify-project.py: PASS, 0 failures,
+  0 warnings, 135 internal links.
+- python docs/scripts/check-ui-controls.py: TOTAL 1 raw control
+  (components/chat/nexbot-ai.tsx input), unchanged.
+- Locale parity: 1447 flat keys EN and 1447 AR, no key only on
+  one side, zero em dash in locale values.
+- Git: HEAD 68e2094, status 129 entries before docs (127
+  pre-existing including concurrent heading/shadow work, plus
+  the 2 new medium-win paths), no commit, no push.

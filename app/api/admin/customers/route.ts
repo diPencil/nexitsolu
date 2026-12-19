@@ -26,7 +26,7 @@ const createUserSchema = z.object({
     position: optionalString(200, "Position"),
     governorate: optionalString(200, "Governorate"),
     role: optionalEnum(["ADMIN", "CUSTOMER", "COMPANY"] as const, "Role"),
-    status: optionalEnum(["ACTIVE", "BLOCKED"] as const, "Status"),
+    status: optionalEnum(["ACTIVE", "BLOCKED", "PENDING_VERIFICATION"] as const, "Status"),
     password: z
         .union([z.string().max(200), z.null(), z.undefined()])
         .transform((value) =>
@@ -95,11 +95,11 @@ export async function GET(req: Request) {
             role = parsedRole;
         }
         const statusParam = searchParams.get("status");
-        let status: "ACTIVE" | "BLOCKED" | undefined;
+        let status: "ACTIVE" | "BLOCKED" | "PENDING_VERIFICATION" | undefined;
         if (statusParam) {
             const parsedStatus = parseUserStatus(statusParam);
             if (!parsedStatus) {
-                return jsonError("Invalid status filter. Use ACTIVE or BLOCKED.", 400);
+                return jsonError("Invalid status filter. Use ACTIVE, BLOCKED, or PENDING_VERIFICATION.", 400);
             }
             status = parsedStatus;
         }

@@ -2,10 +2,12 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useSession } from "next-auth/react"
 import {
     LayoutDashboard,
     ShoppingBag,
     Package,
+    ClipboardList,
     MessageSquare,
     Menu,
 } from "lucide-react"
@@ -13,7 +15,10 @@ import { useLanguage } from "@/lib/i18n/i18n-context"
 import { cn } from "@/lib/shared/utils"
 
 export function ProfileMobileNav({ username }: { username: string }) {
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
+    const { data: session } = useSession()
+    const role = (session?.user as { role?: string } | undefined)?.role
+    const showQuotations = role === "CUSTOMER" || role === "COMPANY"
     const pathname = usePathname() || ""
     const u = encodeURIComponent(username)
     const base = `/profile/${u}`
@@ -48,6 +53,16 @@ export function ProfileMobileNav({ username }: { username: string }) {
             icon: Package,
             active: pathname.includes(`${base}/orders`),
         },
+        ...(showQuotations
+            ? [
+                  {
+                      href: `${base}/quotations`,
+                      label: t("profile_quotations.nav_short"),
+                      icon: ClipboardList,
+                      active: pathname.includes(`${base}/quotations`),
+                  },
+              ]
+            : []),
         {
             href: `${base}/messages`,
             label: lang === "ar" ? "رسائل" : "Messages",

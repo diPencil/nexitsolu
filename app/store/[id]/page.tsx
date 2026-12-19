@@ -635,7 +635,7 @@ export default function ProductDetailPage() {
                                     <Button
                                         onClick={handleBuyNow}
                                         disabled={product.stock === 0}
-                                        className="flex-1 h-13 rounded-2xl bg-primary text-primary-foreground hover:bg-white hover:text-[#0066FF] dark:text-foreground dark:hover:bg-white dark:hover:text-[#0066FF] font-black text-base shadow-[0_0_40px_rgba(0,102,255,0.3)] transition-all"
+                                        className="flex-1 h-13 rounded-2xl bg-primary text-primary-foreground hover:bg-white hover:text-[#0066FF] dark:text-foreground dark:hover:bg-white dark:hover:text-[#0066FF] font-black text-base transition-all"
                                     >
                                         <Zap className={`w-5 h-5 ${lang === 'ar' ? 'ml-2' : 'mr-2'}`} fill="currentColor" />
                                         {t("store.buy_now")}

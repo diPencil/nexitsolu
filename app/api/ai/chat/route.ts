@@ -83,12 +83,13 @@ export async function POST(req: Request) {
         const lang = detectLang(message, parsed.data.lang);
 
         // Local-first (owner request 2026-12-18): approved answers,
-        // cached AI answers, dynamic database answers, and the
-        // built-in knowledge base answer instantly with zero API
+        // contextual, dynamic and built-in answers, then cached
+        // AI answers are served with zero external API
         // tokens. Gemini is only a fallback below the matcher
         // confidence threshold, and the daily budget below is only
         // consumed by real provider calls.
-        const local = await answerLocally(message, lang);
+        const previousQuestions = history.filter(turn => turn.role === "user").map(turn => turn.content);
+        const local = await answerLocally(message, lang, previousQuestions);
         if (local) {
             await Promise.race([recordNexbotStat(local.source, local.intentId, lang), new Promise((r) => setTimeout(r, 2000))]);
             return NextResponse.json({
@@ -281,7 +282,11 @@ Instructions:
             await Promise.race([recordNexbotStat("unknown", null, lang), new Promise((r) => setTimeout(r, 2000))]);
             return NextResponse.json(unknownFallback());
         }
-        await Promise.race([cacheAiAnswer(message, lang, text), new Promise((r) => setTimeout(r, 3000))]);
+        // A reply based on one visitor's conversation must not become a
+        // shared answer to a short, unrelated follow-up from another visitor.
+        if (history.length === 0) {
+            await Promise.race([cacheAiAnswer(message, lang, text), new Promise((r) => setTimeout(r, 3000))]);
+        }
         await Promise.race([logLearningQuestion({ message, lang, source: "ai" }), new Promise((r) => setTimeout(r, 3000))]);
         await Promise.race([recordNexbotStat("ai", null, lang), new Promise((r) => setTimeout(r, 2000))]);
         return NextResponse.json({

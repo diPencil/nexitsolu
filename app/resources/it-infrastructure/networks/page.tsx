@@ -82,9 +82,6 @@ export default function NetworksPage() {
                         whileHover={{ y: -5 }}
                         className="p-8 rounded-3xl bg-secondary border border-border hover:border-[#0066FF]/50 transition-all group"
                     >
-                        <div className="w-12 h-12 rounded-xl bg-[#0066FF]/10 flex items-center justify-center text-[#0066FF] mb-6 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                            <feature.icon className="w-6 h-6" />
-                        </div>
                         <h3 className="text-xl font-bold mb-3 group-hover:text-[#0066FF] transition-colors">{feature.title}</h3>
                         <p className="text-muted-foreground text-sm leading-relaxed">{feature.desc}</p>
                     </motion.div>

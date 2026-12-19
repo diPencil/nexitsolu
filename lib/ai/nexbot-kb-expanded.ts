@@ -934,6 +934,38 @@ interface ManualSpec {
 
 const MANUAL_SPECS: ManualSpec[] = [
     {
+        id: "x-website-down",
+        en: ["my website is down", "my site is offline", "site not opening", "website stopped working", "website is unreachable"],
+        ar: ["موقعي واقع", "الموقع بتاعي واقع", "الموقع مش بيفتح", "موقعي مش شغال", "السيرفر واقع", "الويب سايت واقع"],
+        answerAr: "جرّب تفتح الموقع من شبكة تانية عشان تعرف المشكلة عامة ولا على اتصالك بس. لو لسه متوقف، ابعت للدعم رابط الموقع، وقت بداية العطل، ورسالة الخطأ من غير بيانات دخول. لو فيه صفحة معينة بس متأثرة اذكرها.",
+        answerEn: "Try another network to see whether the outage is widespread. If it persists, send support the URL, when the problem started and the error message. Mention if only one page is affected. Leave out login details.",
+        links: [["Technical support", "الدعم الفني", "/about/tech-support"]],
+    },
+    {
+        id: "x-website-slow",
+        en: ["my website is slow", "website loads slowly", "slow website", "my site takes forever to load", "speed up my website"],
+        ar: ["الموقع بطيء", "موقعي بطئ", "الموقع تقيل", "الموقع بيحمل ببطء", "الموقع بياخد وقت عشان يفتح", "تسريع موقعي"],
+        answerAr: "البطء في كل الصفحات ولا صفحة معينة؟ جرّب نفس الصفحة من الموبايل والكمبيوتر وسجّل وقت ظهور المشكلة. ابعت الرابط والنتيجة للدعم عشان يحدد هل السبب في الصفحة أو الاتصال أو السيرفر قبل ما تغيّر الاستضافة.",
+        answerEn: "Is every page slow or just one? Compare the same URL on a phone and computer. Share the URL and when it slows down so support can narrow down page, network or server issues before you change hosting.",
+        links: [["Technical support", "الدعم الفني", "/about/tech-support"]],
+    },
+    {
+        id: "x-erp-or-crm",
+        en: ["erp vs crm", "crm vs erp", "erp or crm", "difference between erp and crm", "crm or erp"],
+        ar: ["الفرق بين ERP و CRM", "ERP ولا CRM", "CRM ولا ERP", "الفرق بين crm و erp", "الفرق بين المخازن واداره العملاء"],
+        answerAr: "لو المشكلة إنك بتفقد متابعة العملاء وفرص البيع، ابدأ بـCRM. لو محتاج تربط المخزون والمشتريات والفواتير، بص على ERP. لو محتاج الاتنين، حدّد إزاي صفقة البيع هتتحول لطلب وفاتورة وحركة مخزون.",
+        answerEn: "Choose CRM for missed follow-ups and sales opportunities. Consider ERP for stock, purchasing and invoices. If you need both, map how a won deal should become an order, invoice and stock movement.",
+        links: [["CRM", "إدارة العملاء", "/services/software/crm"], ["ERP", "إدارة الموارد", "/services/software/erp"]],
+    },
+    {
+        id: "x-project-idea",
+        en: ["i only have an idea", "i have a project idea", "i don't know which service i need", "where do i start with my project"],
+        ar: ["عندي فكرة مشروع", "مش عارف ابدا منين", "مش عارف اختار انهي خدمة", "عندي فكرة تطبيق", "معايا فكره ومحتاج انفذها"],
+        answerAr: "ابدأ بموقف واحد حقيقي. مين هيستخدم الحل، بيعمل إيه دلوقتي، وإيه اللي عايز تسهّله عليه؟ مثلًا لو الطلبات بتضيع في الرسائل، هدف أول نسخة ممكن يكون تسجيل كل طلب ومتابعة حالته. تقدر تبعت الوصف ده في طلب استشارة.",
+        answerEn: "Describe one real task, who does it today and what gets in the way. For example, if orders get lost in messages, a first version could capture each order and track its status. Bring that example to a consultation.",
+        links: [["Contact the team", "تواصل مع الفريق", "/contact#contact-form"]],
+    },
+    {
         "answerAr": "أهلا بك، أنا NexBot من NexIT Solutions. اسألني عن خدماتنا أو المتجر أو الطلبات أو عروض الأسعار أو بيانات التواصل.",
         "answerEn": "Hello, I am NexBot from NexIT Solutions. Ask me about our services, the store, orders, quotations, or contact details.",
         "ar": [
@@ -999,9 +1031,9 @@ const MANUAL_SPECS: ManualSpec[] = [
         "answerAr": "أنا بخير، شكرا لسؤالك. أنا جاهز أساعدك في الوصول لخدمة أو منتج أو أوصلك للفريق المناسب.",
         "answerEn": "I am doing well, thank you for asking. I am ready to help you find a service or product, or guide you to the right team.",
         "ar": [
-            "ازيك عامل ايه",
+            "ازيك يا نيكس بوت عامل ايه",
             "اخبارك ايه يا نيكس بوت",
-            "عامل ايه النهاردة",
+            "عامل ايه النهاردة يا نيكس بوت",
             "ازيك يا بوت",
             "اخبارك ايه عايز مساعدة"
         ],

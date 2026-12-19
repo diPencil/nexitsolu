@@ -148,7 +148,6 @@ export default function ReviewsSection({
             className={`${embedded ? "mt-0 pt-2" : "mt-20 border-t border-border pt-12"} w-full text-start`}
         >
             <h2 className="text-2xl md:text-3xl font-bold mb-8 flex items-center gap-3">
-                <Star className="w-8 h-8 text-yellow-500 fill-yellow-500" />
                 {lang === 'ar' ? 'تقييمات العملاء' : 'Customer Reviews'}
                 <span className="text-lg text-muted-foreground ms-2 font-mono">({approvedReviews.length})</span>
             </h2>
@@ -157,7 +156,7 @@ export default function ReviewsSection({
                 {/* Stats & Add Review */}
                 <div className="lg:col-span-1 space-y-8">
                     {/* Overall Rating */}
-                    <div className="bg-card border border-border rounded-3xl p-6 text-center shadow-xl">
+                    <div className="bg-card border border-border rounded-3xl p-6 text-center">
                         <div className="text-5xl font-black text-foreground mb-2">{averageRating}</div>
                         <div className="flex justify-center gap-1 mb-2">
                             {[1, 2, 3, 4, 5].map(star => (
@@ -173,7 +172,7 @@ export default function ReviewsSection({
                     </div>
 
                     {/* Write Review Form */}
-                    <div className="bg-card border border-border rounded-3xl p-6 shadow-xl">
+                    <div className="bg-card border border-border rounded-3xl p-6">
                         <h3 className="font-bold mb-4">{lang === 'ar' ? 'أضف تقييمك' : 'Write a Review'}</h3>
                         {session ? (
                             <form onSubmit={handleSubmit} className="space-y-4">
@@ -214,7 +213,6 @@ export default function ReviewsSection({
                                     disabled={isSubmitting || !comment.trim()}
                                     className="nexit-primary w-full flex disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    <Send className={`w-4 h-4 ${lang === 'ar' ? 'rotate-180' : ''}`} />
                                     {isSubmitting 
                                         ? (lang === 'ar' ? 'جاري الإرسال...' : 'Submitting...') 
                                         : (lang === 'ar' ? 'نشر التقييم' : 'Post Review')}
@@ -239,7 +237,7 @@ export default function ReviewsSection({
                     {isLoading ? (
                         <div className="text-center text-muted-foreground py-12" role="status">{lang === 'ar' ? 'جاري تحميل التقييمات...' : 'Loading reviews...'}</div>
                     ) : loadFailed ? (
-                        <div className="bg-card border border-border rounded-3xl p-12 text-center shadow-xl" role="alert">
+                        <div className="bg-card border border-border rounded-3xl p-12 text-center" role="alert">
                             <p className="text-sm text-muted-foreground mb-4">{t("common.load_failed")}</p>
                             <button
                                 type="button"
@@ -250,14 +248,14 @@ export default function ReviewsSection({
                             </button>
                         </div>
                     ) : reviews.length === 0 ? (
-                        <div className="bg-card border border-border rounded-3xl p-12 text-center flex flex-col items-center justify-center shadow-xl">
+                        <div className="bg-card border border-border rounded-3xl p-12 text-center flex flex-col items-center justify-center">
                             <MessageCircle className="w-12 h-12 text-muted-foreground mb-4" />
                             <h3 className="text-lg font-bold text-foreground mb-2">{lang === 'ar' ? 'كن أول من يقيم!' : 'Be the first to review!'}</h3>
                             <p className="text-sm text-muted-foreground">{lang === 'ar' ? 'لم يقم أحد بتقييم هذا المنتج بعد.' : 'No one has reviewed this product yet.'}</p>
                         </div>
                     ) : (
                         reviews.map((review) => (
-                            <div key={review.id} className="bg-card border border-border rounded-3xl p-6 transition-all hover:bg-background/70 shadow-lg">
+                            <div key={review.id} className="bg-card border border-border rounded-3xl p-6 transition-all hover:bg-background/70">
                                 <div className="flex items-start justify-between mb-4">
                                     <div className="flex items-center gap-3">
                                         <div className="w-10 h-10 rounded-full bg-bg-secondary flex items-center justify-center text-muted-foreground shrink-0 border border-border">

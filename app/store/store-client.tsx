@@ -16,6 +16,8 @@ import { useCart } from "@/lib/cart/cart-context"
 import { ChevronRight, ChevronLeft } from "lucide-react"
 import { Input } from "@/components/ui/forms/input"
 
+const STORE_PAGE_SIZE = 12
+
 export default function StorePage() {
     const { lang, t } = useLanguage()
     const { data: session, status } = useSession()
@@ -27,6 +29,8 @@ export default function StorePage() {
     const [sortBy, setSortBy] = useState("default") // 'default' | 'price-low' | 'price-high'
     const [showSort, setShowSort] = useState(false)
     const sortRef = useRef<HTMLDivElement>(null)
+    const [currentPage, setCurrentPage] = useState(1)
+    const productGridRef = useRef<HTMLDivElement>(null)
 
     // R2 (A2-18): the sort menu closes on Escape and outside click.
     useEffect(() => {
@@ -46,6 +50,11 @@ export default function StorePage() {
             document.removeEventListener("mousedown", onClick)
         }
     }, [showSort])
+    // Pagination resets whenever the result set definition changes.
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [activeCategory, searchQuery, sortBy])
+
     const [dbCategories, setDbCategories] = useState<any[]>([])
     const storeCategoriesScrollRef = useRef<HTMLDivElement>(null)
 
@@ -80,13 +89,29 @@ export default function StorePage() {
     useEffect(() => {
         setIsLoading(true)
         setLoadError(false)
-        fetch("/api/products?page=1&pageSize=100")
-            .then(async (res) => {
-                if (!res.ok) throw new Error("products load failed")
-                const data = await res.json()
-                const list = Array.isArray(data) ? data : data?.items
-                if (!Array.isArray(list)) throw new Error("products load failed")
-                setProducts(list)
+        // The API paginates (page/pageSize, max 100) but has no
+        // category or sort params, so load every API page and
+        // filter/sort/paginate (12 per page) on the client. This
+        // also fixes the old single pageSize=100 fetch silently
+        // dropping every product past the first 100.
+        const fetchProductsPage = async (page: number) => {
+            const res = await fetch(`/api/products?page=${page}&pageSize=100`)
+            if (!res.ok) throw new Error("products load failed")
+            const data = await res.json()
+            const list = Array.isArray(data) ? data : data?.items
+            if (!Array.isArray(list)) throw new Error("products load failed")
+            return { list, totalPages: Number(data?.totalPages) || 1 }
+        }
+        fetchProductsPage(1)
+            .then(async ({ list, totalPages }) => {
+                if (totalPages <= 1) {
+                    setProducts(list)
+                    return
+                }
+                const rest = await Promise.all(
+                    Array.from({ length: totalPages - 1 }, (_, i) => fetchProductsPage(i + 2))
+                )
+                setProducts([...list, ...rest.flatMap((page) => page.list)])
             })
             .catch(() => {
                 setProducts([])
@@ -227,6 +252,28 @@ export default function StorePage() {
             return 0
         })
 
+    const totalPages = Math.max(1, Math.ceil(filteredProducts.length / STORE_PAGE_SIZE))
+    const safePage = Math.min(currentPage, totalPages)
+    const pageStart = (safePage - 1) * STORE_PAGE_SIZE
+    const pagedProducts = filteredProducts.slice(pageStart, pageStart + STORE_PAGE_SIZE)
+    const pageNumbers: Array<number | string> = []
+    for (let p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || Math.abs(p - safePage) <= 1) {
+            pageNumbers.push(p)
+        } else if (pageNumbers[pageNumbers.length - 1] !== "…") {
+            pageNumbers.push("…")
+        }
+    }
+    const formatCount = (n: number) => n.toLocaleString(lang === "ar" ? "ar-EG" : "en-US")
+    const goToPage = (page: number) => {
+        const next = Math.min(Math.max(1, page), totalPages)
+        if (next === safePage) return
+        setCurrentPage(next)
+        requestAnimationFrame(() => {
+            productGridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+        })
+    }
+
     return (
         <div className="min-h-screen bg-background pt-32 pb-20 px-4 md:px-6" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
             <div className="max-w-7xl mx-auto">
@@ -236,7 +283,7 @@ export default function StorePage() {
                 </Link>
 
                 {/* Hero Section */}
-                <div className="relative rounded-4xl md:rounded-[3rem] bg-card border border-border hover:border-[#0066FF]/50 hover:shadow-[0_0_80px_rgba(0,102,255,0.15)] transition-all duration-700 p-8 md:p-16 mb-12 overflow-hidden group">
+                <div className="relative rounded-4xl md:rounded-[3rem] bg-card border border-border hover:border-[#0066FF]/50 transition-all duration-700 p-8 md:p-16 mb-12 overflow-hidden group">
                     {/* Animated Blur Backgrounds (from NexBot AI style) */}
                     <motion.div
                         animate={{
@@ -288,7 +335,7 @@ export default function StorePage() {
                         <div className="flex flex-col gap-4 z-20 items-center md:items-end w-full md:w-auto">
                             {status === 'authenticated' ? (
                                 <div className="flex flex-col items-center gap-3 bg-secondary border border-border rounded-2xl p-5 backdrop-blur-sm min-w-[180px]">
-                                    <div className="w-14 h-14 rounded-full bg-linear-to-br from-[#0066FF] to-purple-600 flex items-center justify-center font-bold text-xl text-foreground">
+                                    <div className="w-14 h-14 rounded-full bg-linear-to-br from-[#0066FF] to-purple-600 flex items-center justify-center font-bold text-xl text-white">
                                         {session?.user?.name?.[0]?.toUpperCase() || 'U'}
                                     </div>
                                     <div className="text-center">
@@ -406,7 +453,7 @@ export default function StorePage() {
                                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
                                         role="menu"
                                         aria-label={t("common.sort_products")}
-                                        className="absolute top-full mt-4 inset-e-0 w-56 bg-card border border-border rounded-2xl p-2 shadow-2xl z-50 overflow-hidden backdrop-blur-xl"
+                                        className="absolute top-full mt-4 inset-e-0 w-56 bg-card border border-border rounded-2xl p-2 z-50 overflow-hidden backdrop-blur-xl"
                                     >
                                         {[
                                             { id: 'default', label: t("store.sorting.default") },
@@ -436,7 +483,7 @@ export default function StorePage() {
                         <Link href="/store/cart" aria-label={t("common.cart")} className="relative p-3 rounded-full bg-primary text-primary-foreground hover:bg-blue-600 transition-all shadow-lg shadow-blue-500/20 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                             <ShoppingBag className="w-4 h-4" />
                             {totalItems > 0 && (
-                                <span className="absolute -top-1.5 -inset-e-1.5 w-5 h-5 rounded-full bg-red-500 text-foreground text-[10px] font-black flex items-center justify-center shadow-lg">
+                                <span className="absolute -top-1.5 -inset-e-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center shadow-lg">
                                     {totalItems}
                                 </span>
                             )}
@@ -445,9 +492,9 @@ export default function StorePage() {
                 </div>
 
                 {/* Product Grid */}
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-8">
+                <div ref={productGridRef} data-store-grid className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-8 scroll-mt-32">
                     <AnimatePresence mode='popLayout'>
-                        {filteredProducts.map((product, i) => (
+                        {pagedProducts.map((product, i) => (
                             <motion.div
                                 key={product.id}
                                 layout
@@ -467,7 +514,7 @@ export default function StorePage() {
                                         className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-80 group-hover:opacity-100"
                                     />
                                     <div className="absolute top-2 md:top-4 inset-s-2 md:inset-s-4">
-                                        <span className="px-2 py-0.5 md:px-3 md:py-1 bg-[#0066FF] rounded-full text-[7px] md:text-[9px] uppercase font-bold text-foreground shadow-lg">
+                                        <span className="px-2 py-0.5 md:px-3 md:py-1 bg-[#0066FF] rounded-full text-[7px] md:text-[9px] uppercase font-bold text-white shadow-lg">
                                             {translateTag(product.tag || 'NEW')}
                                         </span>
                                     </div>
@@ -478,7 +525,7 @@ export default function StorePage() {
                                             onClick={() => toggleFavorite(product.id)}
                                             aria-label={favorites.includes(product.id) ? t("common.remove_from_favorites") : t("common.add_to_favorites")}
                                             aria-pressed={favorites.includes(product.id)}
-                                            className={`min-h-10 min-w-10 flex items-center justify-center backdrop-blur-md border rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${favorites.includes(product.id) ? 'bg-[#0066FF] border-primary text-primary-foreground' : 'bg-card/80 border-border text-foreground hover:bg-[#0066FF] hover:border-[#0066FF]'}`}
+                                            className={`min-h-10 min-w-10 flex items-center justify-center backdrop-blur-md border rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${favorites.includes(product.id) ? 'bg-[#0066FF] border-primary text-primary-foreground' : 'bg-card/80 border-border text-foreground hover:bg-[#0066FF] hover:border-[#0066FF] hover:text-white'}`}
                                         >
                                             <Heart className={`w-3 h-3 md:w-3.5 md:h-3.5 ${favorites.includes(product.id) ? 'fill-white' : ''}`} />
                                         </button>
@@ -487,7 +534,7 @@ export default function StorePage() {
                                             onClick={() => toggleWishlist(product.id)}
                                             aria-label={wishlist.includes(product.id) ? t("common.remove_from_wishlist") : t("common.add_to_wishlist")}
                                             aria-pressed={wishlist.includes(product.id)}
-                                            className={`min-h-10 min-w-10 flex items-center justify-center backdrop-blur-md border rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${wishlist.includes(product.id) ? 'bg-[#0066FF] border-primary text-primary-foreground' : 'bg-card/80 border-border text-foreground hover:bg-[#0066FF] hover:border-[#0066FF]'}`}
+                                            className={`min-h-10 min-w-10 flex items-center justify-center backdrop-blur-md border rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${wishlist.includes(product.id) ? 'bg-[#0066FF] border-primary text-primary-foreground' : 'bg-card/80 border-border text-foreground hover:bg-[#0066FF] hover:border-[#0066FF] hover:text-white'}`}
                                         >
                                             <Bookmark className={`w-3 h-3 md:w-3.5 md:h-3.5 ${wishlist.includes(product.id) ? 'fill-white' : ''}`} />
                                         </button>
@@ -495,7 +542,7 @@ export default function StorePage() {
                                             type="button"
                                             onClick={() => handleShare(product.id)}
                                             aria-label={t("common.share")}
-                                            className="min-h-10 min-w-10 flex items-center justify-center bg-card/80 backdrop-blur-md border border-border rounded-full text-foreground hover:bg-[#0066FF] hover:border-[#0066FF] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                            className="min-h-10 min-w-10 flex items-center justify-center bg-card/80 backdrop-blur-md border border-border rounded-full text-foreground hover:bg-[#0066FF] hover:border-[#0066FF] hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                                         >
                                             <Share2 className="w-3 h-3 md:w-3.5 md:h-3.5" />
                                         </button>
@@ -541,6 +588,61 @@ export default function StorePage() {
                         ))}
                     </AnimatePresence>
                 </div>
+
+                {/* Pagination: 12 per page over the filtered list */}
+                {!isLoading && !loadError && filteredProducts.length > 0 && (
+                    <nav
+                        data-store-pagination
+                        data-total-products={filteredProducts.length}
+                        data-total-pages={totalPages}
+                        data-current-page={safePage}
+                        aria-label={lang === "ar" ? "صفحات المنتجات" : "Product pages"}
+                        className="mt-12 flex flex-col items-center gap-4"
+                    >
+                        <p className="text-sm text-muted-foreground" data-store-pagination-summary>
+                            {lang === "ar"
+                                ? `عرض ${formatCount(pageStart + 1)}–${formatCount(pageStart + pagedProducts.length)} من ${formatCount(filteredProducts.length)} منتج`
+                                : `Showing ${formatCount(pageStart + 1)}–${formatCount(pageStart + pagedProducts.length)} of ${formatCount(filteredProducts.length)} products`}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                            <button
+                                type="button"
+                                data-store-prev
+                                disabled={safePage <= 1}
+                                onClick={() => goToPage(safePage - 1)}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-all hover:border-[#0066FF] hover:text-[#0066FF] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-border disabled:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                            >
+                                <ChevronLeft className={`w-4 h-4 ${lang === "ar" ? "rotate-180" : ""}`} />
+                                {lang === "ar" ? "السابق" : "Previous"}
+                            </button>
+                            {pageNumbers.map((p, idx) => p === "…" ? (
+                                <span key={`ellipsis-${idx}`} className="px-1 text-muted-foreground" aria-hidden="true">{"…"}</span>
+                            ) : (
+                                <button
+                                    key={p}
+                                    type="button"
+                                    data-store-page={p}
+                                    aria-current={p === safePage ? "page" : undefined}
+                                    aria-label={lang === "ar" ? `صفحة ${formatCount(p as number)}` : `Page ${formatCount(p as number)}`}
+                                    onClick={() => goToPage(p as number)}
+                                    className={`min-w-10 h-10 px-3 rounded-full border text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${p === safePage ? "bg-[#0066FF] border-[#0066FF] text-white" : "bg-card border-border text-foreground hover:border-[#0066FF] hover:text-[#0066FF]"}`}
+                                >
+                                    {formatCount(p as number)}
+                                </button>
+                            ))}
+                            <button
+                                type="button"
+                                data-store-next
+                                disabled={safePage >= totalPages}
+                                onClick={() => goToPage(safePage + 1)}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-all hover:border-[#0066FF] hover:text-[#0066FF] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-border disabled:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                            >
+                                {lang === "ar" ? "التالي" : "Next"}
+                                <ChevronRight className={`w-4 h-4 ${lang === "ar" ? "rotate-180" : ""}`} />
+                            </button>
+                        </div>
+                    </nav>
+                )}
 
                 {/* Loading, load failure, and empty are distinct (A2-05) */}
                 {isLoading && (

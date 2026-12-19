@@ -1,4 +1,4 @@
-import { Menu, X, Linkedin, Facebook, Instagram, ShoppingBag, ShoppingCart, User, LogIn, UserPlus, LayoutDashboard } from "lucide-react"
+import { Menu, X, Linkedin, Facebook, Instagram, ShoppingBag, ShoppingCart, User, LogIn, UserPlus } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import Image from "next/image"
@@ -172,7 +172,7 @@ export function MobileMenu() {
                   className="flex min-h-10 items-center gap-2 text-xs font-bold text-[#0066FF] hover:text-foreground uppercase tracking-widest transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <ShoppingBag className="w-3 h-3" />
-                  {lang === "ar" ? "متجر نكسيت" : "NexIT Store"}
+                  {lang === "ar" ? "المتجر" : "Store"}
                 </Link>
                 <Link
                   href="/store/cart"
@@ -196,7 +196,7 @@ export function MobileMenu() {
                     onClick={() => setIsOpen(false)}
                     className="flex min-h-10 items-center gap-2 text-xs font-bold text-foreground hover:text-[#0066FF] uppercase tracking-widest transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
-                    {isAdmin ? <LayoutDashboard className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
+                    {isAdmin ? <Image src="/favicon.png" alt="" width={18} height={18} className="h-[18px] w-[18px] rounded-full object-contain" /> : <User className="w-3.5 h-3.5" />}
                     {isAdmin ? t("store.admin_dashboard") : t("store.my_account")}
                   </Link>
                 ) : (

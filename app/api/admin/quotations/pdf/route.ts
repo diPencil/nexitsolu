@@ -4,7 +4,7 @@ import { PDFDocument, StandardFonts, rgb, PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import fs from "fs";
 import path from "path";
-import { requireAdmin } from "@/lib/shared/require-admin";
+import { requireUser } from "@/lib/shared/require-user";
 const arabicReshaper = require("arabic-reshaper");
 
 type ItemRow = {
@@ -53,9 +53,14 @@ function processArabic(text: string): string {
 
 export async function GET(req: NextRequest) {
     try {
-        const auth = await requireAdmin();
+        // Item 1: the PDF is downloadable by an admin or by the
+        // customer/company account the quotation was issued to.
+        // requireUser fails closed without a session id claim; the
+        // ownership check below runs before any PDF is generated.
+        // Middleware lets authenticated non-admin tokens reach this
+        // exact GET route only; this check is the authority.
+        const auth = await requireUser();
         if (!auth.ok) return auth.response;
-        const session = auth.session;
 
         const id = req.nextUrl.searchParams.get("id");
         if (!id) {
@@ -69,6 +74,10 @@ export async function GET(req: NextRequest) {
 
         if (!q) {
             return NextResponse.json({ error: "Not found" }, { status: 404 });
+        }
+
+        if (auth.user.role !== "ADMIN" && q.userId !== auth.user.id) {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
 
         console.log("Starting PDF generation for ID:", id);

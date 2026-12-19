@@ -1,0 +1,13 @@
+200
+Invalid or unexpected token
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForFunction: Timeout 100000ms exceeded.
+    at [stdin]:7:284 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

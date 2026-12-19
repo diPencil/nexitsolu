@@ -302,9 +302,6 @@ export default function Home() {
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-8">
             <div className="flex items-center gap-6">
-              <div className="p-3 bg-secondary rounded-2xl">
-                <Layout className="w-6 h-6 text-[#0066FF]" />
-              </div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-8">
                 <h2 className="text-3xl md:text-5xl font-medium text-foreground tracking-tight">
                   {lang === "ar" ? "أهم" : "Our"} <span className="text-[#0066FF]">{lang === "ar" ? "الخدمات" : "Services"}</span>
@@ -352,21 +349,21 @@ export default function Home() {
                 <div className="absolute top-4 left-2 right-2 h-8 md:top-7 md:left-4 md:right-4 md:h-16 bg-muted rounded-2xl md:rounded-[32px] -z-10" />
 
                 {/* Main Card */}
-                <div className={`relative rounded-3xl md:rounded-[32px] overflow-hidden ${i === 0 ? "bg-card border md:bg-primary border-primary" : "bg-card"} border border-border shadow-none dark:shadow-2xl transition-all duration-500 h-full flex flex-col group/main`}>
+                <div className={`relative rounded-3xl md:rounded-[32px] overflow-hidden ${i === 0 ? "bg-card border md:bg-primary border-primary" : "bg-card"} border border-border shadow-none transition-all duration-500 h-full flex flex-col group/main`}>
                   <div className="p-6 md:p-8 border-b border-border min-h-[100px] md:min-h-[130px] flex flex-col justify-center">
-                    <h3 className="text-lg md:text-xl font-black text-foreground tracking-tight leading-tight mb-2">{t(`capabilities.cards.${item.key}.title`)}</h3>
+                    <h3 className={`text-lg md:text-xl font-black tracking-tight leading-tight mb-2 ${i === 0 ? "text-foreground md:text-white" : "text-foreground"}`}>{t(`capabilities.cards.${item.key}.title`)}</h3>
                     <p className={`text-xs md:text-sm ${i === 0 ? "text-primary-foreground" : "text-muted-foreground"} font-medium line-clamp-2 leading-relaxed opacity-80`}>
                       {t(`capabilities.cards.${item.key}.description`)}
                     </p>
                   </div>
 
                   <div className="relative p-5 md:p-6 grow flex flex-col justify-end">
-                    <div className="relative aspect-video w-full rounded-xl md:rounded-2xl overflow-hidden border border-border bg-muted shadow-inner">
+                    <div className="relative aspect-video w-full rounded-xl md:rounded-2xl overflow-hidden border border-border bg-muted">
                       <Image
                         src={item.image}
                         alt={t(`capabilities.cards.${item.key}.title`)}
                         fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                        className={`object-cover transition-transform duration-1000 ${i === 0 ? "opacity-100 grayscale-0" : "opacity-80 grayscale group-hover/main:grayscale-0 group-hover/main:opacity-100"} group-hover/main:scale-110`}
+ className="object-cover transition-transform duration-1000 group-hover/main:scale-110"
                       />
                     </div>
 
@@ -420,9 +417,6 @@ export default function Home() {
             <Tabs value={featuredStoreTab} onValueChange={setFeaturedStoreTab} className="w-full" dir={lang === "ar" ? "rtl" : "ltr"}>
               <div className="flex flex-col md:flex-row justify-between items-center mb-12 gap-8">
                 <div className="flex items-center gap-6">
-                  <div className="p-3 bg-secondary rounded-2xl">
-                    <ShoppingBag className="w-6 h-6 text-[#0066FF]" />
-                  </div>
                   <div>
                     <h2 className="text-2xl md:text-5xl font-medium text-foreground tracking-tight">
                       {lang === "ar" ? "متجر" : "Featured"} <span className="text-[#0066FF]">{lang === "ar" ? "نكسيت" : "Store"}</span>
@@ -494,7 +488,7 @@ export default function Home() {
                         >
                           <Link href={`/store/${product.id}`} className="relative aspect-square w-full overflow-hidden block">
                             {product.image ? (
-                              <Image unoptimized={typeof product.image === "string" && product.image.startsWith("http")} src={product.image} alt={lang === "ar" ? product.nameAr || product.name : product.name} fill sizes="(max-width: 768px) 50vw, 280px" onError={(e) => { e.currentTarget.src = "/placeholder.svg" }} className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-80 group-hover:opacity-100" />
+ <Image unoptimized={typeof product.image ==="string"&& product.image.startsWith("http")} src={product.image} alt={lang ==="ar"? product.nameAr || product.name : product.name} fill sizes="(max-width: 768px) 50vw, 280px"onError={(e) => { e.currentTarget.src ="/placeholder.svg"}} className="object-cover group-hover:scale-110 transition-transform duration-1000"/>
                             ) : (
                               <div className="absolute inset-0 bg-card flex items-center justify-center">
                                 <ShoppingBag className="w-12 h-12 text-zinc-800 dark:text-muted-foreground" />
@@ -648,7 +642,7 @@ export default function Home() {
             <motion.div
               animate={{ y: [-15, 15] }}
               transition={{ repeat: Infinity, duration: 3, repeatType: "reverse", ease: "easeInOut" }}
-              className="absolute top-10 -right-4 md:right-10 z-20 bg-[#0066FF] p-3 md:p-4 rounded-xl md:rounded-2xl shadow-[0_0_30px_rgba(0,102,255,0.4)]"
+              className="absolute top-10 -right-4 md:right-10 z-20 bg-[#0066FF] p-3 md:p-4 rounded-xl md:rounded-2xl"
             >
               <ShieldCheck className="w-6 h-6 md:w-8 md:h-8 text-primary-foreground" />
             </motion.div>
@@ -656,7 +650,7 @@ export default function Home() {
             <motion.div
               animate={{ y: [15, -15] }}
               transition={{ repeat: Infinity, duration: 3.5, repeatType: "reverse", ease: "easeInOut", delay: 1 }}
-              className="absolute bottom-10 md:bottom-20 -left-4 md:left-4 z-20 bg-card border border-border p-4 md:p-5 rounded-2xl md:rounded-3xl shadow-2xl"
+              className="absolute bottom-10 md:bottom-20 -left-4 md:left-4 z-20 bg-card border border-border p-4 md:p-5 rounded-2xl md:rounded-3xl"
             >
               <Server className="w-8 h-8 md:w-10 md:h-10 text-[#0066FF]" />
             </motion.div>
@@ -664,13 +658,13 @@ export default function Home() {
             <motion.div
               animate={{ scale: [0.9, 1.1], opacity: [0.5, 1] }}
               transition={{ repeat: Infinity, duration: 4, repeatType: "reverse", ease: "easeInOut" }}
-              className="absolute top-1/2 -left-4 md:-left-6 z-20 bg-white dark:bg-card p-2 md:p-3 rounded-full shadow-xl"
+              className="absolute top-1/2 -left-4 md:-left-6 z-20 bg-white dark:bg-card p-2 md:p-3 rounded-full"
             >
               <Cloud className="w-5 h-5 md:w-6 md:h-6 text-foreground" />
             </motion.div>
 
             <div className="relative z-10 w-full aspect-square rounded-full overflow-hidden border-4 md:border-8 border-border shadow-2xl group">
-              <Image src="/The-Nexit-Story.jpg" alt={lang === "ar" ? "قصة نكسيت" : "The Nexit Story"} fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw" className="object-cover group-hover:scale-110 transition-transform duration-1000" />
+ <Image src="/The-Nexit-Story.jpg"alt={lang ==="ar"?"قصة نكسيت":"The Nexit Story"} fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"className="object-cover group-hover:scale-110 transition-transform duration-1000"/>
               <div className="absolute inset-0 bg-linear-to-tr from-[#0066FF]/20 to-transparent mix-blend-overlay"></div>
             </div>
             {/* Decorative Light Blue Circle Background */}
@@ -679,10 +673,6 @@ export default function Home() {
           </div>
 
           <div className="lg:w-1/2 text-center lg:text-start w-full">
-            <div className="flex items-center justify-center lg:justify-start gap-2 mb-4 text-[#0066FF] font-bold uppercase tracking-[0.3em] text-[10px] md:text-xs">
-              <Sparkles className="w-4 h-4" />
-              {lang === "ar" ? "لماذا نكسيت؟" : "Why Choose Nexit?"}
-            </div>
             <h2 className="text-2xl md:text-4xl lg:text-5xl font-medium mb-6 md:mb-8 leading-tight">
               {lang === "ar" ? "شريكك في " : "Your Partner in "} <span className="text-[#0066FF]">{lang === "ar" ? "التحول الرقمي" : "Digital Transformation"}</span>
             </h2>
@@ -725,7 +715,7 @@ export default function Home() {
             <div className="relative z-20 bg-[#0066FF] py-6 overflow-hidden -rotate-2 -mx-10 shadow-none dark:shadow-2xl">
         <div className="flex gap-20 animate-marquee whitespace-nowrap">
           {[...techIcons, ...techIcons, ...techIcons].map((item, i) => (
-            <div key={i} className="flex items-center gap-4 text-foreground font-black text-2xl uppercase tracking-[0.2em] italic">
+            <div key={i} className="flex items-center gap-4 text-white font-black text-2xl uppercase tracking-[0.2em] italic">
               <span>{lang === "ar" ? item.arName : item.name}</span>
               <Star className="fill-white w-6 h-6" />
             </div>
@@ -812,9 +802,6 @@ export default function Home() {
       <section className="relative z-20 pt-16 md:pt-32 pb-8 md:pb-16 px-4 md:px-6 lg:px-24">
         <div className="flex flex-col md:flex-row justify-between items-center mb-12 md:mb-24 gap-6 md:gap-8">
           <div className="flex items-center gap-6">
-            <div className="p-3 bg-secondary rounded-2xl">
-              <Star className="w-6 h-6 text-[#0066FF]" />
-            </div>
             <div>
               <h2 className="text-2xl md:text-5xl font-medium text-foreground tracking-tight">
                 {lang === "ar" ? "قصص" : "Our"} <span className="text-[#0066FF]">{lang === "ar" ? "نجاحنا" : "Success Stories"}</span>
@@ -831,15 +818,14 @@ export default function Home() {
             <Link
               key={i}
               href={`/resources/case-studies/${project.slug}`}
-              className="relative group rounded-2xl md:rounded-3xl overflow-hidden bg-card aspect-square shadow-none dark:shadow-2xl cursor-pointer border border-border hover:border-[#0066FF]/30 transition-all"
+              className="relative group rounded-2xl md:rounded-3xl overflow-hidden bg-card aspect-square shadow-none cursor-pointer border border-border hover:border-[#0066FF]/30 transition-all"
             >
               <Image
                 src={project.logo}
                 alt={project.partner}
                 fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                className="object-cover group-hover:scale-110 transition-all duration-1000 opacity-90 group-hover:opacity-100"
+ className="object-cover group-hover:scale-110 transition-all duration-1000"
               />
-              <div className="absolute inset-0 bg-linear-to-t from-card/80 via-transparent to-transparent opacity-90 transition-opacity duration-500" />
 
               {/* Top Right Action Button */}
               <div className={`absolute top-3 md:top-6 ${lang === "ar" ? "left-3 md:left-6" : "right-3 md:right-6"} opacity-0 group-hover:opacity-100 translate-y-4 group-hover:translate-y-0 transition-all duration-500 z-10`}>
@@ -880,15 +866,12 @@ export default function Home() {
 
       {/* Client Logos Marquee */}
       <section className="relative z-20 py-20 bg-background border-y border-border overflow-hidden">
-        <div className="text-center mb-12">
-          <p className="text-muted-foreground/70 uppercase tracking-widest text-xs font-bold">{lang === "ar" ? "شركاء النجاح الموثوق بهم" : "Trusted by industry leaders"}</p>
-        </div>
 
         {/* Shadow Overlays for fade effect */}
         <div className="absolute left-0 top-0 bottom-0 w-32 bg-linear-to-r from-background to-transparent z-10 pointer-events-none" />
         <div className="absolute right-0 top-0 bottom-0 w-32 bg-linear-to-l from-background to-transparent z-10 pointer-events-none" />
 
-        <div className="flex gap-32 animate-marquee whitespace-nowrap opacity-60 hover:opacity-100 transition-opacity duration-500">
+        <div className="flex gap-32 animate-marquee whitespace-nowrap">
           {[
             { name: "Albkht Company", src: "/partners/Albkht-company.jpg" },
             { name: "Hainan Soliman", src: "/partners/Hainan-Soliman.jpg" },
@@ -909,7 +892,7 @@ export default function Home() {
                 alt={logo.name}
                 width={320}
                 height={128}
-                className="h-24 md:h-32 w-auto object-contain grayscale hover:grayscale-0 transition-all duration-500 brightness-125"
+ className="h-24 md:h-32 w-auto object-contain transition-all duration-500"
               />
             </div>
           ))}
@@ -934,7 +917,7 @@ export default function Home() {
                 alt={logo.name}
                 width={320}
                 height={128}
-                className="h-24 md:h-32 w-auto object-contain grayscale hover:grayscale-0 transition-all duration-500 brightness-125"
+ className="h-24 md:h-32 w-auto object-contain transition-all duration-500"
               />
             </div>
           ))}
@@ -1013,7 +996,7 @@ export default function Home() {
                   {[...displayTestimonials, ...displayTestimonials].map((testimonial, i) => (
                     <div
                       key={i}
-                      className="p-8 rounded-4xl bg-card border border-border shadow-xl hover:border-[#0066FF]/30 transition-colors"
+                      className="p-8 rounded-4xl bg-card border border-border hover:border-[#0066FF]/30 transition-colors"
                     >
                       <p className="text-sm md:text-base text-muted-foreground leading-relaxed mb-8">
                         {testimonial.text}
@@ -1035,9 +1018,6 @@ export default function Home() {
       <section className="relative z-20 py-16 md:py-32 px-4 md:px-6 lg:px-24">
         <div className="flex flex-col md:flex-row justify-between items-center mb-12 md:mb-24 gap-6 md:gap-8">
           <div className="flex items-center gap-6">
-            <div className="p-3 bg-secondary rounded-2xl">
-              <Star className="w-6 h-6 text-[#0066FF]" />
-            </div>
             <div>
               <h2 className="text-2xl md:text-5xl font-medium text-foreground tracking-tight">
                 {lang === "ar" ? "أحدث" : "Latest"} <span className="text-[#0066FF]">{lang === "ar" ? "المقالات" : "Insights"}</span>
@@ -1053,9 +1033,8 @@ export default function Home() {
           {Object.values(ARTICLES_CONTENT).slice(0, 4).map((article, i) => (
             <Link key={i} href={`/resources/tech-insights/${article.slug}`} className="group block">
               <motion.div whileHover={{ y: -10 }}>
-                <div className="relative aspect-square rounded-2xl md:rounded-4xl overflow-hidden mb-3 md:mb-8 border border-border bg-card shadow-xl group-hover:border-[#0066FF]/30 transition-all">
-                  <Image src={article.image} alt={isAr ? article.title_ar : article.title_en} fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw" className="object-cover group-hover:scale-110 transition-transform duration-1000 opacity-90 group-hover:opacity-100" />
-                  <div className="absolute inset-0 bg-linear-to-t from-card/80 via-transparent to-transparent opacity-90 transition-opacity duration-500" />
+                <div className="relative aspect-square rounded-2xl md:rounded-4xl overflow-hidden mb-3 md:mb-8 border border-border bg-card group-hover:border-[#0066FF]/30 transition-all">
+ <Image src={article.image} alt={isAr ? article.title_ar : article.title_en} fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"className="object-cover group-hover:scale-110 transition-transform duration-1000"/>
                   <div className="absolute top-3 md:top-6 left-3 md:left-6 flex flex-col gap-2 z-10">
                     <span className="bg-primary text-primary-foreground px-2 md:px-3 py-0.5 md:py-1 rounded-full text-[7px] md:text-[9px] uppercase font-bold w-fit shadow-lg">{article.cat}</span>
                   </div>

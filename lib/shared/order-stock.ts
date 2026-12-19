@@ -6,7 +6,8 @@ import { prisma } from "@/lib/db/prisma";
  * Policy, in one place so the owner can tune it:
  * - An order that is still PENDING and has collected nothing
  *   (paidAmount null or 0, which includes cash on delivery before
- *   delivery) expires after UNPAID_ORDER_EXPIRY_HOURS, default 72.
+ *   delivery and wallet/InstaPay transfers still awaiting admin
+ *   verification) expires after UNPAID_ORDER_EXPIRY_HOURS, default 72.
  *   Expiry cancels the order and restores its stock exactly once.
  * - Paid orders, and orders an admin has moved past PENDING
  *   (PROCESSING, SHIPPED, DELIVERED), are never expired here.

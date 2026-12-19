@@ -1,0 +1,17 @@
+en loaded
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+locator.waitFor: Timeout 22000ms exceeded.
+Call log:
+  - waiting for locator('button').filter({ hasText: 'Feliz Oper' }) to be visible
+
+    at [stdin]:11:108 {
+  log: [
+    "  - waiting for locator('button').filter({ hasText: 'Feliz Oper' }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

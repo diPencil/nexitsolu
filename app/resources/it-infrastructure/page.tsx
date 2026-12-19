@@ -10,6 +10,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { useState } from "react"
 import { Card } from "@/components/ui/data-display/card"
+import { Button } from "@/components/ui/actions/button"
 
 function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lang, t }: any) {
     const [isOpen, setIsOpen] = useState(index === 1);
@@ -33,7 +34,7 @@ function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lan
             initial={false}
             className="w-full"
         >
-            <Card className={`relative overflow-hidden border-2 transition-all duration-700 hover:border-accent/50 group rounded-[3rem] ${isOpen ? 'ring-8 ring-accent/5 border-accent shadow-4xl bg-bg-secondary/40' : 'bg-bg-secondary/20 border-border-color shadow-2xl'}`}>
+            <Card className={`relative overflow-hidden border-2 transition-all duration-700 hover:border-accent/50 group rounded-[3rem] ${isOpen ? 'ring-8 ring-accent/5 border-accent shadow-4xl bg-bg-secondary/40' : 'bg-bg-secondary/20 border-border-color'}`}>
                 <div
                     className="p-10 md:p-14 lg:p-16 cursor-pointer"
                     onClick={() => setIsOpen(!isOpen)}
@@ -44,14 +45,14 @@ function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lan
                         </div>
 
                         <div className="grow">
-                            <h3 className={`text-3xl md:text-5xl font-black transition-all duration-700 tracking-tighter uppercase leading-none ${isOpen ? 'text-accent' : 'text-text-primary group-hover:text-accent group-hover:translate-x-3 transition-transform'}`}>
+                            <h3 className={`text-2xl md:text-3xl font-bold transition-all duration-700 tracking-tighter uppercase leading-none ${isOpen ? 'text-accent' : 'text-text-primary group-hover:text-accent group-hover:translate-x-3 transition-transform'}`}>
                                 {(t("resources_pages.it_infra.services") as any)[serviceKey]}
                             </h3>
 
                             <motion.div
                                 initial={false}
                                 animate={{ opacity: isOpen ? 0 : 1, height: isOpen ? 0 : "auto" }}
-                                className="flex flex-wrap gap-4 mt-8 overflow-hidden"
+                                className="flex flex-wrap gap-4 mt-4 overflow-hidden"
                             >
                                 {serviceFeatures.map((f, idx) => (
                                     <span key={idx} className="px-5 py-2 rounded-xl border-2 border-border-color bg-bg-primary text-text-secondary text-xs font-black uppercase tracking-widest opacity-60">
@@ -66,10 +67,9 @@ function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lan
                             animate={{ opacity: isOpen ? 0 : 1, scale: isOpen ? 0.9 : 1, width: isOpen ? 0 : "auto" }}
                             className="shrink-0 overflow-hidden"
                         >
-                            <div className="px-10 py-5 rounded-3xl bg-accent text-white font-black text-sm uppercase tracking-widest flex items-center gap-4 group-hover:scale-105 transition-all shadow-xl shadow-accent/20">
+                            <Button type="button" size="lg" aria-expanded={isOpen} inert={isOpen}>
                                 {lang === "ar" ? "تفاصيل" : "Deploy"}
-                                <ArrowUpRight className="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-                            </div>
+                            </Button>
                         </motion.div>
                     </div>
 
@@ -90,7 +90,7 @@ function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lan
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl">
                                     {serviceFeatures.map((f, idx) => (
-                                        <div key={idx} className="flex items-center gap-6 p-6 rounded-3xl bg-bg-primary border-2 border-border-color hover:border-accent/40 transition-all group/feat shadow-lg">
+                                        <div key={idx} className="flex items-center gap-6 p-6 rounded-3xl bg-bg-primary border-2 border-border-color hover:border-accent/40 transition-all group/feat">
                                             <div className="w-3 h-3 rounded-full bg-accent group-hover/feat:scale-[1.5] transition-transform shadow-[0_0_10px_rgba(0,102,255,0.5)]" />
                                             <span className="text-sm font-black tracking-widest text-text-primary uppercase">
                                                 {t(`resources_pages.it_infra.${serviceKey}_details.${f}`)}
@@ -102,6 +102,7 @@ function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lan
                                 <div className="pt-8 w-full sm:w-auto">
                                     <Link
                                         href={`/resources/it-infrastructure/${serviceKey}`}
+                                        inert={!isOpen}
                                         onClick={(e) => e.stopPropagation()}
                                         className="nexit-primary nexit-primary-lg group/btn"
                                     >
@@ -115,9 +116,8 @@ function ExpandableServiceCard({ index, serviceKey, icon: Icon, image, desc, lan
                                     src={image}
                                     alt={serviceKey}
                                     fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                                    className="object-cover group-hover/img:scale-110 transition-transform duration-1000 opacity-90 group-hover:opacity-100 grayscale hover:grayscale-0"
+ className="object-cover group-hover/img:scale-110 transition-transform duration-1000"
                                 />
-                                <div className="absolute inset-0 bg-linear-to-tr from-bg-primary/60 via-bg-primary/10 to-transparent pointer-events-none" />
                             </div>
                         </div>
                     </motion.div>
@@ -195,10 +195,6 @@ export default function ITInfrastructure() {
                         whileInView={{ opacity: 1, x: 0 }}
                         viewport={{ once: true }}
                     >
-                         <span className="inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-black tracking-[0.3em] uppercase mb-10 shadow-xl">
-                            <ShieldCheck className="w-4 h-4" />
-                            {lang === "ar" ? "معايير نكست" : "The Nexit Standard"}
-                        </span>
                         <h2 className="text-4xl md:text-6xl font-black text-text-primary mb-12 tracking-tighter leading-[0.95] uppercase">
                             {lang === "ar" ? "أداء " : "Unrivaled "}<span className="text-accent">{lang === "ar" ? "بلا حدود" : "Latency"}</span><br/>
                             {lang === "ar" ? "بنية صلبة" : "& Global Nodes"}
@@ -219,10 +215,7 @@ export default function ITInfrastructure() {
                                 viewport={{ once: true }}
                                 transition={{ delay: idx * 0.1 }}
                             >
-                                <Card className="p-8 border-2 border-border-color hover:border-accent/40 bg-bg-primary transition-all duration-700 group shadow-2xl rounded-[2.5rem]">
-                                    <div className="w-14 h-14 rounded-2xl bg-accent/5 text-accent flex items-center justify-center mb-6 group-hover:bg-accent group-hover:text-white transition-all duration-700 border border-accent/10">
-                                        <item.icon className="w-7 h-7" />
-                                    </div>
+                                <Card className="p-8 border-2 border-border-color hover:border-accent/40 bg-bg-primary transition-all duration-700 group rounded-[2.5rem]">
                                     <h4 className="text-text-primary font-black text-lg mb-3 tracking-widest uppercase">
                                         {lang === "ar" ? item.ar : item.en}
                                     </h4>
@@ -247,9 +240,8 @@ export default function ITInfrastructure() {
                             src="/resources/it-infrastructure/Infrastructure-Features.jpg"
                             alt={t("resources_pages.it_infra.hero_title")}
                             fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                            className="object-cover transition-transform duration-1000 group-hover:scale-110 grayscale hover:grayscale-0"
+ className="object-cover transition-transform duration-1000 group-hover:scale-110"
                         />
-                        <div className="absolute inset-0 bg-linear-to-t from-bg-primary/80 via-bg-primary/20 to-transparent pointer-events-none" />
                         <div className="absolute bottom-12 left-12 right-12">
                             <div className="p-10 md:p-14 rounded-[3rem] bg-bg-secondary/40 backdrop-blur-3xl border-2 border-white/10 group-hover:bg-bg-secondary/60 group-hover:border-accent/40 transition-all duration-700 shadow-4xl">
                                 <div className="flex items-center gap-6 mb-6">

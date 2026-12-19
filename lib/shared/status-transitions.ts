@@ -21,6 +21,15 @@ export const STATUS_TRANSITIONS = {
         PAID: [],
         CANCELLED: [],
     },
+    // Derived order payment status (lib/shared/order-payment.ts).
+    // A claimed wallet/InstaPay transfer waits for admin checking;
+    // verification collects it, rejection returns it to unpaid.
+    // PAID is final here: refunds are a separate correction flow.
+    orderPayment: {
+        UNPAID: ["PENDING_VERIFICATION"],
+        PENDING_VERIFICATION: ["PAID", "UNPAID"],
+        PAID: [],
+    },
     quotation: {
         PENDING: ["SENT", "APPROVED", "REJECTED", "EXPIRED"],
         SENT: ["APPROVED", "REJECTED", "EXPIRED"],

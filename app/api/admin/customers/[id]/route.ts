@@ -16,6 +16,7 @@ import {
     sessionUser,
 } from "@/lib/activity/log-business-activity";
 import { requireAdmin } from "@/lib/shared/require-admin";
+import { recordPasswordChanged } from "@/lib/auth/password-changed";
 import { emailField, nullableString, optionalEnum, parseBody, z } from "@/lib/shared/validation";
 
 type SessionUser = { id?: string; email?: string | null; role?: string };
@@ -48,7 +49,7 @@ const updateUserSchema = z.object({
     position: nullableString(200, "Position"),
     governorate: nullableString(200, "Governorate"),
     role: optionalEnum(["ADMIN", "CUSTOMER", "COMPANY"] as const, "Role"),
-    status: optionalEnum(["ACTIVE", "BLOCKED"] as const, "Status"),
+    status: optionalEnum(["ACTIVE", "BLOCKED", "PENDING_VERIFICATION"] as const, "Status"),
     password: z
         .union([z.string().max(200), z.null(), z.undefined()])
         .transform((value) =>
@@ -399,6 +400,18 @@ export async function PUT(
         const changedFields = (
             ["name", "username", "email", "phone", "whatsapp", "position", "governorate"] as const
         ).filter((field) => body[field] !== undefined);
+        if (hashedPassword) {
+            // Item 3 sibling: an admin password reset revokes the
+            // target account sessions like a self-service change.
+            await recordPasswordChanged({
+                userId: id,
+                userEmail: target.email,
+                userRole: target.role,
+                summary: `Admin reset the password for ${target.email}; existing sessions revoked`,
+            }).catch((e) =>
+                console.error("Password-change marker failed:", e)
+            );
+        }
         if (changedFields.length > 0 || hashedPassword) {
             await logBusinessActivity(sessionUser(session), {
                 action: hashedPassword ? "USER_PASSWORD_CHANGE" : "USER_UPDATE",
@@ -420,9 +433,25 @@ export async function PUT(
             });
         }
         if (status !== undefined && status !== target.status) {
+            // Item 4: activating a pending company is its own
+            // audited action, distinct from unblocking.
+            const activating =
+                status === "ACTIVE" &&
+                target.status === "PENDING_VERIFICATION";
             await logBusinessActivity(sessionUser(session), {
-                action: status === "BLOCKED" ? "USER_BLOCK" : "USER_UNBLOCK",
-                summary: `${status === "BLOCKED" ? "Blocked" : "Unblocked"} user ${target.email}`,
+                action:
+                    status === "BLOCKED"
+                        ? "USER_BLOCK"
+                        : activating
+                          ? "USER_ACTIVATE"
+                          : "USER_UNBLOCK",
+                summary: `${
+                    status === "BLOCKED"
+                        ? "Blocked"
+                        : activating
+                          ? "Activated"
+                          : "Unblocked"
+                } user ${target.email}`,
                 resourceType: "User",
                 resourceId: id,
                 req,

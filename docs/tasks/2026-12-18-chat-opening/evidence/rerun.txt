@@ -1,0 +1,37 @@
+loaded false
+[ 1372, 672, '', 'IMG', '2a0 lenis dark' ]
+en 1440 NexIT Support
+
+Customer care 3 false true true true
+[ 300, 680, '', 'IMG', '2a0 lenis dark' ]
+en 360 NexIT Support
+
+Customer care 3 false true true true
+[ 700, 672, '', 'IMG', '2a0 lenis dark' ]
+en 768 NexIT Support
+
+Customer care 3 false true true true
+[ 956, 672, '', 'IMG', '2a0 lenis dark' ]
+en 1024 NexIT Support
+
+Customer care 3 false true true true
+[ 260, 680, '', 'IMG', '2a0 lenis dark' ]
+en 320 NexIT Support
+
+Customer care 3 false true true true
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('.public-nav button:visible').filter({ hasText: 'AR' }).first()
+
+    at [stdin]:19:176 {
+  log: [
+    "  - waiting for locator('.public-nav button:visible').filter({ hasText: 'AR' }).first()"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

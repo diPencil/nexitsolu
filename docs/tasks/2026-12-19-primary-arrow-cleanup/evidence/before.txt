@@ -1,0 +1,5 @@
+app\about\tech-support\page.tsx 238 <Send  {submitting ? (lang === "ar" ? "جاري الإرسال..." : "Transmitting
+components\profile\profile-dashboard-client.tsx 2095 <ArrowRight  {isUpdatingProfile ? <Loader2 className="w-6 h-6 animate-spin" /
+components\sections\ReviewsSection.tsx 212 <Send  <Send className={`w-4 h-4 ${lang === 'ar' ? 'rotate-180' : ''}`}
+app\contact\contact-client.tsx 285 <Send  {submitting ? (isAr ? "جاري الإرسال..." : "Transmitting...") : (
+app\quotation\request\page.tsx 451 <Send  {isLoading ? ( <Loader2 className="w-6 h-6 animate-spin" /> ) : 

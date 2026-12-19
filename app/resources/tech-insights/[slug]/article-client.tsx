@@ -58,7 +58,7 @@ export default function ArticleClient({ article, relatedArticles }: ArticleClien
                             initial={{ opacity: 0, scale: 0.9, x: isAr ? -20 : 20 }}
                             animate={{ opacity: 1, scale: 1, x: 0 }}
                             transition={{ duration: 0.8 }}
-                            className="relative aspect-video rounded-4xl overflow-hidden border border-border shadow-2xl order-2"
+                            className="relative aspect-video rounded-4xl overflow-hidden border border-border order-2"
                         >
                             <Image
                                 src={article.image}
@@ -86,9 +86,6 @@ export default function ArticleClient({ article, relatedArticles }: ArticleClien
                                 animate={{ opacity: 1, x: 0 }}
                                 className="space-y-6"
                             >
-                                <span className="px-4 py-1.5 rounded-full bg-[#0066FF]/10 text-[#0066FF] text-xs font-black uppercase tracking-widest border border-[#0066FF]/20 w-fit block">
-                                    {article.cat}
-                                </span>
                                 <h1 className="text-3xl md:text-4xl xl:text-5xl font-black leading-[1.2]">
                                     {isAr ? article.title_ar : article.title_en}
                                 </h1>
@@ -131,7 +128,7 @@ export default function ArticleClient({ article, relatedArticles }: ArticleClien
                                     initial={{ opacity: 0, y: 20 }}
                                     whileInView={{ opacity: 1, y: 0 }}
                                     viewport={{ once: true }}
-                                    className="p-8 rounded-4xl bg-card border border-border space-y-6 shadow-2xl relative overflow-hidden group"
+                                    className="p-8 rounded-4xl bg-card border border-border space-y-6 relative overflow-hidden group"
                                 >
                                     <div className="absolute top-0 right-0 w-32 h-32 bg-[#0066FF]/5 rounded-full blur-3xl group-hover:bg-[#0066FF]/10 transition-colors" />
                                     <h4 className="text-xl font-bold flex items-center gap-3 relative">

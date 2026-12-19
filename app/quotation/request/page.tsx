@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation"
 import { useSession } from "next-auth/react"
 import { motion } from "framer-motion"
 import {
-    Send,
     CheckCircle2,
     Loader2,
     Building2,
@@ -151,7 +150,7 @@ function QuotationRequestForm() {
                     className="max-w-xl w-full"
                 >
                     <Card className="p-12 md:p-20 text-center space-y-10 border-border-color bg-bg-secondary/30 backdrop-blur-3xl shadow-4xl relative overflow-hidden">
-                        <div className="w-28 h-28 bg-emerald-500/10 border-2 border-emerald-500/20 rounded-[2.5rem] flex items-center justify-center mx-auto shadow-3xl relative">
+                        <div className="w-28 h-28 bg-emerald-500/10 border-2 border-emerald-500/20 rounded-[2.5rem] flex items-center justify-center mx-auto relative">
                             <CheckCircle2 className="w-14 h-14 text-emerald-500 relative z-10" />
                         </div>
                         <div>
@@ -176,7 +175,7 @@ function QuotationRequestForm() {
                         <div className="pt-10 border-t border-border-color/50 flex flex-col sm:flex-row gap-4 justify-center">
                             <Link
                                 href="/"
-                                className="inline-flex items-center justify-center gap-4 px-10 py-5 bg-accent text-white rounded-2xl font-black text-sm uppercase tracking-widest hover:scale-105 transition-all shadow-xl shadow-accent/20"
+                                className="inline-flex items-center justify-center gap-4 px-10 py-5 bg-accent text-white rounded-2xl font-black text-sm uppercase tracking-widest hover:scale-105 transition-all"
                             >
                                 <ArrowLeft className={`w-5 h-5 ${lang === "ar" ? "rotate-180" : ""}`} />
                                 {t("service_order.form.back_home")}
@@ -206,10 +205,6 @@ function QuotationRequestForm() {
                         initial={{ opacity: 0, x: -30 }}
                         animate={{ opacity: 1, x: 0 }}
                     >
-                        <span className="inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-black tracking-[0.3em] uppercase mb-10 shadow-xl">
-                            <Zap className="w-4 h-4 fill-accent" />
-                            {t("service_order.form.badge")}
-                        </span>
                         <h1 className="text-5xl md:text-7xl font-black tracking-tighter text-text-primary mt-6 leading-[0.95] mb-10">
                             {t("service_order.form.title_prefix")}{" "}
                             <span className="text-accent">{t("service_order.form.title_accent")}</span>
@@ -235,7 +230,7 @@ function QuotationRequestForm() {
                                 transition={{ delay: i * 0.1 }}
                             >
                                 <Link href={category.href}>
-                                    <Card className="p-6 md:p-8 bg-bg-secondary/30 border-border-color hover:border-accent/40 transition-all duration-500 group shadow-3xl backdrop-blur-sm">
+                                    <Card className="p-6 md:p-8 bg-bg-secondary/30 border-border-color hover:border-accent/40 transition-all duration-500 group backdrop-blur-sm">
                                         <div className="flex items-center gap-4">
                                             <div className="w-12 h-12 rounded-xl bg-bg-primary border border-border-color flex items-center justify-center group-hover:bg-accent group-hover:text-white transition-all">
                                                 {i % 2 === 0 ? <Globe className="w-6 h-6" /> : <ShieldCheck className="w-6 h-6" />}
@@ -453,11 +448,7 @@ function QuotationRequestForm() {
                                 disabled={isLoading}
                                 className="nexit-primary nexit-primary-lg w-full flex disabled:opacity-50 group"
                             >
-                                {isLoading ? (
-                                    <Loader2 className="w-6 h-6 animate-spin" />
-                                ) : (
-                                    <Send className="w-6 h-6 group-hover:translate-x-2 group-hover:-translate-y-2 transition-transform duration-500" />
-                                )}
+                                {isLoading && <Loader2 className="w-6 h-6 animate-spin" />}
                                 {isLoading ? t("service_order.form.submitting") : t("service_order.form.submit")}
                             </button>
 

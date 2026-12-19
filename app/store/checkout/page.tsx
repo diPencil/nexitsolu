@@ -374,8 +374,20 @@ function CheckoutContent() {
                         <CheckCircle className="w-12 h-12 text-green-500" />
                     </div>
                     <h1 className="text-3xl font-bold text-foreground mb-3">
-                        {lang === 'ar' ? 'تم تأكيد طلبك!' : 'Order Confirmed!'}
+                        {needsTransferDetails
+                            ? t("common.payment_order_received")
+                            : lang === 'ar' ? 'تم تأكيد طلبك!' : 'Order Confirmed!'}
                     </h1>
+                    {needsTransferDetails && (
+                        <div className="mb-6 rounded-2xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-start">
+                            <p className="text-sm font-black text-yellow-500">
+                                {t("common.payment_awaiting_verification")}
+                            </p>
+                            <p className="text-xs text-muted-foreground leading-relaxed mt-1">
+                                {t("common.payment_awaiting_verification_body")}
+                            </p>
+                        </div>
+                    )}
                     <p className="text-muted-foreground mb-2">
                         {lang === 'ar' ? 'رقم الطلب' : 'Order Number'}
                     </p>
@@ -395,7 +407,7 @@ function CheckoutContent() {
                             <span className="text-foreground font-black">{totalWithShipping.toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">{paymentMethod === 'CASH_ON_DELIVERY' ? (lang === 'ar' ? 'المستحق عند الاستلام' : 'Due on Delivery') : (lang === 'ar' ? 'المبلغ المدفوع' : 'Amount Paid')}</span>
+                            <span className="text-muted-foreground">{paymentMethod === 'CASH_ON_DELIVERY' ? (lang === 'ar' ? 'المستحق عند الاستلام' : 'Due on Delivery') : t("common.payment_amount_pending_verification")}</span>
                             <span className="text-green-400 font-bold">{paidAmount.toFixed(2)} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                         </div>
                         {paymentType === "DEPOSIT" && (
@@ -627,7 +639,7 @@ function CheckoutContent() {
                                                 setPaymentMethod(m.id as any);
                                                 if (m.id === 'CASH_ON_DELIVERY') setPaymentType("FULL");
                                             }}
-                                            className={`flex items-center gap-4 p-4 rounded-2xl border text-start transition-all ${paymentMethod === m.id ? 'bg-[#0066FF]/10 border-[#0066FF] shadow-[0_0_20px_rgba(0,102,255,0.15)]' : 'bg-secondary border-border hover:border-border/80'}`}
+                                            className={`flex items-center gap-4 p-4 rounded-2xl border text-start transition-all ${paymentMethod === m.id ? 'bg-[#0066FF]/10 border-[#0066FF]' : 'bg-secondary border-border hover:border-border/80'}`}
                                         >
                                             <div className={`w-11 h-11 rounded-xl flex items-center justify-center bg-muted shrink-0 ${paymentMethod === m.id ? 'bg-[#0066FF]/20' : ''}`}>
                                                 <m.icon className={`w-5 h-5 ${paymentMethod === m.id ? 'text-[#0066FF]' : m.color}`} />
@@ -649,6 +661,9 @@ function CheckoutContent() {
                                         <p className="text-xs font-black text-[#0066FF] uppercase tracking-widest flex items-center gap-2">
                                             <Smartphone className="w-4 h-4" />
                                             {lang === 'ar' ? 'بيانات التحويل المطلوبة' : 'Transfer Details (Required)'}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground leading-relaxed">
+                                            {t("common.payment_verification_note")}
                                         </p>
 
                                         {/* Sender phone */}
@@ -804,7 +819,7 @@ function CheckoutContent() {
                                     <Button
                                         onClick={handlePlaceOrder}
                                         disabled={isLoading}
-                                        className="flex-1 h-12 rounded-2xl bg-[#0066FF] hover:bg-blue-500 font-bold text-base shadow-[0_0_30px_rgba(0,102,255,0.3)]"
+                                        className="flex-1 h-12 rounded-2xl bg-[#0066FF] hover:bg-blue-500 font-bold text-base"
                                     >
                                         {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : (lang === 'ar' ? 'تأكيد الطلب' : 'Place Order')}
                                     </Button>
@@ -888,7 +903,7 @@ function CheckoutContent() {
                                         initial={{ opacity: 0, scale: 0.95, y: 20 }}
                                         animate={{ opacity: 1, scale: 1, y: 0 }}
                                         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                                        className="rounded-3xl bg-[#0066FF]/5 border border-[#0066FF]/20 p-6 space-y-4 shadow-[0_0_40px_rgba(0,102,255,0.1)]"
+                                        className="rounded-3xl bg-[#0066FF]/5 border border-[#0066FF]/20 p-6 space-y-4"
                                     >
                                         <div className="flex items-center gap-3 mb-2">
                                             <div className="w-10 h-10 rounded-xl bg-[#0066FF] flex items-center justify-center shadow-lg shadow-[#0066FF]/20">

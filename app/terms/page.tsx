@@ -61,12 +61,9 @@ export default function TermsPage() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.08 }}
                         >
-                            <Card className="flex flex-col md:flex-row gap-8 p-10 md:p-12 rounded-[2.5rem] bg-bg-secondary/20 border-2 border-border-color hover:border-accent/40 transition-all duration-700 shadow-2xl group relative overflow-hidden">
+                            <Card className="flex flex-col md:flex-row gap-8 p-10 md:p-12 rounded-[2.5rem] bg-bg-secondary/20 border-2 border-border-color hover:border-accent/40 transition-all duration-700 group relative overflow-hidden">
                                 <div className="absolute top-0 right-0 w-32 h-32 bg-accent/5 rounded-full blur-3xl pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
                                 
-                                <div className="shrink-0 w-16 h-16 bg-bg-primary border-2 border-border-color rounded-2xl flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-white transition-all duration-700 shadow-xl group-hover:scale-110 group-hover:rotate-6">
-                                    <sec.icon className="w-8 h-8" />
-                                </div>
                                 <div className="space-y-4">
                                     <h3 className="text-2xl font-black text-text-primary group-hover:text-accent transition-colors tracking-tighter uppercase leading-none">
                                         {sec.title}

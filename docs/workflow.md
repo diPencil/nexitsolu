@@ -464,3 +464,53 @@ credentials when closing them.
   all suggestion chips match, 191 of 191 paraphrases local,
   gibberish fallback intact. Detail:
   [tasks/2026-12-18-nexbot-kb-expansion/report.md](tasks/2026-12-18-nexbot-kb-expansion/report.md).
+
+### 2026-12-18, NexBot answer accuracy and follow-up questions
+- Added 52 bilingual answers, service-specific follow-ups and stricter approved matching. Guarded learning transitions and separated contextual answers from shared AI cache entries.
+- [Report and evidence](tasks/2026-12-18-nexbot-answer-accuracy/report.md). Route tests used isolated data. No live customer records or deployment.
+
+### 2026-12-18, Responsive services directory
+- Replaced crowded index cards with category selection and direct quote rows. Verified 37 paired destinations in both locales and themes. [Report and evidence](tasks/2026-12-18-services-directory/report.md).
+
+### 2026-12-18, Sticky services sidebar
+- Verified sticky positioning and grid containment on the services index. [Report and evidence](tasks/2026-12-18-sticky-services/report.md).
+
+### 2026-12-18, Support chat opening
+- Fixed clipped dialog controls, guest content placement and missing translations. [Report and evidence](tasks/2026-12-18-chat-opening/report.md).
+
+### 2026-12-19, Chat greeting
+- Restored the greeting after chat close while respecting explicit dismissal. [Report and evidence](tasks/2026-12-19-chat-teaser/report.md).
+
+### 2026-12-19, Infrastructure button consistency
+- Adopted the shared primary button for collapsed infrastructure cards. [Report and evidence](tasks/2026-12-19-infrastructure-button/report.md).
+
+### 2026-12-19, Primary button arrows
+- Removed duplicate icons from five primary actions. [Report and evidence](tasks/2026-12-19-primary-arrow-cleanup/report.md).
+
+### 2026-12-19, Portal high fixes and medium wins
+
+- Quotations in the customer portal (list, detail, PDF
+  ownership, accept and reject with admin notification), wallet
+  and InstaPay payment verification (PENDING_VERIFICATION
+  markers, admin verify and reject, reject returns the order to
+  unpaid without cancelling it), password change session
+  revocation through an ActivityLog marker (up to about 30
+  seconds across processes), and corporate registration pending
+  activation as its own state, separate from blocked and
+  session-revoked accounts.
+- Medium wins: order detail expand and self-cancel for eligible
+  unpaid PENDING orders with inline confirmation, payment
+  status badge in Order History and Latest Orders, and a
+  notifications bell with unread count, dropdown list, full
+  notifications section, and mark one or all as read on the
+  existing /api/notifications backend.
+- Verification: quotations admin notification rerun cleanly,
+  28 of 28 disposable runtime checks with zero cleanup
+  leftovers (double accept guard added after the first run),
+  routes 200 on a temporary port 3002 server, TypeScript
+  exactly 1 baseline error, verify-project PASS, UI controls
+  TOTAL 1, locale parity 1447 and 1447. No commit, push,
+  schema change, migration, or build; visual check and the
+  duplicate dev server cleanup remain owner items.
+- Detail and evidence:
+  [tasks/2026-12-19-portal-high-fixes/report.md](tasks/2026-12-19-portal-high-fixes/report.md).

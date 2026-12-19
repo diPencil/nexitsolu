@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/prisma";
 import { notifyAdmins } from "@/lib/messaging/notifications";
 import { parseBody, requiredString, z } from "@/lib/shared/validation";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+import { requireUser } from "@/lib/shared/require-user";
 import { listResponse, parsePagination } from "@/lib/shared/pagination";
 
 export async function GET(req: Request) {
@@ -75,19 +76,13 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
 
         // R2 (B2-12, B2-13): per-account limit and zod schema, so
         // a malformed body or a non-string productId is a 400
         // instead of a 500 or a nonsense lookup.
-        const userId = (session.user as any).id as string | undefined;
-        if (!userId) {
-            return new NextResponse("Unauthorized", { status: 401 });
-        }
+        const userId = auth.user.id;
         const limited = rateLimitGuard(
             req,
             "review-create",

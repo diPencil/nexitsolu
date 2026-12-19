@@ -1,0 +1,4 @@
+en loaded
+[ 'DEPLOY SUPPORT REQUEST', 0, 'nexit-jello-vertical', '26px' ]
+ar loaded
+[ 'إرسال طلب الدعم', 0, 'nexit-jello-vertical', '26px' ]

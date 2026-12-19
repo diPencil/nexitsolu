@@ -43,12 +43,12 @@ export default function Industries() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.1 }}
                         >
-                            <Card className="group h-full p-0 overflow-hidden border-2 border-border-color hover:border-accent/40 bg-bg-secondary/20 transition-all duration-700 flex flex-col shadow-2xl hover:shadow-4xl relative rounded-[3rem] hover:scale-[1.02]">
+                            <Card className="group h-full p-0 overflow-hidden border-2 border-border-color hover:border-accent/40 bg-bg-secondary/20 transition-all duration-700 flex flex-col hover:shadow-4xl relative rounded-[3rem] hover:scale-[1.02]">
                                 <div className="absolute top-0 right-0 w-32 h-32 bg-accent/5 rounded-full blur-3xl group-hover:bg-accent/10 transition-colors pointer-events-none" />
                                 
                                 <div className="p-10 md:p-14 flex flex-col grow relative z-10">
                                     <div className="flex justify-between items-start mb-12">
-                                        <div className={`w-18 h-18 rounded-2xl bg-bg-primary border-2 border-border-color flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-white transition-all duration-700 shadow-xl group-hover:scale-110 group-hover:rotate-12`}>
+                                        <div className={`w-18 h-18 rounded-2xl bg-bg-primary border-2 border-border-color flex items-center justify-center text-accent group-hover:bg-accent group-hover:text-white transition-all duration-700 group-hover:scale-110 group-hover:rotate-12`}>
                                             <ind.icon className="w-9 h-9" />
                                         </div>
                                         <div className="p-4 rounded-full bg-accent/5 group-hover:bg-accent text-accent group-hover:text-white transition-all duration-700 opacity-0 group-hover:opacity-100 shadow-2xl shadow-accent/20">
@@ -57,7 +57,7 @@ export default function Industries() {
                                     </div>
 
                                     <div className="grow">
-                                        <h3 className="text-2xl md:text-3xl font-black text-text-primary mb-6 group-hover:text-accent transition-colors leading-tight tracking-tighter uppercase whitespace-nowrap overflow-hidden text-ellipsis">
+                                        <h3 className="text-xl md:text-2xl font-semibold text-text-primary mb-3 group-hover:text-accent transition-colors leading-tight tracking-tighter uppercase whitespace-nowrap overflow-hidden text-ellipsis">
                                             {(t("industries") as any)[ind.key]?.title || ind.key}
                                         </h3>
                                         <p className="text-text-secondary text-lg leading-relaxed mb-10 line-clamp-4 font-medium opacity-70 group-hover:opacity-100 transition-opacity">
@@ -89,10 +89,6 @@ export default function Industries() {
                         whileInView={{ opacity: 1, x: 0 }}
                         viewport={{ once: true }}
                     >
-                         <div className="inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-black tracking-[0.3em] uppercase mb-10 shadow-xl">
-                            <Sparkles className="w-5 h-5 animate-pulse" />
-                            {lang === "ar" ? "الرؤية الاستراتيجية" : "Strategic Ops Core"}
-                        </div>
                         <h2 className="text-4xl md:text-6xl font-black text-text-primary mb-12 tracking-tighter leading-[0.95] uppercase pt-4">
                             {lang === "ar" ? "كيف نصمم " : "How we design "}<br/>
                             <span className="text-accent">{lang === "ar" ? "الحلول المتكاملة؟" : "Vertical Solutions"}</span>
@@ -138,9 +134,8 @@ export default function Industries() {
                             src="/resources/industries-solutions/How-we-design-solutions.jpg"
                             alt={t("resources_pages.industries.hero_title")}
                             fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                            className="object-cover transition-transform duration-1000 group-hover:scale-110 opacity-90 group-hover:opacity-100 grayscale hover:grayscale-0"
+ className="object-cover transition-transform duration-1000 group-hover:scale-110"
                         />
-                        <div className="absolute inset-0 bg-linear-to-t from-bg-primary/80 via-bg-primary/10 to-transparent pointer-events-none" />
 
                          <div className="absolute bottom-12 left-12 right-12">
                             <Card className="p-10 md:p-14 rounded-[3rem] bg-bg-secondary/40 backdrop-blur-3xl border-2 border-white/10 group-hover:bg-bg-secondary/60 group-hover:border-accent/40 transition-all duration-700 shadow-4xl">

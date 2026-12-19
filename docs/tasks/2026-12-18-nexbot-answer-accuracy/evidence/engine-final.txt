@@ -1,0 +1,17 @@
+PASS pending deduplication, one approval, cache override, bilingual aliases, general words, stale dismissal
+PASS ambiguous approved aliases, exact lookup beyond recent 500, deletion
+PASS عايز اعمل متجر الكتروني بكام customer-online-shop-price
+PASS طب والسعر؟ customer-website-price
+PASS هياخد وقت اد ايه customer-delivery-app-timeline
+PASS what about the price customer-booking-price
+PASS how long customer-online-shop-timeline
+PASS بكام deep-hardware-cctv-price
+PASS طب والمدة customer-branches-timeline
+PASS الموقع بتاعي واقع x-website-down
+PASS طب والسعر؟ price-general
+PASS ايه الفرق بين ERP و CRM x-erp-or-crm
+PASS محتاج برنامج لمتابعة العملاء customer-leads
+PASS محتاج اعمل backup لبيانات الشركة customer-backup
+PASS محتاج أعمل app اندرويد وايفون customer-app
+PASS بكام price-general
+PASS بعد التسليم deep-software-custom-after

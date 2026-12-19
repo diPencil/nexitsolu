@@ -140,14 +140,6 @@ export default function ManagedITClient() {
                     
                     <div className="flex flex-col lg:flex-row justify-between items-center gap-16 relative z-10">
                         <div className="max-w-3xl">
-                            <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className="inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-black tracking-[0.2em] uppercase mb-10 shadow-xl"
-                            >
-                                <Building2 className="w-4 h-4" />
-                                {t("services_pages.managed_it.hero_tag")}
-                            </motion.div>
                             
                             <motion.h1 
                                 initial={{ opacity: 0, y: 20 }}
@@ -191,10 +183,10 @@ export default function ManagedITClient() {
                                     <motion.div 
                                         initial={{ opacity: 0, scale: 0.9 }}
                                         animate={{ opacity: 1, scale: 1 }}
-                                        className="p-10 rounded-[2.5rem] bg-bg-primary border border-border-color shadow-3xl text-center min-w-[320px] relative overflow-hidden"
+                                        className="p-10 rounded-[2.5rem] bg-bg-primary border border-border-color text-center min-w-[320px] relative overflow-hidden"
                                     >
                                         <div className="absolute top-0 right-0 w-32 h-32 bg-accent/5 rounded-full blur-3xl" />
-                                        <div className="w-24 h-24 rounded-3xl bg-linear-to-br from-accent to-purple-600 flex items-center justify-center font-black text-4xl text-white mx-auto mb-8 shadow-2xl relative z-10 border-4 border-bg-secondary">
+                                        <div className="w-24 h-24 rounded-3xl bg-linear-to-br from-accent to-purple-600 flex items-center justify-center font-black text-4xl text-white mx-auto mb-8 relative z-10 border-4 border-bg-secondary">
                                             {session?.user?.name?.[0]?.toUpperCase() || 'U'}
                                         </div>
                                         <div className="mb-10 relative z-10">
@@ -215,11 +207,11 @@ export default function ManagedITClient() {
                                     <motion.div 
                                         initial={{ opacity: 0, scale: 0.9 }}
                                         animate={{ opacity: 1, scale: 1 }}
-                                        className="p-10 rounded-[2.5rem] bg-bg-primary border border-border-color shadow-3xl text-center min-w-[320px] relative overflow-hidden flex flex-col gap-6"
+                                        className="p-10 rounded-[2.5rem] bg-bg-primary border border-border-color text-center min-w-[320px] relative overflow-hidden flex flex-col gap-6"
                                     >
                                         <div className="text-start mb-4">
                                             <p className="text-[10px] font-black uppercase tracking-[0.3em] text-accent mb-2">{t("services_pages.managed_it.auth.secure_access")}</p>
-                                            <h3 className="text-2xl font-black tracking-tight">{t("services_pages.managed_it.auth.private_access")}</h3>
+                                            <h3 className="text-xl font-semibold tracking-tight">{t("services_pages.managed_it.auth.private_access")}</h3>
                                         </div>
                                         <Link href="/login" className="w-full">
                                             <button className="w-full px-8 py-4 rounded-2xl bg-bg-secondary border border-border-color text-text-primary hover:bg-accent/10 hover:border-accent/40 transition-all text-sm font-black uppercase tracking-widest">
@@ -227,7 +219,7 @@ export default function ManagedITClient() {
                                             </button>
                                         </Link>
                                         <Link href="/register/corporate" className="w-full">
-                                            <button className="w-full px-8 py-4 rounded-2xl bg-accent text-white hover:bg-accent/90 transition-all text-sm font-black uppercase tracking-widest shadow-xl shadow-accent/20">
+                                            <button className="w-full px-8 py-4 rounded-2xl bg-accent text-white hover:bg-accent/90 transition-all text-sm font-black uppercase tracking-widest">
                                                 {t("services_pages.managed_it.auth.register_now")}
                                             </button>
                                         </Link>
@@ -240,14 +232,14 @@ export default function ManagedITClient() {
             </PageSection>
 
             {/* Main Form Section */}
-            <PageSection className="py-24! max-w-7xl mx-auto px-6 md:px-12" id="request-form">
+            <PageSection className="py-12! max-w-7xl mx-auto px-6 md:px-12" id="request-form">
                 <div className="grid lg:grid-cols-12 gap-16 items-start">
                     
                     {/* Feature Cards Column */}
                     <div className="lg:col-span-4 h-full flex flex-col gap-8">
-                        <Card className="p-10 md:p-14 border-border-color bg-bg-secondary/30 backdrop-blur-2xl shadow-3xl relative overflow-hidden group">
+                        <Card className="p-10 md:p-14 border-border-color bg-bg-secondary/30 backdrop-blur-2xl relative overflow-hidden group">
                             <div className="absolute top-0 left-0 w-full h-1 bg-accent/20 group-hover:bg-accent transition-all duration-700" />
-                            <h3 className="text-3xl font-black text-text-primary mb-10 tracking-tight leading-tight">
+                            <h3 className="text-xl font-semibold text-text-primary mb-4 tracking-tight leading-tight">
                                 {t("services_pages.managed_it.advantage_title")}
                             </h3>
                             <div className="space-y-10">
@@ -261,7 +253,7 @@ export default function ManagedITClient() {
                                             <item.icon className="w-5 h-5" />
                                         </div>
                                         <div className="flex-1">
-                                            <h4 className="font-black text-lg text-text-primary mb-2 group-hover/item:text-accent transition-colors tracking-tight uppercase">{item.title}</h4>
+                                            <h4 className="font-semibold text-lg text-text-primary mb-1 group-hover/item:text-accent transition-colors tracking-tight uppercase">{item.title}</h4>
                                             <p className="text-text-secondary text-sm leading-relaxed opacity-70 group-hover/item:opacity-100 transition-opacity font-medium">{item.desc}</p>
                                         </div>
                                     </div>
@@ -270,16 +262,16 @@ export default function ManagedITClient() {
                         </Card>
 
                         {/* Visual Power Badge */}
-                        <Card className="p-10 border-border-color bg-accent relative overflow-hidden group shadow-4xl shadow-accent/20">
+                        <Card className="p-10 border-border-color bg-accent relative overflow-hidden group shadow-4xl">
                              <div className="absolute inset-0 bg-[radial-gradient(circle_at_100%_0%,rgba(255,255,255,0.2),transparent_60%)] pointer-events-none" />
                              <ShieldCheck className="absolute -bottom-10 -right-10 w-48 h-48 text-white/5 rotate-12 group-hover:scale-110 transition-transform duration-1000" />
                              <div className="flex items-center gap-6 relative z-10">
-                                <div className="w-20 h-20 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-2xl">
+                                <div className="w-20 h-20 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
                                     <ShieldCheck className="w-10 h-10 text-white" aria-hidden="true" />
                                 </div>
                                 <div className="text-white">
                                     <p className="text-sm font-black uppercase tracking-[0.2em] opacity-70">{t("services_pages.managed_it.iso_badge")}</p>
-                                    <h4 className="text-3xl font-black tracking-tighter">ISO 27001</h4>
+                                    <h4 className="text-2xl font-bold tracking-tighter">ISO 27001</h4>
                                 </div>
                              </div>
                         </Card>
@@ -302,7 +294,7 @@ export default function ManagedITClient() {
                                             >
                                                 {t("services_pages.managed_it.form.phase", { step })}
                                             </motion.span>
-                                            <h2 className="text-3xl md:text-4xl font-black text-text-primary tracking-tighter uppercase whitespace-nowrap">
+                                            <h2 className="text-2xl md:text-3xl font-bold text-text-primary tracking-tighter uppercase whitespace-nowrap">
                                                 {step === 1 && t("services_pages.managed_it.form.phases.1")}
                                                 {step === 2 && t("services_pages.managed_it.form.phases.2")}
                                                 {step === 3 && t("services_pages.managed_it.form.phases.3")}
@@ -333,7 +325,7 @@ export default function ManagedITClient() {
                                                     <div className="absolute inset-0 bg-emerald-500/20 rounded-full blur-2xl animate-pulse" />
                                                     <CheckCircle2 className="w-16 h-16 relative z-10" />
                                                 </div>
-                                                <h3 className="text-4xl md:text-5xl font-black mb-6 tracking-tighter">{t("services_pages.managed_it.form.success.title")}</h3>
+                                                <h3 className="text-2xl md:text-3xl font-bold mb-3 tracking-tighter">{t("services_pages.managed_it.form.success.title")}</h3>
                                                 <p className="text-text-secondary text-lg md:text-xl mb-12 max-w-xl mx-auto font-medium opacity-80 leading-relaxed">
                                                     {t("services_pages.managed_it.form.success.desc")}
                                                 </p>
@@ -371,7 +363,7 @@ export default function ManagedITClient() {
                                                                         <CheckCircle2 className="w-4 h-4 text-white" />
                                                                     </div>
                                                                 )}
-                                                                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-500 shadow-xl border ${formData.services.includes(opt.id) 
+                                                                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-500 border ${formData.services.includes(opt.id) 
                                                                     ? "bg-accent text-white border-accent" 
                                                                     : "bg-bg-secondary text-text-secondary border-border-color group-hover/opt:bg-accent group-hover/opt:text-white"
                                                                     }`}>
@@ -407,7 +399,7 @@ export default function ManagedITClient() {
                                                                     <opt.icon className="w-10 h-10" />
                                                                 </div>
                                                                 <div className="flex-1">
-                                                                    <h4 className={`font-black text-2xl md:text-3xl tracking-tighter mb-2 ${formData.model === opt.id ? "text-white" : "text-text-primary"}`}>{opt.title}</h4>
+                                                                    <h4 className={`font-semibold text-xl md:text-2xl tracking-tighter mb-1 ${formData.model === opt.id ? "text-white" : "text-text-primary"}`}>{opt.title}</h4>
                                                                     <p className={`text-sm md:text-lg font-medium leading-relaxed ${formData.model === opt.id ? "text-white/80" : "text-text-secondary opacity-70"}`}>{opt.desc}</p>
                                                                 </div>
                                                                 {formData.model === opt.id && (
@@ -438,7 +430,7 @@ export default function ManagedITClient() {
                                                                     <button
                                                                         key={d}
                                                                         onClick={() => setFormData({ ...formData, days: d })}
-                                                                        className={`min-w-[64px] h-16 px-6 rounded-2xl border-2 flex items-center justify-center font-black text-xl transition-all duration-500 shadow-xl ${formData.days === d 
+                                                                        className={`min-w-[64px] h-16 px-6 rounded-2xl border-2 flex items-center justify-center font-black text-xl transition-all duration-500 ${formData.days === d 
                                                                             ? "bg-accent border-accent text-white scale-110 shadow-accent/30" 
                                                                             : "bg-bg-primary border-border-color text-text-secondary hover:border-accent/40"
                                                                             }`}
@@ -464,7 +456,7 @@ export default function ManagedITClient() {
                                                                 {formData.model === "remote" && (
                                                                     <button
                                                                         onClick={() => setFormData({ ...formData, hours: "24/7" })}
-                                                                        className={`px-10 h-16 rounded-2xl border-2 flex items-center justify-center font-black text-lg transition-all duration-500 shadow-xl ${formData.hours === "24/7" 
+                                                                        className={`px-10 h-16 rounded-2xl border-2 flex items-center justify-center font-black text-lg transition-all duration-500 ${formData.hours === "24/7" 
                                                                             ? "bg-accent border-accent text-white scale-110 shadow-accent/30" 
                                                                             : "bg-bg-primary border-border-color text-text-secondary hover:border-accent/40"
                                                                             }`}
@@ -476,7 +468,7 @@ export default function ManagedITClient() {
                                                                     <button
                                                                         key={h}
                                                                         onClick={() => setFormData({ ...formData, hours: h })}
-                                                                        className={`px-10 h-16 rounded-2xl border-2 flex items-center justify-center font-black text-lg transition-all duration-500 shadow-xl ${formData.hours === h 
+                                                                        className={`px-10 h-16 rounded-2xl border-2 flex items-center justify-center font-black text-lg transition-all duration-500 ${formData.hours === h 
                                                                             ? "bg-accent border-accent text-white scale-110 shadow-accent/30" 
                                                                             : "bg-bg-primary border-border-color text-text-secondary hover:border-accent/40"
                                                                             }`}
@@ -488,7 +480,7 @@ export default function ManagedITClient() {
                                                                     <Input variant="bare"
                                                                         type="text"
                                                                         placeholder={t("services_pages.managed_it.form.scheduling.custom_placeholder")}
-                                                                        className={`h-16 px-10 rounded-2xl border-2 bg-bg-primary outline-none transition-all duration-500 placeholder:text-text-secondary/40 text-lg font-black w-64 shadow-xl ${!["2", "4", "6", "8", "9", "10", "12", "24/7"].includes(formData.hours) && formData.hours !== "" 
+                                                                        className={`h-16 px-10 rounded-2xl border-2 bg-bg-primary outline-none transition-all duration-500 placeholder:text-text-secondary/40 text-lg font-black w-64 ${!["2", "4", "6", "8", "9", "10", "12", "24/7"].includes(formData.hours) && formData.hours !== "" 
                                                                             ? "border-accent text-text-primary" 
                                                                             : "border-border-color text-text-secondary focus:border-accent/60"
                                                                             }`}
@@ -620,12 +612,12 @@ export default function ManagedITClient() {
                                 <div className="absolute top-0 right-0 w-80 h-80 bg-accent/5 rounded-full blur-[140px] pointer-events-none" />
                                 <div className="absolute bottom-0 left-0 w-80 h-80 bg-purple-600/5 rounded-full blur-[140px] pointer-events-none" />
                                 
-                                <div className="w-32 h-32 rounded-[2.5rem] bg-accent/10 text-accent flex items-center justify-center mb-12 relative shadow-3xl border border-accent/20">
+                                <div className="w-32 h-32 rounded-[2.5rem] bg-accent/10 text-accent flex items-center justify-center mb-12 relative border border-accent/20">
                                     <div className="absolute inset-0 bg-accent/20 rounded-[2.5rem] blur-2xl animate-pulse" />
                                     <Lock className="w-14 h-14 relative z-10" />
                                 </div>
                                 
-                                <h2 className="text-4xl md:text-6xl font-black mb-8 leading-tight tracking-tighter uppercase">
+                                <h2 className="text-2xl md:text-4xl font-bold mb-4 leading-tight tracking-tighter uppercase">
                                     {t("services_pages.managed_it.locked.title")}
                                 </h2>
                                 
@@ -634,7 +626,7 @@ export default function ManagedITClient() {
                                 </p>
                                 
                                 <div className="w-full max-w-xl">
-                                    <div className="p-10 rounded-4xl bg-red-500/5 border-2 border-red-500/20 flex flex-col md:flex-row items-center gap-8 shadow-2xl relative overflow-hidden group">
+                                    <div className="p-10 rounded-4xl bg-red-500/5 border-2 border-red-500/20 flex flex-col md:flex-row items-center gap-8 relative overflow-hidden group">
                                         <div className="absolute inset-0 bg-red-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
                                         <div className="w-16 h-16 rounded-2xl bg-red-500/10 flex items-center justify-center shrink-0">
                                             <ShieldAlert className="w-8 h-8 text-red-500" />

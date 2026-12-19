@@ -37,16 +37,13 @@ export default function AdvancedInfrastructure() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.1 }}
                         >
-                            <Card className="group relative h-full border-2 border-border-color bg-bg-secondary/20 hover:border-accent/40 transition-all duration-700 overflow-hidden flex flex-col shadow-2xl rounded-[3rem] hover:scale-[1.02] hover:shadow-4xl">
+                            <Card className="group relative h-full border-2 border-border-color bg-bg-secondary/20 hover:border-accent/40 transition-all duration-700 overflow-hidden flex flex-col rounded-[3rem] hover:scale-[1.02] hover:shadow-4xl">
                                 <div className="absolute top-0 right-0 w-48 h-48 bg-accent/5 rounded-full blur-[100px] group-hover:bg-accent/15 transition-all duration-1000 pointer-events-none" />
 
                                 <div className="p-12 md:p-14 flex flex-col grow justify-between relative z-10">
-                                    <div className="w-20 h-20 bg-bg-primary text-accent group-hover:bg-accent group-hover:text-white rounded-3xl flex items-center justify-center mb-12 transition-all duration-700 shadow-2xl border-2 border-border-color group-hover:border-accent group-hover:-rotate-12">
-                                        <feat.icon className="w-10 h-10" />
-                                    </div>
 
                                     <div>
-                                        <h3 className="text-2xl md:text-3xl font-black text-text-primary mb-6 group-hover:text-accent transition-colors leading-tight tracking-tighter uppercase">
+                                        <h3 className="text-xl md:text-2xl font-semibold text-text-primary mb-3 group-hover:text-accent transition-colors leading-tight tracking-tighter uppercase">
                                             {(t("resources_pages.advanced_infra") as any)[feat.key]}
                                         </h3>
                                         <p className="text-text-secondary text-lg leading-relaxed mb-12 line-clamp-4 font-medium opacity-70 group-hover:opacity-100 transition-opacity">
@@ -71,10 +68,6 @@ export default function AdvancedInfrastructure() {
                         whileInView={{ opacity: 1, x: 0 }}
                         viewport={{ once: true }}
                     >
-                        <div className="inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-black tracking-[0.3em] uppercase mb-10 shadow-xl">
-                            <Sparkles className="w-5 h-5 animate-pulse" />
-                            {lang === "ar" ? "نظام معالجة ذكي" : "Intelligent System Core"}
-                        </div>
                         <h2 className="text-4xl md:text-6xl font-black text-text-primary mb-10 leading-[0.95] tracking-tighter uppercase pt-4">
                             {lang === "ar" ? "إدارة " : "Autonomous "}<span className="text-accent">{lang === "ar" ? "ذكية ومستقلة" : "Deployment"}</span><br/>
                             {lang === "ar" ? "للبنية التحتية" : "& Global Scale"}

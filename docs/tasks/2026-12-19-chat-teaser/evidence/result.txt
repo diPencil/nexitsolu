@@ -1,0 +1,13 @@
+en loaded
+http://localhost:3000/_next/static/chunks/app/layout.js 1150 28 SyntaxError: Invalid or unexpected token
+launcher 0
+Hi, I am Feliz Oper. How can I help you today?
+greeting returned
+greeting returned
+dismissed across reload
+ar loaded
+launcher 1
+أهلًا، أنا Feliz Oper. أقدر أساعدك في ايه النهاردة؟
+greeting returned
+greeting returned
+dismissed across reload

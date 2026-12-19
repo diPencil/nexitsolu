@@ -1,0 +1,8 @@
+en loaded
+4 Deploy [ 'rgb(0, 106, 255)', '5px', '32px', 1202.1875 ]
+hover nexit-jello-vertical
+expanded true
+ar loaded
+4 تفاصيل [ 'rgb(0, 106, 255)', '5px', '32px', 153.78125 ]
+hover nexit-jello-vertical
+expanded true

@@ -39,9 +39,6 @@ export function HeroSection() {
 
       <div className="relative grid items-end gap-6 px-5 pb-9 pt-5 sm:px-6 lg:grid-cols-[7fr_5fr] lg:gap-8">
         <div className="min-w-0">
-          <p className={isAr ? "mb-4 text-sm font-medium" : "mb-5 font-mono text-xs font-medium uppercase tracking-[0.09em]"}>
-            {t("hero.status")}
-          </p>
           <h1 className={isAr
             ? "max-w-[22ch] text-balance text-[clamp(2.1rem,4vw,4rem)] font-medium leading-[1.22]"
             : "max-w-[18ch] text-balance text-[clamp(2.65rem,5vw,5.5rem)] font-medium leading-none tracking-[-0.055em]"}>

@@ -156,7 +156,7 @@ export function prismaErrorCode(error: unknown): string | undefined {
 /** User role and status allowlists, matching the Prisma Role enum and User.status values. */
 export const USER_ROLES = ["ADMIN", "CUSTOMER", "COMPANY"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
-export const USER_STATUSES = ["ACTIVE", "BLOCKED"] as const;
+export const USER_STATUSES = ["ACTIVE", "BLOCKED", "PENDING_VERIFICATION"] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
 /** Normalized role, or null when the value is not an allowed role. */
@@ -168,7 +168,7 @@ export function parseUserRole(value: unknown): UserRole | null {
         : null;
 }
 
-/** Normalized status, or null when the value is not ACTIVE or BLOCKED. */
+/** Normalized status, or null when the value is not a known user status. */
 export function parseUserStatus(value: unknown): UserStatus | null {
     if (typeof value !== "string") return null;
     const normalized = value.trim().toUpperCase();

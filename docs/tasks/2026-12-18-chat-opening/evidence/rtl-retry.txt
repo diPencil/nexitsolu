@@ -1,0 +1,17 @@
+loaded false
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+locator.waitFor: Timeout 50000ms exceeded.
+Call log:
+  - waiting for locator('button[aria-expanded]:has(img[alt="SuperFeliz"])').last() to be visible
+
+    at [stdin]:17:109 {
+  log: [
+    `  - waiting for locator('button[aria-expanded]:has(img[alt="SuperFeliz"])').last() to be visible`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

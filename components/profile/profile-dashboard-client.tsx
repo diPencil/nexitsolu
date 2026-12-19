@@ -9,7 +9,6 @@ import {
     Clock,
     ChevronRight,
     ArrowLeft,
-    ArrowRight,
     LogOut,
     ShoppingBag,
     Loader2,
@@ -35,6 +34,8 @@ import {
     CheckCheck,
     X,
     FileText,
+    ClipboardList,
+    Bell,
 } from "lucide-react"
 import { useLanguage } from "@/lib/i18n/i18n-context"
 import Link from "next/link"
@@ -50,6 +51,11 @@ import { Input } from "@/components/ui/forms/input"
 import { NativeSelect } from "@/components/ui/forms/native-select"
 import { GOVERNORATES, governorateLabel, resolveGovernorateValue } from "@/lib/shared/governorates"
 import { readPublicError } from "@/lib/shared/public-form-error"
+import { ProfileQuotations } from "@/components/profile/profile-quotations"
+import {
+    ProfileNotifications,
+    ProfileNotificationsBell,
+} from "@/components/profile/profile-notifications"
 
 const PROFILE_SECTIONS = new Set([
     "orders",
@@ -62,6 +68,8 @@ const PROFILE_SECTIONS = new Set([
     "subscriptions",
     "contracts",
     "invoices",
+    "quotations",
+    "notifications",
     "more",
 ])
 
@@ -76,6 +84,8 @@ export type ProfileDashboardSection =
     | "subscriptions"
     | "contracts"
     | "invoices"
+    | "quotations"
+    | "notifications"
     | "more"
 
 export function ProfileDashboardClient({
@@ -108,6 +118,9 @@ export function ProfileDashboardClient({
     
     // States
     const [orders, setOrders] = useState<any[]>([])
+    const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
+    const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(null)
+    const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     // R1 (A2-03): derive company role from the session during
     // render. The old state started false and the redirect
@@ -115,6 +128,11 @@ export function ProfileDashboardClient({
     // company deep links (subscriptions, contracts, invoices)
     // back to the overview on first load.
     const isCompany = (session?.user as any)?.role === "COMPANY"
+    const accountStatus = (session?.user as any)?.status as string | undefined
+    const accountGate =
+        accountStatus === "PENDING_VERIFICATION" ||
+        accountStatus === "BLOCKED" ||
+        accountStatus === "SESSION_REVOKED"
     const [selectedChat, setSelectedChat] = useState<string | null>(null)
     const [favorites, setFavorites] = useState<any[]>([])
     const [wishlist, setWishlist] = useState<any[]>([])
@@ -136,6 +154,73 @@ export function ProfileDashboardClient({
         const key = `common.status_${String(status || "").toLowerCase()}`
         const label = t(key)
         return label === key ? status : label
+    }
+    // Medium win: payment state badge. paymentStatus comes from
+    // /api/orders (derived server side from the verification
+    // marker); a transfer awaiting admin verification must never
+    // read as paid, so it gets its own amber badge.
+    const paymentBadge = (order: any) => {
+        const ps = String(order?.paymentStatus || "")
+        if (ps === "PENDING_VERIFICATION") {
+            return (
+                <span className="text-[9px] px-2 py-0.5 rounded-md font-black uppercase tracking-widest bg-amber-500/10 text-amber-500">
+                    {t("common.payment_awaiting_verification")}
+                </span>
+            )
+        }
+        if (ps === "PAID") {
+            return (
+                <span className="text-[9px] px-2 py-0.5 rounded-md font-black uppercase tracking-widest bg-green-500/10 text-green-500">
+                    {t("common.status_paid")}
+                </span>
+            )
+        }
+        if (ps === "UNPAID") {
+            return (
+                <span className="text-[9px] px-2 py-0.5 rounded-md font-black uppercase tracking-widest bg-white/5 text-muted-foreground">
+                    {t("common.payment_unpaid")}
+                </span>
+            )
+        }
+        return null
+    }
+    // Self-cancel eligibility mirrors the server rule in
+    // cancelOwnUnpaidOrder: own PENDING order with no collected
+    // payment. A transfer awaiting verification is still unpaid,
+    // so it stays cancellable; the server re-checks everything.
+    const canCancelOrder = (order: any) =>
+        order?.status === "PENDING" &&
+        !(Number(order?.paidAmount) > 0) &&
+        order?.paymentStatus !== "PAID"
+    const handleCancelOrder = async (order: any) => {
+        if (cancellingOrderId) return
+        setCancellingOrderId(order.id)
+        try {
+            const res = await fetch(`/api/orders/${order.id}/cancel`, {
+                method: "POST",
+            })
+            if (!res.ok) {
+                toast.error(
+                    await readPublicError(
+                        res,
+                        lang,
+                        t("profile_orders.cancel_failed")
+                    )
+                )
+                return
+            }
+            setOrders((prev) =>
+                prev.map((o) =>
+                    o.id === order.id ? { ...o, status: "CANCELLED" } : o
+                )
+            )
+            setConfirmCancelOrderId(null)
+            toast.success(t("profile_orders.cancelled_toast"))
+        } catch {
+            toast.error(t("profile_orders.cancel_failed"))
+        } finally {
+            setCancellingOrderId(null)
+        }
     }
     const renderLoadError = (key: string, retry: () => void) =>
         loadErrors[key] ? (
@@ -227,6 +312,11 @@ export function ProfileDashboardClient({
     useEffect(() => {
         if (status === "unauthenticated") {
             router.push("/login")
+        } else if (status === "authenticated" && accountGate) {
+            // Pending, blocked, or password-revoked: the gate
+            // message below replaces the portal, no data fetches.
+            setIsLoading(false)
+            return
         } else if (status === "authenticated") {
             const companyRole = (session?.user as any)?.role === "COMPANY"
 
@@ -625,6 +715,36 @@ export function ProfileDashboardClient({
         }
     }
 
+    if (status === "authenticated" && accountGate) return (
+        <div className="min-h-screen bg-background flex items-center justify-center p-6" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+            <div className="w-full max-w-md bg-card border border-border rounded-[2.5rem] p-8 md:p-12 text-center">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 mb-6">
+                    <Building2 className="w-8 h-8" />
+                </div>
+                <h1 className="text-2xl font-bold text-foreground mb-4">
+                    {accountStatus === "PENDING_VERIFICATION"
+                        ? t("auth.corporatePendingTitle")
+                        : accountStatus === "SESSION_REVOKED"
+                          ? t("auth.sessionRevokedTitle")
+                          : t("auth.accountBlockedTitle")}
+                </h1>
+                <p className="text-muted-foreground text-sm leading-relaxed mb-8">
+                    {accountStatus === "PENDING_VERIFICATION"
+                        ? t("auth.companyPendingActivation")
+                        : accountStatus === "SESSION_REVOKED"
+                          ? t("auth.sessionRevoked")
+                          : t("auth.accountBlocked")}
+                </p>
+                <a
+                    href="/login"
+                    className="inline-flex items-center justify-center rounded-2xl bg-[#0066FF] hover:bg-blue-600 text-white font-bold px-8 h-12 transition-all"
+                >
+                    {t("auth.corporatePendingLogin")}
+                </a>
+            </div>
+        </div>
+    )
+
     if (status === "loading" || (status === "authenticated" && window.location.pathname === '/profile')) return (
         <div className="min-h-screen bg-black flex items-center justify-center">
             <Loader2 className="w-10 h-10 animate-spin text-[#0066FF]" />
@@ -637,7 +757,9 @@ export function ProfileDashboardClient({
             dir={lang === 'ar' ? 'rtl' : 'ltr'}
         >
             <div className="max-w-[1600px] mx-auto w-full min-w-0">
-                <div className="hidden md:flex w-full justify-end mb-4" aria-hidden />
+                <div className="flex w-full justify-end mb-4">
+                    <ProfileNotificationsBell onOpenSection={() => goToTab("notifications")} />
+                </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-8 items-start mb-6 md:mb-20">
                     {/* Left: User / Company Info & Navigation */}
@@ -728,6 +850,21 @@ export function ProfileDashboardClient({
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'invoices' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
 
+                                        <button onClick={() => goToTab("quotations")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'quotations' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                            <div className="flex items-center gap-3">
+                                                <ClipboardList className={`w-4 h-4 transition-colors ${activeTab === 'quotations' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
+                                                <span className="text-sm font-medium">{t("profile_quotations.nav")}</span>
+                                            </div>
+                                            <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'quotations' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
+                                        </button>
+                                        <button onClick={() => goToTab("notifications")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'notifications' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                            <div className="flex items-center gap-3">
+                                                <Bell className={`w-4 h-4 transition-colors ${activeTab === 'notifications' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
+                                                <span className="text-sm font-medium">{t("profile_notifications.nav")}</span>
+                                            </div>
+                                            <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'notifications' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
+                                        </button>
+
                                         <button onClick={() => goToTab("favorites")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'favorites' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Heart className={`w-4 h-4 transition-colors ${activeTab === 'favorites' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
@@ -800,6 +937,21 @@ export function ProfileDashboardClient({
                                             </div>
                                             <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'messages' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
                                         </button>
+                                        <button onClick={() => goToTab("quotations")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'quotations' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                            <div className="flex items-center gap-3">
+                                                <ClipboardList className={`w-4 h-4 transition-colors ${activeTab === 'quotations' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
+                                                <span className="text-sm font-medium">{t("profile_quotations.nav")}</span>
+                                            </div>
+                                            <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'quotations' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
+                                        </button>
+                                        <button onClick={() => goToTab("notifications")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'notifications' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
+                                            <div className="flex items-center gap-3">
+                                                <Bell className={`w-4 h-4 transition-colors ${activeTab === 'notifications' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
+                                                <span className="text-sm font-medium">{t("profile_notifications.nav")}</span>
+                                            </div>
+                                            <ChevronRight className={`w-4 h-4 transition-transform ${lang === 'ar' ? 'rotate-180' : ''} ${activeTab === 'notifications' ? 'translate-x-1 opacity-100' : 'opacity-0 shadow-sm'}`} />
+                                        </button>
+
                                         <button onClick={() => goToTab("favorites")} className={`w-full transition-all py-2.5 px-4 rounded-xl flex items-center justify-between group/tab ${activeTab === 'favorites' ? 'bg-[#0066FF]/10 text-white' : 'text-muted-foreground hover:text-white hover:bg-white/5'}`}>
                                             <div className="flex items-center gap-3">
                                                 <Heart className={`w-4 h-4 transition-colors ${activeTab === 'favorites' ? 'text-[#0066FF]' : 'text-muted-foreground group-hover/tab:text-[#0066FF]'}`} />
@@ -1002,8 +1154,8 @@ export function ProfileDashboardClient({
                                                 <div key={order.id} className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/5 border border-border flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 hover:bg-white/10 transition-colors min-w-0">
                                                     <div className="flex items-center gap-4 min-w-0">
                                                         <div className="w-12 h-12 rounded-2xl bg-zinc-900 overflow-hidden shrink-0 border border-border">
-                                                            {order.items[0]?.product?.images?.[0] ? (
-                                                                <Image src={order.items[0].product.images[0]} alt={order.items[0].product.name || ""} width={48} height={48} className="w-full h-full object-cover" />
+                                                            {order.items[0]?.product?.image ? (
+                                                                <Image src={order.items[0].product.image} alt={order.items[0].product.name || ""} width={48} height={48} className="w-full h-full object-cover" />
                                                             ) : (
                                                                 <div className="w-full h-full flex items-center justify-center text-xs text-muted-foreground">?</div>
                                                             )}
@@ -1017,10 +1169,12 @@ export function ProfileDashboardClient({
                                                          <div className="text-start sm:text-end sm:hidden">
                                                              <p className="font-black text-[#0066FF]">{order.total} {currency}</p>
                                                              <span className="text-[9px] px-2 py-0.5 bg-white/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{statusLabel(order.status)}</span>
+                                                             {paymentBadge(order)}
                                                          </div>
                                                          <div className="text-end hidden sm:block">
                                                              <p className="font-black text-[#0066FF]">{order.total} {currency}</p>
                                                              <span className="text-[9px] px-2 py-0.5 bg-white/5 rounded-full text-muted-foreground font-bold uppercase tracking-widest">{statusLabel(order.status)}</span>
+                                                             {paymentBadge(order)}
                                                          </div>
                                                          <button 
                                                              onClick={(e) => {
@@ -1059,7 +1213,7 @@ export function ProfileDashboardClient({
                                         {subscriptions.map((sub: any) => (
                                             <div key={sub.id} className={`p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-900 border ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'border-emerald-500/20' : 'border-red-500/20'} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between group hover:border-[#0066FF]/50 transition-all min-w-0`}>
                                                 <div className="flex items-center gap-4 min-w-0 text-start">
-                                                    <div className={`w-12 h-12 rounded-2xl ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.1)]' : 'bg-red-500/10 text-red-500 shadow-[0_0_20px_rgba(239,44,44,0.1)]'} flex items-center justify-center`}>
+                                                    <div className={`w-12 h-12 rounded-2xl ${(sub.effectiveStatus || sub.status) === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'} flex items-center justify-center`}>
                                                         <Briefcase className="w-6 h-6" />
                                                     </div>
                                                     <div>
@@ -1129,7 +1283,7 @@ export function ProfileDashboardClient({
                                                         <ShieldCheck className="w-6 h-6" />
                                                     </div>
                                                     <div>
-                                                        <h4 className="font-bold text-lg">{req.model} Support</h4>
+                                                        <h4 className="font-bold text-lg">{req.model} {lang === 'ar' ? 'دعم' : 'Support'}</h4>
                                                         <p className="text-muted-foreground text-sm">
                                                             {lang === 'ar' ? `تاريخ الطلب: ${new Date(req.createdAt).toLocaleDateString('ar-EG')}` : `Date: ${formatDate(req.createdAt)}`}
                                                         </p>
@@ -1137,13 +1291,13 @@ export function ProfileDashboardClient({
                                                 </div>
                                                 <div className="flex items-center gap-4">
                                                     <div className="text-right">
-                                                        <p className="text-sm font-bold text-white">{req.hours} / {req.days} days</p>
+                                                        <p className="text-sm font-bold text-white">{req.hours} / {req.days} {lang === 'ar' ? 'يوم' : 'days'}</p>
                                                         <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded ${
                                                             req.status === 'ACCEPTED' ? 'bg-green-500/10 text-green-500' :
                                                             req.status === 'REJECTED' ? 'bg-red-500/10 text-red-500' :
                                                             'bg-[#0066FF]/10 text-[#0066FF]'
                                                         }`}>
-                                                            {req.status}
+                                                            {statusLabel(req.status)}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -1193,13 +1347,14 @@ export function ProfileDashboardClient({
                                                 key={order.id}
                                                 initial={{ opacity: 0, x: 20 }}
                                                 animate={{ opacity: 1, x: 0 }}
-                                                className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/5 border border-border hover:border-[#0066FF]/30 transition-all cursor-pointer group flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                                                className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-white/5 border border-border hover:border-[#0066FF]/30 transition-all group flex flex-col gap-4"
                                             >
+                                                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                                                 <div className="flex min-w-0 items-center gap-3 sm:gap-6">
                                                     {/* Product Images */}
                                                     <div className="flex -space-x-4 space-x-reverse overflow-hidden shrink-0">
                                                         {order.items.slice(0, 3).map((item: any, i: number) => (
-                                                            <div key={i} className="w-12 h-12 rounded-2xl border-2 border-zinc-950 bg-zinc-900 overflow-hidden shadow-lg" title={item.product.name}>
+                                                            <div key={i} className="w-12 h-12 rounded-2xl border-2 border-zinc-950 bg-zinc-900 overflow-hidden" title={item.product.name}>
                                                                 {item.product.image ? <Image src={item.product.image} alt={item.product.name || ""} width={64} height={64} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-[10px] text-muted-foreground">{item.product.name[0]}</div>}
                                                             </div>
                                                         ))}
@@ -1222,13 +1377,13 @@ export function ProfileDashboardClient({
                                                         <p className="text-base font-black text-[#0066FF] leading-tight">{order.total} {currency}</p>
                                                         <span className={`text-[9px] px-2 py-0.5 rounded-md font-black uppercase tracking-widest ${order.status === 'DELIVERED' ? 'bg-green-500/10 text-green-500' : 'bg-blue-500/10 text-blue-500'}`}>
                                                             {statusLabel(order.status)}
-                                                        </span>
+                                                        </span> {paymentBadge(order)}
                                                     </div>
                                                     <div className="text-end hidden sm:block">
                                                         <p className="text-lg font-black text-[#0066FF] leading-tight">{order.total} {currency}</p>
                                                         <span className={`text-[9px] px-2 py-0.5 rounded-md font-black uppercase tracking-widest ${order.status === 'DELIVERED' ? 'bg-green-500/10 text-green-500' : 'bg-blue-500/10 text-blue-500'}`}>
                                                             {statusLabel(order.status)}
-                                                        </span>
+                                                        </span> {paymentBadge(order)}
                                                     </div>
                                                     
                                                     <button 
@@ -1243,7 +1398,105 @@ export function ProfileDashboardClient({
                                                         <Clock className="w-3.5 h-3.5" />
                                                         {lang === 'ar' ? 'تتبع' : 'Track'}
                                                     </button>
+                                                    <button
+                                                        type="button"
+                                                        aria-expanded={expandedOrderId === order.id}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setExpandedOrderId(expandedOrderId === order.id ? null : order.id);
+                                                        }}
+                                                        className="nexit-primary nexit-primary-sm flex"
+                                                    >
+                                                        {expandedOrderId === order.id ? t("profile_orders.hide_details") : t("profile_orders.details")}
+                                                    </button>
+                                                    {canCancelOrder(order) && confirmCancelOrderId !== order.id && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setConfirmCancelOrderId(order.id);
+                                                            }}
+                                                            className="flex items-center gap-1.5 rounded-full border border-red-500/30 px-3 py-1.5 text-xs font-bold text-red-500 transition-colors hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                                        >
+                                                            {t("profile_orders.cancel_order")}
+                                                        </button>
+                                                    )}
+                                                    {/* order-actions-end */}
                                                 </div>
+                                                </div>
+                                                {confirmCancelOrderId === order.id && (
+                                                    <div className="flex flex-col gap-3 rounded-2xl border border-red-500/30 bg-red-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+                                                        <p className="text-sm text-foreground/85">{t("profile_orders.cancel_confirm")}</p>
+                                                        <div className="flex shrink-0 flex-wrap gap-2">
+                                                            <button
+                                                                type="button"
+                                                                disabled={cancellingOrderId === order.id}
+                                                                onClick={() => handleCancelOrder(order)}
+                                                                className="flex items-center gap-1.5 rounded-full bg-red-500 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-red-600 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                                            >
+                                                                {cancellingOrderId === order.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                                                {t("profile_orders.cancel_yes")}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={cancellingOrderId === order.id}
+                                                                onClick={() => setConfirmCancelOrderId(null)}
+                                                                className="rounded-full border border-border px-4 py-2 text-xs font-bold text-foreground/80 transition-colors hover:bg-white/5 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                                            >
+                                                                {t("profile_orders.cancel_keep")}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                                {order.status === "PENDING" && !canCancelOrder(order) && (
+                                                    <p className="text-xs text-muted-foreground">{t("profile_orders.cancel_paid_hint")}</p>
+                                                )}
+                                                {expandedOrderId === order.id && (
+                                                    <div className="space-y-4 rounded-2xl border border-border bg-zinc-950/60 p-4 sm:p-5">
+                                                        <div>
+                                                            <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">{t("profile_orders.items")}</p>
+                                                            <div className="space-y-2">
+                                                                {(order.items || []).map((item: any, i: number) => (
+                                                                    <div key={item.id || i} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                                                        <span className="font-medium text-foreground">{item.product?.name || "-"}</span>
+                                                                        <span className="text-muted-foreground">
+                                                                            {t("profile_orders.quantity")} {item.quantity} x {item.price} {currency} = <span className="font-bold text-foreground">{(Number(item.price) * Number(item.quantity)).toFixed(2)} {currency}</span>
+                                                                        </span>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                        <div className="grid gap-4 sm:grid-cols-2">
+                                                            <div>
+                                                                <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">{t("profile_orders.shipping")}</p>
+                                                                <dl className="space-y-1 text-sm text-muted-foreground">
+                                                                    {order.shippingName && <div className="flex gap-2"><dt className="font-bold text-foreground/80">{t("profile_orders.shipping_name")}:</dt><dd>{order.shippingName}</dd></div>}
+                                                                    {order.shippingPhone && <div className="flex gap-2"><dt className="font-bold text-foreground/80">{t("profile_orders.phone")}:</dt><dd dir="ltr">{order.shippingPhone}</dd></div>}
+                                                                    {order.shippingCity && <div className="flex gap-2"><dt className="font-bold text-foreground/80">{t("profile_orders.city")}:</dt><dd>{order.shippingCity}</dd></div>}
+                                                                    {order.shippingAddress && <div className="flex gap-2"><dt className="font-bold text-foreground/80">{t("profile_orders.address")}:</dt><dd>{order.shippingAddress}</dd></div>}
+                                                                </dl>
+                                                            </div>
+                                                            <div>
+                                                                <p className="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">{t("profile_orders.payment")}</p>
+                                                                <dl className="space-y-1 text-sm text-muted-foreground">
+                                                                    <div className="flex flex-wrap items-center gap-2"><dt className="font-bold text-foreground/80">{t("common.payment_status")}:</dt><dd>{paymentBadge(order)}</dd></div>
+                                                                    {order.paymentMethod && (
+                                                                        <div className="flex gap-2"><dt className="font-bold text-foreground/80">{t("profile_orders.payment_method")}:</dt><dd>{order.paymentMethod === "EWALLET" ? t("profile_orders.method_ewallet") : order.paymentMethod === "INSTAPAY" ? t("profile_orders.method_instapay") : t("profile_orders.method_cod")}</dd></div>
+                                                                    )}
+                                                                    {order.paymentType && (
+                                                                        <div className="flex gap-2"><dt className="font-bold text-foreground/80">{t("profile_orders.payment_type")}:</dt><dd>{order.paymentType === "DEPOSIT" ? t("profile_orders.type_deposit") : t("profile_orders.type_full")}</dd></div>
+                                                                    )}
+                                                                    <div className="flex gap-2"><dt className="font-bold text-foreground/80">{t("profile_orders.paid_amount")}:</dt><dd>{Number(order.paidAmount || 0)} {currency}</dd></div>
+                                                                    <div className="flex gap-2"><dt className="font-bold text-foreground/80">{t("profile_orders.total")}:</dt><dd className="font-black text-[#0066FF]">{order.total} {currency}</dd></div>
+                                                                    {order.transactionId && <div className="flex gap-2"><dt className="font-bold text-foreground/80">{t("profile_orders.transaction_id")}:</dt><dd dir="ltr">{order.transactionId}</dd></div>}
+                                                                </dl>
+                                                                {order.paymentStatus === "PENDING_VERIFICATION" && (
+                                                                    <p className="mt-2 text-xs leading-relaxed text-amber-500">{t("common.payment_awaiting_verification_body")}</p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </motion.div>
                                         ))}
                                     </div>
@@ -1387,7 +1640,7 @@ export function ProfileDashboardClient({
                                                         Boolean(uid) &&
                                                         String(msg.senderId ?? "") === uid
                                                     return (
-                                                        <div key={msg.id || i} className={`max-w-[70%] rounded-2xl p-4 shadow-sm ${isMine ? 'bg-[#0066FF] text-foreground self-end rounded-tr-sm shadow-blue-500/10' : 'bg-secondary text-foreground/80 self-start border border-border rounded-tl-sm shadow-black/20'}`}>
+                                                        <div key={msg.id || i} className={`max-w-[70%] rounded-2xl p-4 ${isMine ? 'bg-[#0066FF] text-foreground self-end rounded-tr-sm' : 'bg-secondary text-foreground/80 self-start border border-border rounded-tl-sm'}`}>
                                                             <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                                                             <span className="text-[10px] opacity-60 mt-2 block w-full text-end">
                                                                 {new Date(msg.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
@@ -1498,8 +1751,8 @@ export function ProfileDashboardClient({
                                                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 md:gap-6 mb-6 md:mb-12 relative z-10">
                                                     <div>
                                                         <span className="text-[10px] uppercase tracking-[0.2em] text-[#0066FF] font-black mb-1 block">{t("common.status_found")}</span>
-                                                        <h3 className="text-2xl font-black text-white">Order #{trackResult.id.slice(-6)}</h3>
-                                                        <p className="text-muted-foreground text-xs mt-1">{formatDate(trackResult.createdAt)} at {new Date(trackResult.createdAt).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
+                                                        <h3 className="text-2xl font-black text-white">{lang === 'ar' ? 'طلب' : 'Order'} #{trackResult.id.slice(-6)}</h3>
+                                                        <p className="text-muted-foreground text-xs mt-1">{formatDate(trackResult.createdAt)} {lang === 'ar' ? 'في' : 'at'} {new Date(trackResult.createdAt).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
                                                     </div>
                                                     <div className="px-5 py-2 rounded-full bg-[#0066FF]/10 border border-[#0066FF]/20 text-[#0066FF] font-black text-xs uppercase tracking-widest">
                                                         {statusLabel(trackResult.status)}
@@ -1537,7 +1790,7 @@ export function ProfileDashboardClient({
 
                                                             return (
                                                                 <div key={step.id} className="flex flex-col items-center gap-4 flex-1">
-                                                                    <div className={`w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center transition-all duration-500 border-2 ${isCompleted ? 'bg-[#0066FF] border-[#0066FF] text-foreground shadow-[0_0_20px_rgba(0,102,255,0.3)]' : 'bg-card border-border text-muted-foreground'}`}>
+                                                                    <div className={`w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center transition-all duration-500 border-2 ${isCompleted ? 'bg-[#0066FF] border-[#0066FF] text-foreground' : 'bg-card border-border text-muted-foreground'}`}>
                                                                         <step.icon className={`w-4 h-4 md:w-5 md:h-5 ${isCurrent ? 'animate-pulse' : ''}`} />
                                                                     </div>
                                                                     <span className={`text-[9px] md:text-[10px] uppercase font-black tracking-widest text-center ${isCompleted ? 'text-foreground' : 'text-muted-foreground'}`}>
@@ -1584,11 +1837,11 @@ export function ProfileDashboardClient({
                                         <h3 className="text-white font-bold mb-2">{lang === 'ar' ? 'طلب دعم مخصص' : 'Request Dedicated Support'}</h3>
                                         <p className="text-muted-foreground text-sm">{lang === 'ar' ? 'افتح تذكرة دعم فني وسيقوم مهندسونا بمتابعة طلبك' : 'Open a technical support ticket and our engineers will follow up'}</p>
                                     </button>
-                                    <button type="button" className="bg-white/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50" onClick={()=>goToTab("messages")}>
+                                    <Link href={`/profile/${encodeURIComponent(username)}/messages`} className="block bg-white/5 border border-border rounded-2xl md:rounded-3xl p-4 sm:p-6 text-center hover:bg-[#0066FF]/5 hover:border-[#0066FF]/30 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                                         <MessageSquare className="w-10 h-10 text-[#0066FF] mx-auto mb-4" />
                                         <h3 className="text-white font-bold mb-2">{lang === 'ar' ? 'تواصل معنا' : 'Chat with Us'}</h3>
                                         <p className="text-muted-foreground text-sm">{lang === 'ar' ? 'محادثة مباشرة مع فريق دعم المنصة' : 'Live chat with our platform support team'}</p>
-                                    </button>
+                                    </Link>
                                 </div>
                             </div>
                         )}
@@ -1656,6 +1909,10 @@ export function ProfileDashboardClient({
                                 </form>
                             </div>
                         )}
+
+                        {/* Quotations Tab (item 1) */}
+                        {activeTab === "quotations" && <ProfileQuotations />}
+                        {activeTab === "notifications" && <ProfileNotifications />}
 
                         {/* 9. Invoices Tab */}
                         {activeTab === "invoices" && (
@@ -1728,7 +1985,7 @@ export function ProfileDashboardClient({
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
                                         {favorites.map((fav: any) => (
                                             <div key={fav.id} className="group relative bg-[#111111] rounded-2xl sm:rounded-3xl overflow-hidden border border-border hover:border-[#0066FF]/30 transition-all p-4 flex gap-4">
-                                                <Link href={`/store/${fav.product.id}`} className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
+                                                <Link href={`/store/${fav.product.id}`} className="relative block w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
                                                     {fav.product.image ? (
                                                         <Image src={fav.product.image} alt={fav.product.name} fill sizes="(max-width: 768px) 50vw, 25vw" className="object-cover group-hover:scale-110 transition-transform duration-500" />
                                                     ) : (
@@ -1742,7 +1999,7 @@ export function ProfileDashboardClient({
                                                         <Link href={`/store/${fav.product.id}`}>
                                                             <h4 className="text-white font-bold group-hover:text-[#0066FF] transition-colors">{lang === 'ar' ? (fav.product.nameAr || fav.product.name) : fav.product.name}</h4>
                                                         </Link>
-                                                        <p className="text-[#0066FF] font-black mt-1">${fav.product.price}</p>
+                                                        <p className="text-[#0066FF] font-black mt-1">{fav.product.price} {currency}</p>
                                                     </div>
                                                     <div className="flex items-center gap-3">
                                                         <Link href={`/store/${fav.product.id}`} className="text-[10px] text-muted-foreground hover:text-white underline uppercase tracking-widest font-bold">
@@ -1785,7 +2042,7 @@ export function ProfileDashboardClient({
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-6">
                                         {wishlist.map((item: any) => (
                                             <div key={item.id} className="group relative bg-[#111111] rounded-2xl sm:rounded-3xl overflow-hidden border border-border hover:border-[#0066FF]/30 transition-all p-4 flex gap-4">
-                                                <Link href={`/store/${item.product.id}`} className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
+                                                <Link href={`/store/${item.product.id}`} className="relative block w-24 h-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
                                                     {item.product.image ? (
                                                         <Image src={item.product.image} alt={item.product.name} fill sizes="(max-width: 768px) 50vw, 25vw" className="object-cover group-hover:scale-110 transition-transform duration-500" />
                                                     ) : (
@@ -1799,7 +2056,7 @@ export function ProfileDashboardClient({
                                                         <Link href={`/store/${item.product.id}`}>
                                                             <h4 className="text-white font-bold group-hover:text-[#0066FF] transition-colors">{lang === 'ar' ? (item.product.nameAr || item.product.name) : item.product.name}</h4>
                                                         </Link>
-                                                        <p className="text-[#0066FF] font-black mt-1">${item.product.price}</p>
+                                                        <p className="text-[#0066FF] font-black mt-1">{item.product.price} {currency}</p>
                                                     </div>
                                                     <div className="flex items-center gap-3">
                                                         <Link href={`/store/${item.product.id}`} className="text-[10px] text-muted-foreground hover:text-white underline uppercase tracking-widest font-bold">
@@ -1902,6 +2159,36 @@ export function ProfileDashboardClient({
                                                 className={`h-4 w-4 ${lang === "ar" ? "" : "rotate-180"}`}
                                             />
                                         </Link>
+                                    )}
+                                    {(session?.user as any)?.role !== "ADMIN" && (
+                                        <>
+                                        <button
+                                            type="button"
+                                            onClick={() => goToTab("quotations")}
+                                            className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                        >
+                                            <span className="flex items-center gap-3">
+                                                <ClipboardList className="h-4 w-4 text-[#0066FF]" />
+                                                {t("profile_quotations.nav")}
+                                            </span>
+                                            <ChevronRight
+                                                className={`h-4 w-4 ${lang === "ar" ? "rotate-180" : ""}`}
+                                            />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => goToTab("notifications")}
+                                            className="flex w-full items-center justify-between rounded-xl border border-border bg-white/5 px-4 py-3 text-start text-sm font-medium text-foreground/80 transition-colors hover:border-[#0066FF]/30 hover:text-white"
+                                        >
+                                            <span className="flex items-center gap-3">
+                                                <Bell className="h-4 w-4 text-[#0066FF]" />
+                                                {t("profile_notifications.nav")}
+                                            </span>
+                                            <ChevronRight
+                                                className={`h-4 w-4 ${lang === "ar" ? "rotate-180" : ""}`}
+                                            />
+                                        </button>
+                                        </>
                                     )}
                                     <button
                                         type="button"
@@ -2006,7 +2293,7 @@ export function ProfileDashboardClient({
                             initial={{ opacity: 0, scale: 0.9, y: 30 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.9, y: 30 }}
-                            className="w-full max-w-2xl bg-card border border-border rounded-[3.5rem] p-8 md:p-14 relative z-10 overflow-y-auto max-h-[90vh] shadow-[0_0_150px_rgba(0,102,255,0.2)] scrollbar-hide"
+                            className="w-full max-w-2xl bg-card border border-border rounded-[3.5rem] p-8 md:p-14 relative z-10 overflow-y-auto max-h-[90vh] scrollbar-hide"
                         >
                             <div className="text-center mb-12">
                                 <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-[#0066FF]/10 text-[#0066FF] mb-6 relative">
@@ -2098,10 +2385,7 @@ export function ProfileDashboardClient({
                                         className="nexit-primary nexit-primary-lg w-full group flex disabled:opacity-50"
                                     >
                                         {isUpdatingProfile ? <Loader2 className="w-6 h-6 animate-spin" /> : (
-                                            <>
-                                                {lang === 'ar' ? 'تحديث وتفعيل الحساب' : 'Update & Activate Account'}
-                                                <ArrowRight className={`w-5 h-5 group-hover:translate-x-1 transition-transform ${lang === 'ar' ? 'rotate-180' : ''}`} />
-                                            </>
+                                            lang === 'ar' ? 'تحديث وتفعيل الحساب' : 'Update & Activate Account'
                                         )}
                                     </button>
                                     
@@ -2131,7 +2415,7 @@ export function ProfileDashboardClient({
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.95, opacity: 0 }}
                             onClick={e => e.stopPropagation()}
-                            className="w-full max-w-2xl min-w-0 bg-card border border-border rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl max-h-[90dvh] flex flex-col"
+                            className="w-full max-w-2xl min-w-0 bg-card border border-border rounded-2xl sm:rounded-3xl overflow-hidden max-h-[90dvh] flex flex-col"
                         >
                             {/* Digital Invoice Layout */}
                             <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8 bg-card overflow-y-auto flex-1 invoice-print-area min-w-0">
@@ -2222,7 +2506,7 @@ export function ProfileDashboardClient({
                                             <div className="flex justify-between text-sm">
                                                 <span className="text-yellow-500 font-medium">{lang === 'ar' ? 'الضريبة:' : `Tax (${viewInvoice.tax}%):`}</span>
                                                 <span className="font-bold text-yellow-500">
-                                                    + {viewInvoice.subtotal ? ((Number(viewInvoice.subtotal) * Number(viewInvoice.tax)) / 100).toFixed(2) : 'Included'} {currency}
+                                                    + {viewInvoice.subtotal ? ((Number(viewInvoice.subtotal) * Number(viewInvoice.tax)) / 100).toFixed(2) : (lang === 'ar' ? 'شاملة' : 'Included')} {currency}
                                                 </span>
                                             </div>
                                         )}
@@ -2248,7 +2532,7 @@ export function ProfileDashboardClient({
                             <div className="p-6 bg-secondary/50 border-t border-white/5 flex justify-between gap-4">
                                 <div className="flex items-center gap-3">
                                     <span className={`px-4 py-1.5 rounded-full text-[10px] font-black border ${viewInvoice.status === 'PAID' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20'}`}>
-                                        {viewInvoice.status}
+                                        {statusLabel(viewInvoice.status)}
                                     </span>
                                 </div>
                                 <div className="flex gap-2">

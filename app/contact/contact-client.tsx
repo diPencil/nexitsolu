@@ -125,10 +125,10 @@ export default function ContactPage() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.1 }}
                         >
-                            <Card className="group p-10 rounded-[3rem] bg-bg-secondary/20 border-2 border-border-color hover:border-accent/40 transition-all duration-700 shadow-2xl hover:shadow-4xl relative overflow-hidden h-full">
+                            <Card className="group p-10 rounded-[3rem] bg-bg-secondary/20 border-2 border-border-color hover:border-accent/40 transition-all duration-700 hover:shadow-4xl relative overflow-hidden h-full">
                                 <div className="absolute top-0 right-0 w-32 h-32 bg-accent/5 rounded-full blur-3xl pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
                                 
-                                <div className={`w-16 h-16 rounded-2xl bg-bg-primary border-2 border-border-color flex items-center justify-center mb-8 group-hover:bg-accent group-hover:text-white transition-all duration-700 shadow-xl group-hover:scale-110 group-hover:-rotate-12`}>
+                                <div className={`w-16 h-16 rounded-2xl bg-bg-primary border-2 border-border-color flex items-center justify-center mb-8 group-hover:bg-accent group-hover:text-white transition-all duration-700 group-hover:scale-110 group-hover:-rotate-12`}>
                                     <item.icon className="w-8 h-8 text-accent group-hover:text-white transition-colors" />
                                 </div>
                                 
@@ -170,10 +170,6 @@ export default function ContactPage() {
                         whileInView={{ opacity: 1, x: 0 }}
                         viewport={{ once: true }}
                     >
-                        <div className="inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-black tracking-[0.3em] uppercase mb-10 shadow-xl">
-                            <Globe className="w-4 h-4" />
-                            {lang === "ar" ? "نخدمك في كل مكان" : "Global Reach Core"}
-                        </div>
                         <h2 className="text-4xl md:text-6xl font-black text-text-primary mb-12 tracking-tighter leading-[0.95] uppercase">
                             {lang === "ar" ? "دعنا نبني " : "Let's build "}<br/>
                             <span className="text-accent">{lang === "ar" ? "مستقبلك الرقمي" : "your digital future"}</span>
@@ -190,7 +186,7 @@ export default function ContactPage() {
                                 { icon: MessageSquare, label: lang === 'ar' ? "تواصل عبر واتساب" : "WhatsApp Priority", val: "+201031620990", href: "https://wa.me/201031620990" }
                             ].map((action, idx) => (
                                 <Link key={idx} href={action.href} className="group/action block">
-                                    <div className="flex items-center gap-6 p-8 rounded-4xl bg-bg-primary border-2 border-border-color group-hover/action:border-accent transition-all duration-700 shadow-2xl">
+                                    <div className="flex items-center gap-6 p-8 rounded-4xl bg-bg-primary border-2 border-border-color group-hover/action:border-accent transition-all duration-700">
                                         <div className="w-14 h-14 rounded-2xl bg-accent/5 flex items-center justify-center text-accent group-hover/action:bg-accent group-hover/action:text-white transition-all duration-700">
                                             <action.icon className="w-6 h-6" />
                                         </div>
@@ -233,7 +229,7 @@ export default function ContactPage() {
                                             {isAr ? "سيتواصل معك فريقنا في أقرب وقت ممكن." : "Your data has been successfully transmitted. A consultant will reach out shortly."}
                                         </p>
                                     </div>
-                                    <Button onClick={() => setSent(false)} className="bg-accent text-white rounded-2xl px-12 py-8 font-black text-sm uppercase tracking-widest shadow-2xl">
+                                    <Button onClick={() => setSent(false)} className="bg-accent text-white rounded-2xl px-12 py-8 font-black text-sm uppercase tracking-widest">
                                         {isAr ? "إرسال رسالة أخرى" : "New Transmission"}
                                     </Button>
                                 </div>
@@ -282,9 +278,8 @@ export default function ContactPage() {
                                             />
                                         </div>
 
-                                        <Button disabled={submitting} type="submit" className="w-full bg-accent hover:bg-accent/90 text-white rounded-3xl py-10 text-sm font-black uppercase tracking-[0.4em] transition-all shadow-4xl shadow-accent/20 group disabled:opacity-50 active:scale-[0.98]">
+                                        <Button disabled={submitting} type="submit" className="w-full bg-accent hover:bg-accent/90 text-white rounded-3xl py-10 text-sm font-black uppercase tracking-[0.4em] transition-all shadow-4xl group disabled:opacity-50 active:scale-[0.98]">
                                             {submitting ? (isAr ? "جاري الإرسال..." : "Transmitting...") : (isAr ? "إرسال الرسالة" : "Blast Transmission")}
-                                            {!submitting && <Send className={`ms-4 w-6 h-6 transition-transform group-hover:translate-x-3 group-hover:-translate-y-3 ${isAr ? "rotate-180" : ""}`} />}
                                         </Button>
                                     </form>
                                 </>

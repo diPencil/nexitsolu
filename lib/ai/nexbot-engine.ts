@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
+import { serviceQuestion, serviceSuggestions } from "./nexbot-context";
 import {
     NEXBOT_INITIAL_SUGGESTIONS,
     intentAnswer,
@@ -106,7 +107,6 @@ const CACHE_CATEGORY = "nexbot-cache";
 const STATS_CATEGORY = "nexbot-stats";
 const QUESTION_MAX = 500;
 const ANSWER_MAX = 4000;
-const APPROVED_CACHE_TTL_MS = 60_000;
 const APPROVED_ID_PREFIX = "approved:";
 
 // ------------------------------------------------------------------
@@ -243,6 +243,8 @@ function intentSuggestions(
     intent: NexbotIntent,
     lang: NexbotLang
 ): { label: string; message: string }[] {
+    const related = serviceSuggestions(intent, lang);
+    if (related.length) return related;
     const own = suggestionList(intent.suggestions as unknown, lang);
     return own.length > 0 ? own : initialSuggestions(lang);
 }
@@ -303,7 +305,8 @@ function meetsThreshold(confidence: number): boolean {
 }
 
 // ------------------------------------------------------------------
-// Approved knowledge base, cached in memory for 60 seconds.
+// Read published answers from the shared database. Admin and chat
+// endpoints can run in different workers with separate module caches.
 // ------------------------------------------------------------------
 
 interface ApprovedEntry {
@@ -316,12 +319,6 @@ interface ApprovedEntry {
     lang: string;
     learningId: string;
     createdAt: Date;
-}
-
-let approvedCache: { at: number; entries: ApprovedEntry[] } | null = null;
-
-export function invalidateApprovedCache(): void {
-    approvedCache = null;
 }
 
 function toApprovedEntry(row: {
@@ -343,11 +340,7 @@ function toApprovedEntry(row: {
     };
 }
 
-async function loadApprovedEntries(): Promise<ApprovedEntry[]> {
-    const now = Date.now();
-    if (approvedCache && now - approvedCache.at < APPROVED_CACHE_TTL_MS) {
-        return approvedCache.entries;
-    }
+async function loadApprovedEntries(normalized: string): Promise<ApprovedEntry[]> {
     try {
         const rows = await prisma.activityLog.findMany({
             where: { category: KB_CATEGORY },
@@ -355,14 +348,22 @@ async function loadApprovedEntries(): Promise<ApprovedEntry[]> {
             take: 500,
             select: { id: true, createdAt: true, metadata: true },
         });
-        const entries = rows
+        // Keep exact answers reachable even beyond the similarity window.
+        if (rows.length === 500) {
+            const exact = await prisma.activityLog.findMany({
+                where: { category: KB_CATEGORY, resourceId: resourceKey(normalized) },
+                orderBy: { createdAt: "desc" },
+                select: { id: true, createdAt: true, metadata: true },
+            });
+            const known = new Set(rows.map(row => row.id));
+            rows.push(...exact.filter(row => !known.has(row.id)));
+        }
+        return rows
             .map(toApprovedEntry)
             .filter((entry) => entry.answerEn.trim() || entry.answerAr.trim());
-        approvedCache = { at: now, entries };
-        return entries;
     } catch (error) {
         console.error("[nexbot] loading approved entries failed:", error);
-        return approvedCache?.entries ?? [];
+        return [];
     }
 }
 
@@ -373,7 +374,7 @@ function approvedAnswer(entry: ApprovedEntry, lang: NexbotLang): string {
 }
 
 function approvedToIntent(entry: ApprovedEntry): NexbotIntent {
-    const keywords = cleanKeywords([entry.question, ...entry.keywords]);
+    const keywords = [entry.question, ...cleanKeywords(entry.keywords)];
     return {
         id: `${APPROVED_ID_PREFIX}${entry.id}`,
         keywords: { en: keywords, ar: keywords },
@@ -387,7 +388,7 @@ async function matchApproved(
     normalized: string,
     lang: NexbotLang
 ): Promise<NexbotLocalResult | null> {
-    const entries = await loadApprovedEntries();
+    const entries = await loadApprovedEntries(normalized);
     if (entries.length === 0) return null;
 
     const exact = entries.find(
@@ -702,8 +703,7 @@ async function dynamicAnswer(
 }
 
 // ------------------------------------------------------------------
-// Main entry point. Order: approved knowledge base, cached AI
-// answer, dynamic database answer, static intent match.
+// Approved knowledge and current local answers precede cached AI.
 // ------------------------------------------------------------------
 
 
@@ -727,7 +727,8 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null
 
 export async function answerLocally(
     message: string,
-    lang: NexbotLang
+    lang: NexbotLang,
+    previousQuestions: readonly string[] = []
 ): Promise<NexbotLocalResult | null> {
     const trimmed = message.trim();
     if (!trimmed) return null;
@@ -737,8 +738,16 @@ export async function answerLocally(
     const approved = await withTimeout(matchApproved(trimmed, normalized, lang), 2500);
     if (approved) return approved;
 
-    const cached = await withTimeout(matchCache(normalized, lang), 2500);
-    if (cached) return cached;
+    const scoped = serviceQuestion(trimmed, previousQuestions);
+    if (scoped) {
+        return {
+            response: answerForIntent(scoped, lang),
+            source: "local",
+            intentId: scoped.id,
+            confidence: 1,
+            suggestions: intentSuggestions(scoped, lang),
+        };
+    }
 
     const dynamic = await withTimeout(dynamicAnswer(normalized, lang), 3000);
     if (dynamic) return dynamic;
@@ -760,7 +769,7 @@ export async function answerLocally(
     } catch (error) {
         console.error("[nexbot] static intent matching failed:", error);
     }
-    return null;
+    return previousQuestions.length ? null : withTimeout(matchCache(normalized, lang), 2500);
 }
 
 // ------------------------------------------------------------------
@@ -811,8 +820,8 @@ export async function logLearningQuestion(
             if (metaString(meta, "normalized") !== normalized) continue;
             if (metaString(meta, "status") !== "pending") continue;
             const count = Math.max(1, Math.floor(metaNumber(meta, "count") || 1));
-            await prisma.activityLog.update({
-                where: { id: candidate.id },
+            await prisma.activityLog.updateMany({
+                where: { id: candidate.id, category: LEARNING_CATEGORY, metadata: { path: "$.status", equals: "pending" } },
                 data: {
                     metadata: {
                         question: metaString(meta, "question") || question,
@@ -1023,44 +1032,47 @@ export async function approveLearning(
         const keywords = cleanKeywords(input.keywords);
         const lang = metaString(meta, "lang") || "en";
 
-        await prisma.activityLog.create({
-            data: {
-                action: "approved",
-                category: KB_CATEGORY,
-                summary: "NexBot approved knowledge entry",
-                resourceType: "nexbot-kb",
-                resourceId: resourceKey(normalized),
-                metadata: {
-                    question,
-                    normalized,
-                    keywords,
-                    answerEn,
-                    answerAr,
-                    lang,
-                    learningId: row.id,
+        // Claim once, and publish only if the pending row is still current.
+        return await prisma.$transaction(async (tx): Promise<NexbotMutationResult> => {
+            const claim = await tx.activityLog.updateMany({
+                where: { id: row.id, category: LEARNING_CATEGORY, metadata: { path: "$.status", equals: "pending" } },
+                data: {
+                    metadata: {
+                        question,
+                        normalized,
+                        lang,
+                        intentId: metaString(meta, "intentId"),
+                        confidence: metaNumber(meta, "confidence"),
+                        source: metaString(meta, "source"),
+                        status: "approved",
+                        answerEn,
+                        answerAr,
+                        keywords,
+                        count: Math.max(1, Math.floor(metaNumber(meta, "count") || 1)),
+                    },
                 },
-            },
-        });
-        await prisma.activityLog.update({
-            where: { id: row.id },
-            data: {
-                metadata: {
-                    question,
-                    normalized,
-                    lang,
-                    intentId: metaString(meta, "intentId"),
-                    confidence: metaNumber(meta, "confidence"),
-                    source: metaString(meta, "source"),
-                    status: "approved",
-                    answerEn,
-                    answerAr,
-                    keywords,
-                    count: Math.max(1, Math.floor(metaNumber(meta, "count") || 1)),
+            });
+            if (!claim.count) return { ok: false, reason: "already-approved" };
+            await tx.activityLog.create({
+                data: {
+                    action: "approved",
+                    category: KB_CATEGORY,
+                    summary: "NexBot approved knowledge entry",
+                    resourceType: "nexbot-kb",
+                    resourceId: resourceKey(normalized),
+                    metadata: {
+                        question,
+                        normalized,
+                        keywords,
+                        answerEn,
+                        answerAr,
+                        lang,
+                        learningId: row.id,
+                    },
                 },
-            },
+            });
+            return { ok: true };
         });
-        invalidateApprovedCache();
-        return { ok: true };
     } catch (error) {
         console.error("[nexbot] approving learning entry failed:", error);
         return { ok: false, reason: "error" };
@@ -1077,8 +1089,8 @@ export async function dismissLearning(
         });
         if (!row) return { ok: false, reason: "not-found" };
         const meta = rowMeta(row.metadata);
-        await prisma.activityLog.update({
-            where: { id: row.id },
+        const dismissed = await prisma.activityLog.updateMany({
+            where: { id: row.id, category: LEARNING_CATEGORY, metadata: { path: "$.status", equals: "pending" } },
             data: {
                 metadata: {
                     question: metaString(meta, "question"),
@@ -1095,6 +1107,7 @@ export async function dismissLearning(
                 },
             },
         });
+        if (!dismissed.count) return { ok: false, reason: "already-approved" };
         return { ok: true };
     } catch (error) {
         console.error("[nexbot] dismissing learning entry failed:", error);
@@ -1112,7 +1125,6 @@ export async function deleteApproved(
         });
         if (!row) return { ok: false, reason: "not-found" };
         await prisma.activityLog.delete({ where: { id: row.id } });
-        invalidateApprovedCache();
         return { ok: true };
     } catch (error) {
         console.error("[nexbot] deleting approved entry failed:", error);

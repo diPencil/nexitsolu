@@ -43,15 +43,9 @@ export default function HostingEmailPage() {
 
             <PageSection title={t("services_pages.hosting.email_details.overview_title")} columns={2}>
                 <div className="flex flex-col justify-center">
-                    <p className="text-xl text-muted-foreground leading-relaxed mb-8">
+                    <p className="text-xl text-muted-foreground leading-relaxed mb-4">
                         {t("services_pages.hosting.email_details.overview_content")}
                     </p>
-                    <div className="flex items-center gap-4 text-[#0066FF]">
-                        <Inbox className="w-6 h-6" />
-                        <span className="font-bold tracking-tight uppercase">
-                            {t("services_pages.hosting.email_details.badge")}
-                        </span>
-                    </div>
                 </div>
                 <div className="relative aspect-video rounded-3xl overflow-hidden bg-secondary/50 border border-border flex items-center justify-center p-12">
                     <div className="w-full max-w-sm space-y-3">
@@ -86,12 +80,9 @@ export default function HostingEmailPage() {
                             whileInView={{ opacity: 1, y: 0 }}
                             transition={{ delay: i * 0.1 }}
                             whileHover={{ y: -5 }}
-                            className="p-8 rounded-3xl bg-secondary border border-border hover:border-[#0066FF]/50 transition-all group"
+                            className="p-5 md:p-6 rounded-3xl bg-secondary border border-border hover:border-[#0066FF]/50 transition-all group"
                         >
-                            <div className="w-12 h-12 rounded-xl bg-[#0066FF]/10 flex items-center justify-center text-[#0066FF] mb-6 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                <feature.icon className="w-6 h-6" />
-                            </div>
-                            <h3 className="text-xl font-bold mb-3 group-hover:text-[#0066FF] transition-colors">{feature.title}</h3>
+                            <h3 className="text-lg font-semibold mb-2 group-hover:text-[#0066FF] transition-colors">{feature.title}</h3>
                             <p className="text-muted-foreground text-sm leading-relaxed">{feature.desc}</p>
                         </motion.div>
                     ))}

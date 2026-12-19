@@ -1,0 +1,17 @@
+en loaded
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.waitForSelector: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('button[aria-expanded]:has(img[alt="SuperFeliz"])') to be visible
+
+    at [stdin]:8:172 {
+  log: [
+    `  - waiting for locator('button[aria-expanded]:has(img[alt="SuperFeliz"])') to be visible`
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.13.0

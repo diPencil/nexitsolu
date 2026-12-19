@@ -15,9 +15,11 @@ import {
     createPasswordResetToken,
     passwordResetLink,
 } from "@/lib/auth/password-reset";
+import { hasCorporateRegistration } from "@/lib/auth/password-changed";
 import { sendMail } from "@/lib/messaging/mail";
 import { prismaErrorCode } from "@/lib/shared/admin-api";
 import { listResponse, parsePagination } from "@/lib/shared/pagination";
+import { escapeHtml } from "@/lib/shared/document-totals";
 
 const stringOrNumber = (label: string) =>
     z
@@ -100,6 +102,18 @@ export async function POST(req: Request) {
             if (existing) {
                 const pending =
                     existing.status === PENDING_VERIFICATION_STATUS;
+                // Item 4: a self-registered company pending admin
+                // activation is not claimed through Forgot password.
+                if (pending && (await hasCorporateRegistration(existing.id))) {
+                    return NextResponse.json(
+                        {
+                            error: "This company account is pending activation by the NexIT team. You will be able to sign in and submit your request once it is activated.",
+                            errorAr: "حساب هذه الشركة بانتظار التفعيل من فريق NexIT. ستتمكن من تسجيل الدخول وتقديم طلبك بعد تفعيله.",
+                            code: "COMPANY_PENDING_ACTIVATION",
+                        },
+                        { status: 409 }
+                    );
+                }
                 return NextResponse.json(
                     {
                         error: pending
@@ -198,7 +212,7 @@ export async function POST(req: Request) {
                     const result = await sendMail(
                         data.email,
                         "Verify your NexIT account - NexIT Solutions",
-                        `<div style="font-family: sans-serif; padding: 20px; color: #333;"><h2 style="color: #0066FF;">NexIT Solutions</h2><p>We received your Managed IT request for ${data.companyName}. To activate your account and follow your request, set a password:</p><p><a href="${link}" style="color: #0066FF; font-weight: bold;">Activate my account</a></p><p>This link expires in 7 days and works once only. If you did not submit this request, ignore this email.</p></div>`
+                        `<div style="font-family: sans-serif; padding: 20px; color: #333;"><h2 style="color: #0066FF;">NexIT Solutions</h2><p>We received your Managed IT request for ${escapeHtml(data.companyName)}. To activate your account and follow your request, set a password:</p><p><a href="${link}" style="color: #0066FF; font-weight: bold;">Activate my account</a></p><p>This link expires in 7 days and works once only. If you did not submit this request, ignore this email.</p></div>`
                     );
                     if (!result.success) {
                         console.error("Managed IT claim email failed to send.");

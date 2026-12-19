@@ -146,6 +146,7 @@ function preparedKeywords(intent: NexbotIntent): PreparedKeyword[] {
  */
 let tokenIndex: Map<string, number[]> | null = null
 let prefixIndex: Map<string, string[]> | null = null
+const exactIndex = new Map<string, NexbotIntent>()
 
 function buildIndexes(): void {
     tokenIndex = new Map()
@@ -153,6 +154,7 @@ function buildIndexes(): void {
     NEXBOT_INTENTS.forEach((intent, index) => {
         const seen = new Set<string>()
         for (const keyword of preparedKeywords(intent)) {
+            if (!exactIndex.has(keyword.phrase)) exactIndex.set(keyword.phrase, intent)
             for (const token of keyword.tokens) {
                 if (seen.has(token)) continue
                 seen.add(token)
@@ -232,6 +234,30 @@ function scoreIntent(
     return best + Math.min(extraHits, 5) * 0.12
 }
 
+const filler = new Set(normalizeText(
+    "how what can could do does is are you i we to for the a an my your me please " +
+    "هل انا عايز محتاج لو سمحت ممكن عندكم عندي ايه ازاي طب طيب عن في من علي"
+).split(" "))
+const genericTerms = new Set(normalizeText(
+    "price cost quotation service support pricing سعر اسعار بكام خدمه خدمات دعم تكلفه عرض"
+).split(" "))
+
+// A lone shared word such as "price" must not override an unrelated FAQ.
+// An admin can supply a complete alias or multiple independent keywords.
+function approvedEvidence(intent: NexbotIntent, message: string, tokens: Set<string>): number {
+    const hits = new Set<string>()
+    for (const { phrase, tokens: words } of preparedKeywords(intent)) {
+        const meaningful = words.filter(word => !filler.has(word))
+        if (!meaningful.length || !meaningful.every(word => tokens.has(word))) continue
+        if (phrase === message && meaningful.some(word => !genericTerms.has(word))) {
+            return Number.POSITIVE_INFINITY
+        }
+        for (const word of meaningful) hits.add(word)
+    }
+    if (![...hits].some(word => !genericTerms.has(word))) return 0
+    return hits.size >= 2 && hits.size * 2 >= tokens.size ? hits.size : 0
+}
+
 /**
  * Match a user message to the best intent, or null when nothing is
  * confident enough. Extra intents (for example admin approved
@@ -245,12 +271,28 @@ export function matchIntent(
     const normalizedMessage = normalizeText(message)
     if (!normalizedMessage) return null
     const messageTokens = normalizedMessage.split(" ")
+    if (!tokenIndex) buildIndexes()
+    const exact = exactIndex.get(normalizedMessage)
+    if (exact && extraIntents.length === 0) {
+        const score = 3 + messageTokens.length
+        return { intent: exact, confidence: score / (score + 2.2), score }
+    }
 
     let best: { intent: NexbotIntent; score: number } | null = null
     let secondScore = 0
     const candidates = candidateIndexes(messageTokens)
+    const significant = new Set(messageTokens.filter(token => !filler.has(token)))
+    const approved = extraIntents.map(intent => ({
+        intent, evidence: approvedEvidence(intent, normalizedMessage, significant),
+    })).filter(candidate => candidate.evidence > 0)
+        .sort((a, b) => b.evidence - a.evidence)
+    // If two approved entries claim the same alias, defer to the catalog.
+    const winner = approved[0]?.evidence > (approved[1]?.evidence ?? 0) ? approved[0] : null
+    if (winner && winner.evidence === Number.POSITIVE_INFINITY) {
+        return { intent: winner.intent, score: 3 + messageTokens.length, confidence: 1 }
+    }
     const ordered: { intent: NexbotIntent; bonus: number }[] = [
-        ...extraIntents.map((intent) => ({ intent, bonus: 0.5 })),
+        ...(winner ? [{ intent: winner.intent, bonus: 0.5 }] : []),
         ...NEXBOT_INTENTS.flatMap((intent, index) =>
             candidates.has(index) ? [{ intent, bonus: 0 }] : []
         ),

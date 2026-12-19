@@ -14,7 +14,7 @@ import { NativeSelect } from "@/components/ui/forms/native-select"
 import { statusLabel } from "@/lib/shared/admin-labels"
 
 export default function AdminOrders() {
-    const { lang } = useLanguage()
+    const { lang, t } = useLanguage()
     const [orders, setOrders] = useState<any[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [filter, setFilter] = useState("ALL")
@@ -26,6 +26,8 @@ export default function AdminOrders() {
     const [allCount, setAllCount] = useState(0)
     const [selectedOrder, setSelectedOrder] = useState<any>(null)
     const [confirmStatus, setConfirmStatus] = useState<{ isOpen: boolean, id: string | null, status: string }>({ isOpen: false, id: null, status: "" })
+    const [pendingVerificationCount, setPendingVerificationCount] = useState(0)
+    const [confirmPayment, setConfirmPayment] = useState<{ isOpen: boolean, id: string | null, action: string }>({ isOpen: false, id: null, action: "" })
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -41,7 +43,8 @@ export default function AdminOrders() {
                 page: String(page),
                 pageSize: "20",
             })
-            if (filter !== "ALL") params.set("status", filter)
+            if (filter === "PENDING_VERIFICATION") params.set("payment", filter)
+            else if (filter !== "ALL") params.set("status", filter)
             if (search.trim()) params.set("search", search.trim())
             const result = await adminFetch<PaginatedList<any>>(
                 `/api/admin/orders?${params.toString()}`
@@ -57,9 +60,10 @@ export default function AdminOrders() {
             setTotal(result.data.total ?? 0)
             setTotalPages(result.data.totalPages ?? 1)
             const summary = result.data.summary as
-                | { countsByStatus?: Record<string, number>; allCount?: number }
+                | { countsByStatus?: Record<string, number>; allCount?: number; pendingVerificationCount?: number }
                 | undefined
             setCountsByStatus(summary?.countsByStatus ?? {})
+            setPendingVerificationCount(summary?.pendingVerificationCount ?? 0)
             setAllCount(summary?.allCount ?? result.data.total ?? 0)
         } finally {
             setIsLoading(false)
@@ -83,7 +87,7 @@ export default function AdminOrders() {
         CANCELLED: { ar: 'ملغى', en: 'Cancelled' },
     }
 
-    const statusFilters = ['ALL', 'PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']
+    const statusFilters = ['ALL', 'PENDING_VERIFICATION', 'PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']
     // Mirrors lib/shared/status-transitions.ts (order table). The server
     // enforces the same table; the UI simply does not offer illegal jumps.
     const nextStatuses: Record<string, string[]> = {
@@ -132,8 +136,10 @@ export default function AdminOrders() {
                                 : 'bg-secondary text-muted-foreground hover:text-foreground border border-border'
                             }`}
                     >
-                        {statusLabels[s]?.[lang] || s}
-                        {s !== 'ALL' && (
+                        {s === 'PENDING_VERIFICATION' ? t("common.payment_pending_verification") : statusLabels[s]?.[lang] || s}
+                        {s === 'PENDING_VERIFICATION' ? (
+                            <span className="ms-1.5 opacity-60">({pendingVerificationCount})</span>
+                        ) : s !== 'ALL' && (
                             <span className="ms-1.5 opacity-60">({countsByStatus[s] ?? 0})</span>
                         )}
                     </Button>
@@ -190,9 +196,21 @@ export default function AdminOrders() {
                                              <span className="text-sm font-bold">{order.total} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className={`text-[10px] px-2.5 py-1 rounded-md border font-bold ${statusColors[order.status] || statusColors.PENDING}`}>
-                                                {statusLabels[order.status]?.[lang] || order.status}
-                                            </span>
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className={`text-[10px] px-2.5 py-1 rounded-md border font-bold ${statusColors[order.status] || statusColors.PENDING}`}>
+                                                    {statusLabels[order.status]?.[lang] || order.status}
+                                                </span>
+                                                {order.paymentStatus === 'PENDING_VERIFICATION' && (
+                                                    <span className="text-[10px] px-2.5 py-1 rounded-md border font-bold bg-amber-500/10 text-amber-500 border-amber-500/30">
+                                                        {t("common.payment_pending_verification")}
+                                                    </span>
+                                                )}
+                                                {order.paymentStatus === 'PAID' && (
+                                                    <span className="text-[10px] px-2.5 py-1 rounded-md border font-bold bg-emerald-500/10 text-emerald-500 border-emerald-500/20">
+                                                        {t("common.status_paid")}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </td>
                                         <td className="px-6 py-4">
                                             <span className="text-xs text-muted-foreground">{new Date(order.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
@@ -303,6 +321,34 @@ export default function AdminOrders() {
                                 <span className="text-sm text-muted-foreground">{lang === 'ar' ? 'المدفوع إلكترونياً' : 'Paid Amount'}</span>
                                  <span className="text-sm font-bold text-emerald-500">{selectedOrder.paidAmount ?? 0} {lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                             </div>
+                            <div className="flex justify-between items-center">
+                                <span className="text-sm text-muted-foreground">{t("common.payment_status")}</span>
+                                <span className={`text-[10px] px-2.5 py-1 rounded-md border font-bold ${selectedOrder.paymentStatus === 'PENDING_VERIFICATION' ? 'bg-amber-500/10 text-amber-500 border-amber-500/30' : selectedOrder.paymentStatus === 'PAID' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-white/5 text-muted-foreground border-border'}`}>
+                                    {selectedOrder.paymentStatus === 'PENDING_VERIFICATION'
+                                        ? t("common.payment_pending_verification")
+                                        : selectedOrder.paymentStatus === 'PAID'
+                                          ? t("common.status_paid")
+                                          : t("common.payment_unpaid")}
+                                </span>
+                            </div>
+                            {selectedOrder.paymentStatus === 'PENDING_VERIFICATION' && (
+                                <div className="flex gap-2 pt-1">
+                                    <Button
+                                        variant="bare"
+                                        onClick={() => setConfirmPayment({ isOpen: true, id: selectedOrder.id, action: "VERIFY_PAYMENT" })}
+                                        className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition-all"
+                                    >
+                                        {t("common.payment_verify")}
+                                    </Button>
+                                    <Button
+                                        variant="bare"
+                                        onClick={() => setConfirmPayment({ isOpen: true, id: selectedOrder.id, action: "REJECT_PAYMENT" })}
+                                        className="flex-1 h-10 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/30 text-sm font-bold transition-all"
+                                    >
+                                        {t("common.payment_reject")}
+                                    </Button>
+                                </div>
+                            )}
                             <div className="border-t border-border pt-4">
                                 <p className="text-xs text-muted-foreground font-bold mb-3 uppercase">{lang === 'ar' ? 'المنتجات' : 'Items'}</p>
                                 {selectedOrder.items?.map((item: any) => (
@@ -349,6 +395,33 @@ export default function AdminOrders() {
                 confirmText={lang === 'ar' ? 'تأكيد' : 'Confirm'}
                 cancelText={lang === 'ar' ? 'إلغاء' : 'Cancel'}
                 danger={confirmStatus.status === 'CANCELLED'}
+            />
+            <ConfirmDialog
+                isOpen={confirmPayment.isOpen}
+                onConfirm={async () => {
+                    if (!confirmPayment.id) return
+                    const result = await adminFetch<any>('/api/admin/orders', {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: confirmPayment.id, action: confirmPayment.action })
+                    })
+                    if (!result.ok) {
+                        toastAdminError(result.error, lang === 'ar' ? "فشل تنفيذ إجراء الدفع" : "Payment action failed")
+                        return
+                    }
+                    if (selectedOrder && selectedOrder.id === confirmPayment.id && result.data) {
+                        setSelectedOrder(result.data)
+                    }
+                    fetchOrders()
+                    toast.success(confirmPayment.action === 'VERIFY_PAYMENT' ? t("common.payment_verified") : t("common.payment_rejected"))
+                    setConfirmPayment({ isOpen: false, id: null, action: "" })
+                }}
+                onCancel={() => setConfirmPayment({ isOpen: false, id: null, action: "" })}
+                title={confirmPayment.action === 'VERIFY_PAYMENT' ? t("common.payment_verify") : t("common.payment_reject")}
+                message={confirmPayment.action === 'VERIFY_PAYMENT' ? t("common.payment_verify_confirm") : t("common.payment_reject_confirm")}
+                confirmText={lang === 'ar' ? 'تأكيد' : 'Confirm'}
+                cancelText={lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                danger={confirmPayment.action === 'REJECT_PAYMENT'}
             />
         </div>
     )

@@ -16,6 +16,11 @@ import {
     maxOpenUnpaidOrders,
 } from "@/lib/shared/order-stock";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
+import {
+    isTransferPaymentMethod,
+    notesWithPendingVerification,
+    withOrderPaymentStatus,
+} from "@/lib/shared/order-payment";
 import { listResponse, parsePagination } from "@/lib/shared/pagination";
 
 const DEPOSIT_PERCENT = 30;
@@ -88,7 +93,11 @@ export async function GET(req: Request) {
             prisma.order.count({ where }),
         ]);
 
-        return listResponse(orders, total, pagination.params);
+        return listResponse(
+            orders.map(withOrderPaymentStatus),
+            total,
+            pagination.params
+        );
     } catch (error) {
         return new NextResponse("Internal Server Error", { status: 500 });
     }
@@ -246,13 +255,16 @@ export async function POST(req: Request) {
         }
 
         const depositPart = round2((serverTotal * DEPOSIT_PERCENT) / 100);
-        // Phase 1: cash on delivery collects nothing at order time, so
-        // the stored paidAmount is honestly 0 until delivery. The
-        // browser still sends the full amount as the amount due on
-        // delivery; that claim is validated, not stored as collected.
-        const isCod = method === "CASH_ON_DELIVERY";
+        // Nothing is collected at order time. Cash on delivery is
+        // collected at delivery; a wallet/InstaPay transfer is only
+        // a claim until an admin verifies the reference, so the
+        // order is created PENDING_VERIFICATION with paidAmount 0
+        // and collected revenue excludes it. The browser still
+        // sends the amount due or claimed as transferred; that
+        // claim is validated, not stored as collected.
+        const isTransfer = isTransferPaymentMethod(method);
         const claimedPaid = pType === "FULL" ? serverTotal : depositPart;
-        const expectedPaid = isCod ? 0 : claimedPaid;
+        const storedPaidAmount = 0;
 
         if (!nearlyEqual(Number(paidAmount ?? 0), claimedPaid)) {
             return NextResponse.json(
@@ -308,7 +320,9 @@ export async function POST(req: Request) {
                     user: { select: { name: true, email: true } },
                 },
             });
-            if (existingOrder) return NextResponse.json(existingOrder);
+            if (existingOrder) {
+                return NextResponse.json(withOrderPaymentStatus(existingOrder));
+            }
         }
         // A wallet or InstaPay transaction reference can pay for one
         // order only; reusing it is rejected, not double-counted.
@@ -364,14 +378,16 @@ export async function POST(req: Request) {
                             );
                         }
                     }
-                    if (expectedPaid <= 0) {
-                        const openUnpaid = await countOpenUnpaidOrders(
-                            userId,
-                            tx
-                        );
-                        if (openUnpaid >= maxOpenUnpaidOrders()) {
-                            throw new Error("OPEN_UNPAID_CAP");
-                        }
+                    // Every new order starts unpaid (cash on
+                    // delivery, or a transfer awaiting
+                    // verification), so the open-unpaid cap
+                    // applies to all of them.
+                    const openUnpaid = await countOpenUnpaidOrders(
+                        userId,
+                        tx
+                    );
+                    if (openUnpaid >= maxOpenUnpaidOrders()) {
+                        throw new Error("OPEN_UNPAID_CAP");
                     }
                     for (const line of validatedLines) {
                         const upd = await tx.product.updateMany({
@@ -394,7 +410,7 @@ export async function POST(req: Request) {
                             userId,
                             total: serverTotal,
                             orderNumber,
-                            paidAmount: expectedPaid,
+                            paidAmount: storedPaidAmount,
                             paymentMethod: method,
                             paymentType: pType,
                             senderPhone: trimmedSender,
@@ -403,7 +419,13 @@ export async function POST(req: Request) {
                             shippingPhone: shippingPhone.trim(),
                             shippingAddress: shippingAddress.trim(),
                             shippingCity: shippingCity.trim(),
-                            notes: key ? checkoutKeyMarker(key) : null,
+                            notes: isTransfer
+                                ? notesWithPendingVerification(
+                                      key ? checkoutKeyMarker(key) : null
+                                  )
+                                : key
+                                  ? checkoutKeyMarker(key)
+                                  : null,
                             status: "PENDING",
                             items: {
                                 create: validatedLines.map((line) => ({
@@ -431,7 +453,11 @@ export async function POST(req: Request) {
                             user: { select: { name: true, email: true } },
                         },
                     });
-                    if (existingOrder) return NextResponse.json(existingOrder);
+                    if (existingOrder) {
+                        return NextResponse.json(
+                            withOrderPaymentStatus(existingOrder)
+                        );
+                    }
                     throw error;
                 }
                 if (message.startsWith("TX_REF_USED:")) {
@@ -477,8 +503,12 @@ export async function POST(req: Request) {
         await notifyAdmins(
             "طلب جديد",
             "New Order",
-            `طلب جديد ${order.orderNumber} من ${order.user.name || order.user.email} - ${serverTotal} EGP`,
-            `New order ${order.orderNumber} from ${order.user.name || order.user.email} - ${serverTotal} EGP`,
+            isTransfer
+                ? `طلب جديد ${order.orderNumber} من ${order.user.name || order.user.email} - ${serverTotal} EGP - الدفع بانتظار التحقق`
+                : `طلب جديد ${order.orderNumber} من ${order.user.name || order.user.email} - ${serverTotal} EGP`,
+            isTransfer
+                ? `New order ${order.orderNumber} from ${order.user.name || order.user.email} - ${serverTotal} EGP - payment awaiting verification`
+                : `New order ${order.orderNumber} from ${order.user.name || order.user.email} - ${serverTotal} EGP`,
             "ORDER"
         );
 
@@ -490,7 +520,7 @@ export async function POST(req: Request) {
             req,
         });
 
-        return NextResponse.json(order);
+        return NextResponse.json(withOrderPaymentStatus(order));
     } catch (error: unknown) {
         console.error(error);
         if (error instanceof Error && error.message === "STOCK_CONFLICT") {

@@ -59,13 +59,13 @@ export default function CaseStudyClient({ caseStudy, relatedCaseStudies }: CaseS
                             initial={{ opacity: 0, scale: 0.9, x: isAr ? -20 : 20 }}
                             animate={{ opacity: 1, scale: 1, x: 0 }}
                             transition={{ duration: 0.8 }}
-                            className="relative aspect-video rounded-4xl overflow-hidden border border-border shadow-2xl order-2"
+                            className="relative aspect-video rounded-4xl overflow-hidden border border-border order-2"
                         >
                             <Image
                                 src={caseStudy.image}
                                 alt={isAr ? caseStudy.title_ar : caseStudy.title_en}
                                 fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                                className="object-cover"
+ className="object-cover"
                                 priority
                             />
                             <div className="absolute inset-0 bg-linear-to-t from-background/40 via-transparent to-transparent" />
@@ -87,9 +87,6 @@ export default function CaseStudyClient({ caseStudy, relatedCaseStudies }: CaseS
                                 animate={{ opacity: 1, x: 0 }}
                                 className="space-y-6"
                             >
-                                <span className="px-4 py-1.5 rounded-full bg-[#0066FF]/10 text-[#0066FF] text-xs font-black uppercase tracking-widest border border-[#0066FF]/20 w-fit block">
-                                    {caseStudy.cat}
-                                </span>
                                 <h1 className="text-3xl md:text-4xl xl:text-5xl font-black leading-[1.2]">
                                     {isAr ? caseStudy.title_ar : caseStudy.title_en}
                                 </h1>
@@ -97,7 +94,7 @@ export default function CaseStudyClient({ caseStudy, relatedCaseStudies }: CaseS
                                 <div className="flex flex-wrap items-center gap-6 pt-6 border-t border-border">
                                     <div className="flex items-center gap-3">
                                         <div className="relative w-12 h-12 rounded-xl bg-white dark:bg-card p-1 flex items-center justify-center border border-border">
-                                            <Image src={caseStudy.logo} alt={caseStudy.partner} fill sizes="48px" className="object-contain p-1" />
+ <Image src={caseStudy.logo} alt={caseStudy.partner} fill sizes="48px"className="object-contain p-1"/>
                                         </div>
                                         <div className="flex flex-col">
                                             <span className="text-[10px] text-muted-foreground uppercase font-black">{isAr ? "الشريك" : "Partner"}</span>
@@ -132,7 +129,7 @@ export default function CaseStudyClient({ caseStudy, relatedCaseStudies }: CaseS
                                     initial={{ opacity: 0, y: 20 }}
                                     whileInView={{ opacity: 1, y: 0 }}
                                     viewport={{ once: true }}
-                                    className="p-8 rounded-4xl bg-card border border-border space-y-6 shadow-2xl relative overflow-hidden group"
+                                    className="p-8 rounded-4xl bg-card border border-border space-y-6 relative overflow-hidden group"
                                 >
                                     <div className="absolute top-0 right-0 w-32 h-32 bg-[#0066FF]/5 rounded-full blur-3xl group-hover:bg-[#0066FF]/10 transition-colors" />
                                     <h4 className="text-xl font-bold flex items-center gap-3 relative">
@@ -265,14 +262,14 @@ export default function CaseStudyClient({ caseStudy, relatedCaseStudies }: CaseS
                             <Link
                                 key={i}
                                 href={`/resources/case-studies/${rel.slug}`}
-                                className="group flex flex-col rounded-4xl bg-card border border-border hover:border-[#0066FF]/30 transition-all overflow-hidden shadow-2xl"
+                                className="group flex flex-col rounded-4xl bg-card border border-border hover:border-[#0066FF]/30 transition-all overflow-hidden"
                             >
                                 <div className="aspect-video relative overflow-hidden bg-card group/card">
                                     <Image
                                         src={rel.logo}
                                         alt={rel.partner}
                                         fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                                        className="object-cover opacity-60 grayscale group-hover/card:grayscale-0 group-hover/card:opacity-100 group-hover/card:scale-110 transition-all duration-700"
+ className="object-cover group-hover/card:scale-110 transition-all duration-700"
                                     />
                                     <div className={`absolute top-4 ${isAr ? "right-4" : "left-4"}`}>
                                         <span className="px-3 py-1 bg-primary rounded-full text-[9px] font-black text-primary-foreground uppercase tracking-widest shadow-lg">

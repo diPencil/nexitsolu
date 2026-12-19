@@ -1,0 +1,54 @@
+service-digital-graphic-design=تصميم الجرافيك والهوية البصرية
+service-digital-social-media=إدارة وسائل التواصل الاجتماعي
+service-digital-ux-ui=تصميم تجربة وواجهة المستخدم (UX-UI Pilot)
+service-digital-design=تصميم واجهات وتجربة المستخدم
+service-digital-video=إنتاج الفيديو الاحترافي
+service-digital-motion=الموشن جرافيك والتحريك ثلاثي الأبعاد
+service-digital-marketing=استراتيجية التسويق الرقمي
+service-hardware-servers=تجهيز السيرفرات والمحطات
+service-hardware-networks=تجهيزات الشبكات والكابلات
+service-hardware-maintenance=عقود الصيانة والدعم الفني
+service-hardware-cctv=كاميرات المراقبة وأنظمة الأمن
+service-hardware-field_support=الدعم الفني الميداني (Field Tech)
+service-hardware-workstations=أجهزة الحواسيب واللابتوبات
+service-hosting-vps-buying=شراء الدومين والاستضافة
+service-hosting-vps-vps=خوادم الـ VPS الخاصة
+service-hosting-vps-cloud=حلول الاستضافة السحابية
+service-hosting-vps-email=إيميلات الشركات الرسمية
+service-hosting-vps-migration=نقل المواقع والإيميلات
+service-hosting-vps-dedicated=الخوادم الكاملة المخصصة
+service-it-accelerators-automation=أتمتة العمليات والذكاء الاصطناعي
+service-it-accelerators-analytics=تحليلات البيانات والرؤى
+service-it-accelerators-business_intelligence=ذكاء الأعمال (BI)
+service-it-accelerators-consulting=الاستشارات التقنية (IT Consulting)
+service-it-accelerators-managed_it=الخدمات التقنية المُدارة (Managed IT)
+service-it-accelerators-cloud_transformation=التحول السحابي الشامل
+service-software-erp=أنظمة إدارة الموارد المؤسسية (ERP Systems)
+service-software-crm=إدارة علاقات العملاء (CRM) والولاء
+service-software-automation=أتمتة العمليات الإدارية (Business Process Automation)
+service-software-custom=تطوير التطبيقات والمنصات المخصصة
+service-software-hrm=إدارة الموارد البشرية (HRM)
+service-software-bms=نظام إدارة الأعمال (BMS)
+greeting how-are-you what-can-you-do thanks goodbye who-are-you company-about contact whatsapp email phone location services-list order-service quotation-request price-general consultation hosting-plans subscription-what subscription-renew subscription-cancel invoice quotation-doc payment-methods store store-order delivery-shipping track-order account-register account-login password support-ticket managed-it-how pencil-studio partners industries tools-api tools-cms tools-payment-gateway privacy terms careers complaint human-agent working-hours arabic-support x-greeting-hello x-greeting-morning-evening x-smalltalk-how-are-you x-smalltalk-thanks-goodbye x-identity-who-are-you x-identity-company-about x-hours-working x-location-cairo x-contact-phone-email x-identity-partners x-pricing-services-general x-pricing-product-price x-payment-methods-store x-payment-ewallet x-payment-instapay x-payment-cod x-pricing-discounts x-pricing-vat-tax x-pricing-installments x-quotation-how-to-request x-quotation-validity x-pricing-deposit-advance x-pricing-free-consultation x-quotation-pdf x-pricing-bulk-corporate x-ordering-how-to-order-store x-ordering-service-process x-account-register x-account-login x-account-forgot-password x-ordering-guest-checkout x-ordering-track-order x-ordering-cancel-order x-ordering-change-order x-account-profile-update x-subscription-manual-renewal x-subscription-expiry-enforced x-account-orders-invoices x-quotation-track-status x-account-login-problem x-store-browse-categories x-delivery-shipping-fees x-delivery-time x-delivery-areas x-returns-14-days x-warranty-certified-original x-warranty-claim x-store-stock-availability x-store-out-of-stock x-product-advice-laptop x-product-advice-office-hardware x-services-digital x-services-hosting-vps x-services-managed-it-software x-product-advice-compare-specs x-complaint-general x-complaint-delayed-order x-complaint-wrong-damaged x-escalation-manager x-human-agent x-urgent-it-down x-urgent-order-needed x-complaint-refund x-complaint-service-quality x-feedback-suggestion x-sub-renew-manual x-sub-expired-access x-vps-upgrade-plan x-hosting-downgrade-plan x-domain-register-transfer x-domain-renewal-expiry x-business-email-setup x-email-mailbox-storage-users x-backup-schedule-restore x-backup-retention-testing x-ssl-certificate-https x-server-security-firewall x-website-migration-to-nexit x-email-migration-mailboxes x-vps-vs-shared-hosting x-vps-managed-included x-hosting-slow-performance x-domain-dns-records x-managed-it-sla-meaning x-support-ticket-open x-support-response-time x-support-onsite-visit x-support-remote-how x-managed-it-small-business x-it-helpdesk-employees x-managed-it-monitoring-maintenance x-support-emergency-hours x-managed-it-assessment-quotation x-software-erp-system x-software-crm-system x-software-pos-system x-software-mobile-app x-software-web-application x-software-ecommerce-store x-software-api-integration x-software-integrate-existing x-software-maintenance-updates x-software-legacy-modernize x-software-inventory-system x-software-cost-quotation x-digital-seo-service x-digital-social-media x-digital-branding-identity x-digital-video-production x-digital-marketing-plan-ads x-digital-content-ar-en x-digital-landing-page-campaign x-digital-marketing-reports x-hardware-buy-store-payment x-network-office-setup x-cctv-camera-installation x-hardware-server-supply x-hardware-repair-maintenance x-hardware-warranty-aftersales x-company-who-nexit-cairo x-company-portfolio-work x-company-why-choose-nexit x-company-remote-egypt-clients x-company-partner-pencil-studio x-company-free-consultation x-objection-freelancer-cheaper x-objection-cheaper-quote-elsewhere x-objection-guarantee-results x-objection-nda-confidentiality x-objection-contract-terms x-objection-code-ownership x-objection-source-files-delivery x-objection-payment-terms-installments x-objection-revisions-not-satisfied x-objection-vendor-lockin-exit x-why-choose-us x-delivery-timing-general x-generic-timeline x-generic-after-delivery category-digital category-hardware category-hosting-vps category-it-accelerators category-software category-managed-it
+عايز اعمل موقع لشركتي service-software-custom
+محتاج ابلكيشن توصيل delivery-shipping
+أنا عندي محل وعايز أبيع أونلاين undefined
+عايز سيستم ينظم المخزن والفواتير undefined
+محتاج برنامج لمتابعة العملاء undefined
+عايز اعمل متجر الكتروني بكام store
+هياخد وقت اد ايه undefined
+طب والسعر؟ undefined
+بكام الويب سايت price-general
+عايز انقل موقعي من استضافة تانية service-hosting-vps-migration
+محتاج أعمل app اندرويد وايفون service-software-custom
+I need a booking website service-software-custom
+how much for a mobile app service-software-custom
+my website is slow service-software-custom
+هل بتربطوا المتجر ببوابة دفع store
+الموقع بتاعي واقع service-software-custom
+عايز ايميل باسم شركتي service-hosting-vps-email
+الفرق بين ERP و CRM service-software-erp
+عايز اربط الفروع ببعض undefined
+عايز اعمل backup لبيانات الشركة undefined
+عايز احجز استشاره consultation
+بتعملوا مواقع بالعربي والانجليزي arabic-support

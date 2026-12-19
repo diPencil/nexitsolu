@@ -22,6 +22,7 @@ export default function AdminCompanies() {
     const [companies, setCompanies] = useState<any[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [search, setSearch] = useState("")
+    const [statusFilter, setStatusFilter] = useState("")
     const [page, setPage] = useState(1)
     const [total, setTotal] = useState(0)
     const [totalPages, setTotalPages] = useState(1)
@@ -73,7 +74,7 @@ export default function AdminCompanies() {
         }, 300)
         return () => clearTimeout(timer)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, search])
+    }, [page, search, statusFilter])
 
     useEffect(() => {
         if (editingUser) {
@@ -113,6 +114,7 @@ export default function AdminCompanies() {
                 pageSize: "20",
             })
             if (search.trim()) params.set("search", search.trim())
+            if (statusFilter) params.set("status", statusFilter)
             const result = await adminFetch<PaginatedList<any>>(
                 `/api/admin/customers?${params.toString()}`
             )
@@ -201,7 +203,7 @@ export default function AdminCompanies() {
                 return
             }
             {
-                toast.success(newStatus === 'BLOCKED' ? (lang === 'ar' ? "تم حظر الشركة" : "Company blocked") : (lang === 'ar' ? "تم إلغاء الحظر" : "Company unblocked"))
+                toast.success(newStatus === 'BLOCKED' ? t('admin.companies.blocked_done') : currentStatus === 'PENDING_VERIFICATION' ? t('admin.companies.activated') : t('admin.companies.unblocked_done'))
                 fetchCompanies()
                 setConfirmBlock({ isOpen: false, id: null, name: null, currentStatus: null })
             }
@@ -271,6 +273,21 @@ export default function AdminCompanies() {
                 </div>
             </div>
 
+            {/* Status filter (item 4): pending companies awaiting activation */}
+            <div className="flex flex-col sm:flex-row gap-4 -mt-4">
+                <NativeSelect
+                    aria-label={t('admin.companies.status_filter')}
+                    value={statusFilter}
+                    onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }}
+                    className="bg-card border border-border rounded-2xl py-4 px-5 text-sm focus:border-[#0066FF] outline-none transition-all cursor-pointer sm:w-64"
+                >
+                    <option value="">{t('admin.companies.status_all')}</option>
+                    <option value="PENDING_VERIFICATION">{t('admin.companies.status_pending')}</option>
+                    <option value="ACTIVE">{t('admin.companies.status_active')}</option>
+                    <option value="BLOCKED">{t('admin.companies.status_blocked')}</option>
+                </NativeSelect>
+            </div>
+
             {/* Companies Grid */}
             {isLoading ? (
                 <div className="py-32 text-center">
@@ -290,11 +307,17 @@ export default function AdminCompanies() {
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ delay: i * 0.02 }}
-                            className={`p-6 rounded-[2.5rem] bg-background border transition-all group relative overflow-hidden shadow-none ${company.status === 'BLOCKED' ? 'border-red-500/50 grayscale-[0.8]' : 'border-border hover:border-[#0066FF]/50'}`}
+                            className={`p-6 rounded-[2.5rem] bg-background border transition-all group relative overflow-hidden shadow-none ${company.status === 'BLOCKED' ? 'border-red-500/50 grayscale-[0.8]' : company.status === 'PENDING_VERIFICATION' ? 'border-amber-500/50' : 'border-border hover:border-[#0066FF]/50'}`}
                         >
                             <div className={`absolute -top-20 w-64 h-64 blur-[100px] rounded-full pointer-events-none transition-all ${lang === 'ar' ? '-left-20' : '-right-20'} ${company.status === 'BLOCKED' ? 'bg-red-500/20' : 'bg-[#0066FF]/20 group-hover:bg-[#0066FF]/40'}`} />
                             <div className={`absolute -bottom-20 w-48 h-48 bg-purple-500/10 blur-[80px] rounded-full pointer-events-none group-hover:bg-purple-500/20 transition-all ${lang === 'ar' ? '-right-20' : '-left-20'}`} />
 
+                            {company.status === 'PENDING_VERIFICATION' && (
+                                <div className="absolute top-0 left-0 right-0 py-1 bg-amber-500/10 border-b border-amber-500/20 z-40 flex justify-center items-center gap-1.5 backdrop-blur-md">
+                                    <ShieldCheck className="w-2.5 h-2.5 text-amber-500" />
+                                    <span className="text-[8px] font-black uppercase tracking-widest text-amber-500">{t('admin.companies.pending_badge')}</span>
+                                </div>
+                            )}
                             {company.status === 'BLOCKED' && (
                                 <div className="absolute top-0 left-0 right-0 py-1 bg-red-500/10 border-b border-red-500/20 z-40 flex justify-center items-center gap-1.5 backdrop-blur-md">
                                     <Ban className="w-2.5 h-2.5 text-red-500" />
@@ -369,7 +392,8 @@ export default function AdminCompanies() {
                                 <div className="flex items-center gap-2">
                                     <Button variant="bare"
                                         disabled={isProtectedAccount(company)}
-                                        title={isProtectedAccount(company) ? t('admin.phase0.protected_account') : undefined}
+                                        title={isProtectedAccount(company) ? t('admin.phase0.protected_account') : company.status === 'PENDING_VERIFICATION' ? t('admin.companies.activate') : undefined}
+                                        aria-label={company.status === 'PENDING_VERIFICATION' ? t('admin.companies.activate') : undefined}
                                         onClick={() => {
                                             if (company.status === "ACTIVE") {
                                                 setConfirmBlock({ isOpen: true, id: company.id, name: company.name, currentStatus: company.status })
@@ -377,9 +401,9 @@ export default function AdminCompanies() {
                                                 handleToggleStatus(company.id, company.status)
                                             }
                                         }}
-                                        className={`p-2.5 rounded-xl bg-secondary border border-border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${company.status === 'BLOCKED' ? 'text-emerald-500 hover:bg-emerald-500/10' : 'text-muted-foreground hover:text-red-500 hover:bg-red-500/10'}`}
+                                        className={`p-2.5 rounded-xl bg-secondary border border-border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${company.status !== 'ACTIVE' ? 'text-emerald-500 hover:bg-emerald-500/10' : 'text-muted-foreground hover:text-red-500 hover:bg-red-500/10'}`}
                                     >
-                                        {company.status === 'BLOCKED' ? <UserCheck className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
+                                        {company.status !== 'ACTIVE' ? <UserCheck className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
                                     </Button>
                                     <Button aria-label={t('admin.common.add_invoice')} variant="bare"
                                         onClick={() => {

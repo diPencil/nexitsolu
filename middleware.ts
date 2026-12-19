@@ -84,7 +84,18 @@ export async function middleware(request: NextRequest) {
     // zones is the public checkout data source.
     const isPublicShippingRead =
         method === "GET" && pathname.replace(/\/+$/, "") === "/api/admin/shipping";
-    if (pathname.startsWith("/api/admin/") && !isPublicShippingRead) {
+    // Item 1: a signed in customer/company may download the PDF of a
+    // quotation issued to them. This exception only lets an
+    // authenticated token reach the exact PDF route; the route
+    // itself enforces owner-or-admin and returns 403 otherwise.
+    const isQuotationPdfRead =
+        method === "GET" &&
+        pathname.replace(/\/+$/, "") === "/api/admin/quotations/pdf";
+    if (
+        pathname.startsWith("/api/admin/") &&
+        !isPublicShippingRead &&
+        !isQuotationPdfRead
+    ) {
         if (!authSecret) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }

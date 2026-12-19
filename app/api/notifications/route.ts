@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth/auth";
+import { requireUser } from "@/lib/shared/require-user";
 import { cleanString, isRecord, jsonError } from "@/lib/shared/admin-api";
 import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
 
@@ -13,9 +12,9 @@ import { RATE_LIMITS, rateLimitGuard } from "@/lib/shared/rate-limit";
 
 export async function GET() {
     try {
-        const session = await getServerSession(authOptions);
-        const userId = (session?.user as any)?.id as string | undefined;
-        if (!session || !userId) return jsonError("Unauthorized", 401);
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
+        const userId = auth.user.id;
 
         const notifications = await prisma.notification.findMany({
             where: { userId },
@@ -31,9 +30,9 @@ export async function GET() {
 
 export async function PATCH(req: Request) {
     try {
-        const session = await getServerSession(authOptions);
-        const userId = (session?.user as any)?.id as string | undefined;
-        if (!session || !userId) return jsonError("Unauthorized", 401);
+        const auth = await requireUser();
+        if (!auth.ok) return auth.response;
+        const userId = auth.user.id;
 
         const limited = rateLimitGuard(
             req,

@@ -68,7 +68,7 @@ export default function Team() {
                     
                     <div className="flex flex-wrap gap-4 md:ps-12">
                          {cultureTags.map((item, i) => (
-                            <div key={i} className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-bg-secondary border border-border-color shadow-none dark:shadow-xl hover:border-accent/40 transition-colors">
+                            <div key={i} className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-bg-secondary border border-border-color shadow-none hover:border-accent/40 transition-colors">
                                 <item.icon className="w-5 h-5 text-accent" />
                                 <span className="font-black text-sm uppercase tracking-widest opacity-80">{item.label}</span>
                             </div>
@@ -80,9 +80,8 @@ export default function Team() {
                         src="/expert-team.png"
                         alt={t("about_pages.team.hero_title")}
                         fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                        className="object-cover grayscale hover:grayscale-0 group-hover:scale-110 transition-all duration-1000 opacity-90 group-hover:opacity-100"
+ className="object-cover group-hover:scale-110 transition-all duration-1000"
                     />
-                    <div className="absolute inset-0 bg-linear-to-t from-bg-primary/60 via-transparent to-transparent pointer-events-none" />
                 </div>
             </PageSection>
 
@@ -97,20 +96,19 @@ export default function Team() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.1 }}
                         >
-                            <Card className="group relative h-[600px] rounded-[40px] overflow-hidden border-border-color bg-bg-secondary shadow-none dark:shadow-2xl">
+                            <Card className="group relative h-[600px] rounded-[40px] overflow-hidden border-border-color bg-bg-secondary shadow-none">
                                 <Image
                                     src={dept.image}
                                     alt={(t("about_pages.team.departments") as any)[dept.key] || dept.key}
                                     fill sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                                    className="object-cover opacity-70 group-hover:opacity-100 group-hover:scale-110 transition-transform duration-1000"
+ className="object-cover group-hover:scale-110 transition-transform duration-1000"
                                 />
-                                <div className="absolute inset-0 bg-linear-to-t from-bg-primary via-bg-primary/20 to-transparent opacity-90 group-hover:opacity-60 transition-opacity duration-700" />
 
                                 {/* Decorative Top Line */}
                                 <div className="absolute top-0 left-12 right-12 h-1.5 bg-accent opacity-0 group-hover:opacity-100 transition-all duration-700 rounded-full shadow-[0_0_15px_rgba(0,102,255,0.8)]" />
 
                                 <div className="absolute bottom-12 left-12 right-12 flex flex-col items-center text-center">
-                                    <h3 className="text-2xl md:text-3xl font-black text-text-primary mb-6 group-hover:-translate-y-2 transition-transform duration-500 tracking-tighter">
+                                    <h3 className="text-xl md:text-2xl font-semibold text-text-primary mb-2 group-hover:-translate-y-2 transition-transform duration-500 tracking-tighter">
                                         {(t("about_pages.team.departments") as any)[dept.key]}
                                     </h3>
                                     <div className="w-16 h-1.5 bg-accent rounded-full group-hover:w-full transition-all duration-1000 shadow-[0_0_10px_rgba(0,102,255,0.4)]" />
@@ -132,12 +130,9 @@ export default function Team() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.1 }}
                         >
-                            <Card className="p-14 md:p-20 border-border-color hover:border-accent/40 bg-bg-secondary/30 transition-all duration-500 text-center group h-full shadow-none dark:shadow-3xl backdrop-blur-sm relative overflow-hidden">
+                            <Card className="p-14 md:p-20 border-border-color hover:border-accent/40 bg-bg-secondary/30 transition-all duration-500 text-center group h-full shadow-none backdrop-blur-sm relative overflow-hidden">
                                 <div className="absolute -top-10 -right-10 w-24 h-24 bg-accent/5 rounded-full blur-2xl group-hover:bg-accent/10 transition-colors pointer-events-none" />
-                                <div className="w-20 h-20 rounded-3xl bg-bg-primary flex items-center justify-center mx-auto mb-10 group-hover:bg-accent group-hover:text-white transition-all duration-500 border border-border-color shadow-xl">
-                                    <val.icon className="w-10 h-10 text-accent group-hover:text-white transition-colors" />
-                                </div>
-                                <h3 className="text-3xl font-black text-text-primary mb-6 group-hover:text-accent transition-colors tracking-tighter uppercase">{val.title}</h3>
+                                <h3 className="text-2xl font-bold text-text-primary mb-3 group-hover:text-accent transition-colors tracking-tighter uppercase">{val.title}</h3>
                                 <p className="text-text-secondary leading-relaxed text-lg font-medium opacity-80 group-hover:opacity-100 transition-opacity">{val.desc}</p>
                             </Card>
                         </motion.div>
@@ -155,7 +150,7 @@ export default function Team() {
                         initial={{ opacity: 0, scale: 0.9 }}
                         whileInView={{ opacity: 1, scale: 1 }}
                         viewport={{ once: true }}
-                        className="w-24 h-24 rounded-3xl bg-accent/10 flex items-center justify-center mx-auto mb-12 border border-accent/20 shadow-none dark:shadow-2xl group transition-all duration-700"
+                        className="w-24 h-24 rounded-3xl bg-accent/10 flex items-center justify-center mx-auto mb-12 border border-accent/20 shadow-none group transition-all duration-700"
                     >
                         <Wrench className="w-12 h-12 text-accent" />
                     </motion.div>

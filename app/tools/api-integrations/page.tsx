@@ -53,9 +53,6 @@ export default function APIIntegrations() {
             <section className="py-32 relative border-y border-border-color bg-bg-secondary/20 overflow-hidden">
                 <div className="absolute inset-0 bg-accent/3 blur-[120px] pointer-events-none" />
                 <div className="max-w-4xl mx-auto text-center px-6 relative z-10">
-                    <div className="inline-flex p-5 rounded-3xl bg-bg-primary border border-border-color shadow-2xl mb-10 group hover:border-accent transition-all duration-500">
-                        <TerminalSquare className="w-12 h-12 text-accent group-hover:scale-110 transition-transform" />
-                    </div>
                     <p className="text-2xl md:text-4xl text-text-primary mb-10 leading-tight font-black tracking-tight italic">
                         &quot;{t("tools_pages.api.quote")}&quot;
                     </p>
@@ -76,15 +73,12 @@ export default function APIIntegrations() {
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.1 }}
                         >
-                            <Card className="group p-8 md:p-12 h-full border-border-color hover:border-accent/40 bg-bg-secondary/30 transition-all duration-500 overflow-hidden relative shadow-xl">
+                            <Card className="group p-8 md:p-12 h-full border-border-color hover:border-accent/40 bg-bg-secondary/30 transition-all duration-500 overflow-hidden relative">
                                 <div className="absolute -top-10 -right-10 w-40 h-40 bg-accent/5 rounded-full blur-[50px] group-hover:bg-accent/10 transition-colors pointer-events-none" />
 
                                 <div className="flex flex-col h-full">
-                                    <div className={`p-5 rounded-2xl ${feat.bg} w-fit mb-10 shadow-xl border border-accent/20 group-hover:scale-110 group-hover:bg-accent transition-all duration-500`}>
-                                        <feat.icon className={`w-8 h-8 ${feat.color} group-hover:text-white transition-colors`} />
-                                    </div>
 
-                                    <h3 className="text-2xl md:text-3xl font-black text-text-primary mb-6 group-hover:text-accent transition-colors tracking-tight">{feat.title}</h3>
+                                    <h3 className="text-xl md:text-2xl font-semibold text-text-primary mb-3 group-hover:text-accent transition-colors tracking-tight">{feat.title}</h3>
                                     <p className="text-text-secondary leading-relaxed text-lg font-medium opacity-80 group-hover:opacity-100 transition-opacity mb-8">{feat.desc}</p>
                                     
                                     <div className="mt-auto flex items-center gap-2 text-accent font-black uppercase tracking-widest text-xs border-b border-accent/20 pb-1 w-fit group-hover:border-accent group-hover:gap-4 transition-all">
@@ -118,7 +112,7 @@ export default function APIIntegrations() {
                             { title: t("tools_pages.api.architecture.auth"), icon: ShieldCheck },
                             { title: t("tools_pages.api.architecture.throughput"), icon: Activity },
                         ].map((item, id) => (
-                            <div key={id} className="flex items-center gap-5 bg-bg-primary/50 backdrop-blur-md p-5 rounded-2xl border border-border-color shadow-xl group hover:border-accent/40 transition-all">
+                            <div key={id} className="flex items-center gap-5 bg-bg-primary/50 backdrop-blur-md p-5 rounded-2xl border border-border-color group hover:border-accent/40 transition-all">
                                 <div className="p-3 bg-accent/10 text-accent rounded-xl shrink-0 group-hover:bg-accent group-hover:text-white transition-all shadow-inner">
                                     <item.icon className="w-6 h-6" />
                                 </div>
@@ -207,7 +201,7 @@ export default function APIIntegrations() {
                                 ))}
                             </div>
                         ))}
-                        <div className="relative z-10 p-10 rounded-[40px] bg-accent text-white shadow-3xl transform hover:scale-110 transition-transform duration-700 active:scale-95">
+                        <div className="relative z-10 p-10 rounded-[40px] bg-accent text-white transform hover:scale-110 transition-transform duration-700 active:scale-95">
                             <Link2 className="w-16 h-16 md:w-20 md:h-20" />
                         </div>
                     </div>
