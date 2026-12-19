@@ -10,6 +10,7 @@ import {
     transitionError,
 } from "@/lib/shared/status-transitions";
 import { quotationRequestMarker } from "@/lib/shared/conversion-links";
+import { findIdByNotesMarker } from "@/lib/shared/marker-search";
 import {
     logBusinessActivity,
     sessionUser,
@@ -40,10 +41,17 @@ export async function GET(req: Request) {
                 include: { user: { select: SAFE_USER_SELECT } },
             });
             if (!request) return jsonError("Quotation request not found", 404);
-            const converted = await prisma.quotation.findFirst({
-                where: { notes: { contains: quotationRequestMarker(id) } },
-                select: { id: true, quotationNo: true, status: true, amount: true },
-            });
+            const convertedId = await findIdByNotesMarker(
+                prisma,
+                "Quotation",
+                quotationRequestMarker(id)
+            );
+            const converted = convertedId
+                ? await prisma.quotation.findUnique({
+                      where: { id: convertedId },
+                      select: { id: true, quotationNo: true, status: true, amount: true },
+                  })
+                : null;
             return NextResponse.json({ ...request, convertedQuotation: converted });
         }
 

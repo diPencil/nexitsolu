@@ -1,0 +1,35 @@
+Real command output excerpts, 2026-12-19. Local dev servers on
+3000 and 3001 share one .next cache, so route results are
+contaminated. Disposable marker data only, cleanup zero.
+
+Local collation facts:
+- Order.notes, Order.orderNumber, Conversation.ticketId,
+  Invoice.invoiceNo, Invoice.notes, Quotation.quotationNo,
+  Quotation.notes are all utf8mb4_unicode_ci locally, and the
+  local connection collation is utf8mb4_unicode_ci, which is
+  why Prisma contains and startsWith passed locally.
+- Prisma SQL confirmed: notes LIKE CONCAT('%', ?, '%') and
+  orderNumber LIKE CONCAT(?, '%').
+
+Disposable run, port 3001:
+TEST| explicit collation mix LIKE reproduces 1267 | PASS
+TEST| CAST binary marker LIKE exact with escaped underscore | PASS
+TEST| escaped underscore does not wildcard-match | PASS
+TEST| CAST binary numbering range | PASS
+TEST| setup disposable user/product/zone | PASS
+TEST| customer login | PASS | port 3001
+COD| 200 total 11200 orderNumber NEX-1001
+TEST| COD full order 200 | PASS
+TEST| COD UNPAID total 11200 | PASS
+TEST| same checkout key replays same order, no duplicate | PASS
+INSTAPAY| 200 total 11200 orderNumber NEX-1002
+TEST| InstaPay deposit order 200 | PASS
+TEST| InstaPay PENDING_VERIFICATION paidAmount 0 | PASS
+TEST| stock decremented 5 to 3 (replay did not double-decrement) | PASS
+TEST| collected excludes both | PASS
+CLEANUP| orders 0
+SUMMARY| 13/13 PASS
+
+TypeScript: exactly 1 error, the recorded baseline
+components/profile/profile-dashboard-client.tsx(114,28) TS2367.
+verify-project.py: RESULT: PASS (0 failures, 0 warnings).

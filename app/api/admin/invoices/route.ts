@@ -20,6 +20,7 @@ import { listResponse, parsePagination } from "@/lib/shared/pagination";
 import { nullableString, optionalDate, optionalString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { issueNumber, numberWasIssued, recordManualNumber } from "@/lib/shared/numbering";
 import { duplicateInvoiceWarning } from "@/lib/shared/revenue-dedupe";
+import { findIdByNotesMarker } from "@/lib/shared/marker-search";
 
 // Phase 1: PAID and CANCELLED invoices are locked. Correction happens
 // through a new document, never by editing or deleting history.
@@ -218,13 +219,18 @@ export async function POST(req: Request) {
         const notesText = body.notes ?? null;
         const markerMatch = notesText?.match(/\[quotation:([^\]]+)\]/);
         if (markerMatch && status !== "CANCELLED") {
-            const dup = await prisma.invoice.findFirst({
-                where: {
-                    notes: { contains: markerMatch[0] },
-                    status: { not: "CANCELLED" },
-                },
-                select: { invoiceNo: true },
-            });
+            const dupId = await findIdByNotesMarker(
+                prisma,
+                "Invoice",
+                markerMatch[0],
+                { excludeStatus: "CANCELLED" }
+            );
+            const dup = dupId
+                ? await prisma.invoice.findUnique({
+                      where: { id: dupId },
+                      select: { invoiceNo: true },
+                  })
+                : null;
             if (dup) {
                 return jsonError(
                     `That quotation was already invoiced as ${dup.invoiceNo}. Creating another invoice for it would double-bill the customer.`,

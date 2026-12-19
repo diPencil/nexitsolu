@@ -16,6 +16,7 @@ import {
 import { requireAdmin } from "@/lib/shared/require-admin";
 import { optionalDate, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { issueNumber } from "@/lib/shared/numbering";
+import { findIdByNotesMarker } from "@/lib/shared/marker-search";
 
 /**
  * Phase 2 (C-10): convert an APPROVED quotation into an Invoice,
@@ -54,13 +55,18 @@ export async function POST(req: Request) {
         }
 
         const marker = quotationMarker(id);
-        const existingInvoice = await prisma.invoice.findFirst({
-            where: {
-                notes: { contains: marker },
-                status: { not: "CANCELLED" },
-            },
-            select: { id: true, invoiceNo: true, status: true },
-        });
+        const existingInvoiceId = await findIdByNotesMarker(
+            prisma,
+            "Invoice",
+            marker,
+            { excludeStatus: "CANCELLED" }
+        );
+        const existingInvoice = existingInvoiceId
+            ? await prisma.invoice.findUnique({
+                  where: { id: existingInvoiceId },
+                  select: { id: true, invoiceNo: true, status: true },
+              })
+            : null;
         if (existingInvoice) {
             return jsonError(
                 `Quotation ${quotation.quotationNo} was already invoiced as ${existingInvoice.invoiceNo} (${existingInvoice.status}). Invoicing it again would double-bill the customer. Cancel that invoice first if it must be re-issued.`,
@@ -93,13 +99,12 @@ export async function POST(req: Request) {
                 invoice = await prisma.$transaction(async (tx) => {
                     // Re-check inside the transaction so two admins
                     // converting at once cannot both bill.
-                    const dup = await tx.invoice.findFirst({
-                        where: {
-                            notes: { contains: marker },
-                            status: { not: "CANCELLED" },
-                        },
-                        select: { id: true },
-                    });
+                    const dup = await findIdByNotesMarker(
+                        tx,
+                        "Invoice",
+                        marker,
+                        { excludeStatus: "CANCELLED" }
+                    );
                     if (dup) throw new Error("DOUBLE_BILLING");
                     const invoiceNo = await issueNumber(tx, "invoice", auth.user);
                     const created = await tx.invoice.create({

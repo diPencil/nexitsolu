@@ -62,8 +62,12 @@ function parseZoneInput(value: unknown): ZoneInput | { error: string } {
 async function zoneReferences(name: string): Promise<ReferenceCount[]> {
     const [orders, candidateProducts] = await Promise.all([
         prisma.order.count({ where: { shippingCity: name } }),
+        // No contains prefilter: it is a LIKE and production
+        // rejects it with MySQL error 1267 when connection and
+        // column collations differ. The stored list is parsed and
+        // matched exactly below, which was always the real test.
         prisma.product.findMany({
-            where: { shippingZones: { contains: name } },
+            where: { shippingZones: { not: null } },
             select: { shippingZones: true },
         }),
     ])

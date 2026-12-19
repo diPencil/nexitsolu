@@ -16,6 +16,7 @@ import {
 import { requireAdmin } from "@/lib/shared/require-admin";
 import { nullableString, optionalDate, optionalString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { issueNumber } from "@/lib/shared/numbering";
+import { findIdByNotesMarker } from "@/lib/shared/marker-search";
 
 /**
  * Phase 2 (C-10): convert a quotation request lead into a real
@@ -60,10 +61,17 @@ export async function POST(req: Request) {
         if (!request) return jsonError("Quotation request not found", 404);
 
         const marker = quotationRequestMarker(id);
-        const already = await prisma.quotation.findFirst({
-            where: { notes: { contains: marker } },
-            select: { id: true, quotationNo: true },
-        });
+        const alreadyId = await findIdByNotesMarker(
+            prisma,
+            "Quotation",
+            marker
+        );
+        const already = alreadyId
+            ? await prisma.quotation.findUnique({
+                  where: { id: alreadyId },
+                  select: { id: true, quotationNo: true },
+              })
+            : null;
         if (request.status === "CONVERTED" || already) {
             return jsonError(
                 already

@@ -542,3 +542,27 @@ credentials when closing them.
 
 ### 2026-12-19, Mobile navigation curves and menu
 - Adjusted the phone header proportions and consolidated the mobile menu into one scrollable dialog. [Report and evidence](tasks/2026-12-19-mobile-nav/report.md).
+
+### 2026-12-19, Checkout collation fix
+
+- The production log after deploying 2d10a8d proved the real
+  checkout failure: MySQL error 1267, illegal mix of collations
+  utf8mb4_unicode_ci and utf8mb4_bin for operation like. The
+  checkout idempotency contains and numbering startsWith are
+  LIKE queries, and the production connection collation differs
+  from the column collation. The bootstrap password warning in
+  the same log is intended and harmless.
+- Fix: connection collation pinned to utf8mb4_unicode_ci in
+  code; checkout, payment, and conversion marker searches and
+  order, ticket, invoice, and quotation numbering compare as
+  BINARY, so they cannot clash on collation; shipping zone
+  references match the parsed list without a LIKE prefilter.
+  No schema, migration, or payment semantics change.
+- Verification: collation simulation reproduces 1267 and proves
+  the binary forms; disposable COD and InstaPay orders 13 of 13
+  with idempotency replay, cleanup zero, on the contaminated
+  duplicate-server port 3001; TypeScript exactly 1 baseline
+  error; verify-project PASS. Production pending owner push,
+  Hostinger redeploy, restart, and one test order.
+- Detail and evidence:
+  [tasks/2026-12-19-checkout-collation-fix/report.md](tasks/2026-12-19-checkout-collation-fix/report.md).

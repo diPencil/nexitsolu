@@ -29,6 +29,11 @@ import {
     notesAfterPaymentVerified,
     withOrderPaymentStatus,
 } from "@/lib/shared/order-payment";
+import {
+    countByNotesMarker,
+    findIdByNotesMarker,
+    findIdsByNotesMarker,
+} from "@/lib/shared/marker-search";
 
 export async function GET(req: Request) {
     try {
@@ -61,18 +66,33 @@ export async function GET(req: Request) {
         const paymentParam = searchParams.get("payment");
         let paymentWhere: Record<string, unknown> | undefined;
         if (paymentParam && paymentParam !== "ALL") {
+            // Marker membership is resolved with the binary marker
+            // search, not Prisma contains: contains is a LIKE and
+            // production rejects it with MySQL error 1267 when the
+            // connection and column collations differ. See
+            // lib/shared/marker-search.ts.
             if (paymentParam === "PENDING_VERIFICATION") {
-                paymentWhere = {
-                    notes: { contains: PAYMENT_PENDING_VERIFICATION_MARKER },
-                };
+                const ids = await findIdsByNotesMarker(
+                    prisma,
+                    "Order",
+                    PAYMENT_PENDING_VERIFICATION_MARKER
+                );
+                paymentWhere = { id: { in: ids } };
             } else if (paymentParam === "PAID") {
+                const ids = await findIdsByNotesMarker(
+                    prisma,
+                    "Order",
+                    PAYMENT_PAID_MARKER
+                );
                 paymentWhere = {
-                    OR: [
-                        { paidAmount: { gt: 0 } },
-                        { notes: { contains: PAYMENT_PAID_MARKER } },
-                    ],
+                    OR: [{ paidAmount: { gt: 0 } }, { id: { in: ids } }],
                 };
             } else if (paymentParam === "UNPAID") {
+                const pendingIds = await findIdsByNotesMarker(
+                    prisma,
+                    "Order",
+                    PAYMENT_PENDING_VERIFICATION_MARKER
+                );
                 paymentWhere = {
                     AND: [
                         {
@@ -81,14 +101,9 @@ export async function GET(req: Request) {
                                 { paidAmount: { lte: 0 } },
                             ],
                         },
-                        {
-                            NOT: {
-                                notes: {
-                                    contains:
-                                        PAYMENT_PENDING_VERIFICATION_MARKER,
-                                },
-                            },
-                        },
+                        ...(pendingIds.length
+                            ? [{ NOT: { id: { in: pendingIds } } }]
+                            : []),
                     ],
                 };
             } else {
@@ -113,7 +128,13 @@ export async function GET(req: Request) {
                   }
                 : {}),
         };
-        const [orders, total, statusCounts, pendingVerificationCount] = await Promise.all([
+        const pendingVerificationCount = await countByNotesMarker(
+            prisma,
+            "Order",
+            PAYMENT_PENDING_VERIFICATION_MARKER,
+            { excludeStatus: "CANCELLED" }
+        );
+        const [orders, total, statusCounts] = await Promise.all([
             prisma.order.findMany({
                 where: where as never,
                 orderBy: { createdAt: 'desc' },
@@ -130,12 +151,6 @@ export async function GET(req: Request) {
             }),
             prisma.order.count({ where: where as never }),
             prisma.order.groupBy({ by: ["status"], _count: { _all: true } }),
-            prisma.order.count({
-                where: {
-                    notes: { contains: PAYMENT_PENDING_VERIFICATION_MARKER },
-                    status: { not: "CANCELLED" },
-                },
-            }),
         ]);
         const countsByStatus: Record<string, number> = {};
         let allCount = 0;
@@ -240,10 +255,18 @@ async function paymentAction(
     const amount = claimedPaymentAmount(existing.total, existing.paymentType);
     try {
         await prisma.$transaction(async (tx) => {
+            // Race guard, collation-proof: the pending marker must
+            // still be on this exact order inside the transaction.
+            const stillPending = await findIdByNotesMarker(
+                tx,
+                "Order",
+                PAYMENT_PENDING_VERIFICATION_MARKER,
+                { id }
+            );
+            if (!stillPending) throw new Error("PAYMENT_ACTION_CONFLICT");
             const changed = await tx.order.updateMany({
                 where: {
                     id,
-                    notes: { contains: PAYMENT_PENDING_VERIFICATION_MARKER },
                     OR: [{ paidAmount: null }, { paidAmount: { lte: 0 } }],
                 },
                 data:

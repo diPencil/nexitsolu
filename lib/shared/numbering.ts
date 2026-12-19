@@ -121,30 +121,45 @@ async function liveNumberExists(
     }
 }
 
+const NUMBER_TABLE: Record<NumberKind, { table: string; column: string }> = {
+    order: { table: "Order", column: "orderNumber" },
+    ticket: { table: "Conversation", column: "ticketId" },
+    invoice: { table: "Invoice", column: "invoiceNo" },
+    quotation: { table: "Quotation", column: "quotationNo" },
+};
+
+/**
+ * Greatest live number for the kind, as a binary range scan
+ * instead of a Prisma startsWith. startsWith compiles to LIKE,
+ * and production proved on 2026-12-19 that LIKE fails checkout
+ * with MySQL error 1267 when the connection collation
+ * (utf8mb4_bin) differs from the column collation
+ * (utf8mb4_unicode_ci). Casting both sides to BINARY compares raw
+ * bytes, so no collation pair can clash, and the half-open range
+ * [prefix-, prefix.) is exactly the old startsWith set for the
+ * ASCII document numbers this issues. Table and column names
+ * come from the fixed map above, never from input, and the range
+ * bounds are bound parameters.
+ */
 async function greatestLiveNumber(
     tx: Prisma.TransactionClient,
     kind: NumberKind,
     prefix: string
 ): Promise<string | null> {
-    const where = { startsWith: `${prefix}-` };
-    switch (kind) {
-        case "order": {
-            const row = await tx.order.findFirst({ where: { orderNumber: where }, orderBy: { orderNumber: "desc" }, select: { orderNumber: true } });
-            return row?.orderNumber ?? null;
-        }
-        case "ticket": {
-            const row = await tx.conversation.findFirst({ where: { ticketId: where }, orderBy: { ticketId: "desc" }, select: { ticketId: true } });
-            return row?.ticketId ?? null;
-        }
-        case "invoice": {
-            const row = await tx.invoice.findFirst({ where: { invoiceNo: where }, orderBy: { invoiceNo: "desc" }, select: { invoiceNo: true } });
-            return row?.invoiceNo ?? null;
-        }
-        case "quotation": {
-            const row = await tx.quotation.findFirst({ where: { quotationNo: where }, orderBy: { quotationNo: "desc" }, select: { quotationNo: true } });
-            return row?.quotationNo ?? null;
-        }
-    }
+    const { table, column } = NUMBER_TABLE[kind];
+    const low = `${prefix}-`;
+    const high =
+        low.slice(0, -1) +
+        String.fromCharCode(low.charCodeAt(low.length - 1) + 1);
+    const rows = await tx.$queryRawUnsafe<Array<{ value: string | null }>>(
+        `SELECT \`${column}\` AS value FROM \`${table}\` ` +
+            `WHERE CAST(\`${column}\` AS BINARY) >= CAST(? AS BINARY) ` +
+            `AND CAST(\`${column}\` AS BINARY) < CAST(? AS BINARY) ` +
+            `ORDER BY CAST(\`${column}\` AS BINARY) DESC LIMIT 1`,
+        low,
+        high
+    );
+    return rows[0]?.value ?? null;
 }
 
 async function recordIssuance(

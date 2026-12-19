@@ -6,6 +6,7 @@ import {
     sessionUser,
 } from "@/lib/activity/log-business-activity";
 import { checkoutKeyMarker } from "@/lib/shared/conversion-links";
+import { findIdByNotesMarker } from "@/lib/shared/marker-search";
 import { nullableString, optionalNumber, optionalString, parseBody, requiredString, z } from "@/lib/shared/validation";
 import { issueNumber } from "@/lib/shared/numbering";
 import { prismaErrorCode } from "@/lib/shared/admin-api";
@@ -336,16 +337,25 @@ export async function POST(req: Request) {
                 ? checkoutKey.trim()
                 : null;
         if (key) {
-            const existingOrder = await prisma.order.findFirst({
-                where: {
-                    userId,
-                    notes: { contains: checkoutKeyMarker(key) },
-                },
-                include: {
-                    items: { include: { product: true } },
-                    user: { select: { name: true, email: true } },
-                },
-            });
+            // Binary marker search, not Prisma contains: contains
+            // is a LIKE and production died on it with MySQL
+            // error 1267 (illegal collation mix) before the order
+            // could be created. See lib/shared/marker-search.ts.
+            const existingId = await findIdByNotesMarker(
+                prisma,
+                "Order",
+                checkoutKeyMarker(key),
+                { userId }
+            );
+            const existingOrder = existingId
+                ? await prisma.order.findUnique({
+                      where: { id: existingId },
+                      include: {
+                          items: { include: { product: true } },
+                          user: { select: { name: true, email: true } },
+                      },
+                  })
+                : null;
             if (existingOrder) {
                 return NextResponse.json(withOrderPaymentStatus(existingOrder));
             }
@@ -382,15 +392,14 @@ export async function POST(req: Request) {
             try {
                 order = await prisma.$transaction(async (tx) => {
                     if (key) {
-                        const replay = await tx.order.findFirst({
-                            where: {
-                                userId,
-                                notes: { contains: checkoutKeyMarker(key) },
-                            },
-                            select: { id: true },
-                        });
-                        if (replay) {
-                            throw new Error(`CHECKOUT_REPLAY:${replay.id}`);
+                        const replayId = await findIdByNotesMarker(
+                            tx,
+                            "Order",
+                            checkoutKeyMarker(key),
+                            { userId }
+                        );
+                        if (replayId) {
+                            throw new Error(`CHECKOUT_REPLAY:${replayId}`);
                         }
                     }
                     if (trimmedTx) {
